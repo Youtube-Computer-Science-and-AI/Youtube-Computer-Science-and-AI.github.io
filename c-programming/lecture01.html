@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C Programming - Lecture 1</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; C Programming</a></p>
+<h1>Lecture 1: Introduction, Keywords, Data Types and Format Specifiers</h1>
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+<section>
+  <h2>Introduction</h2>
+  <p>C is old, but it is everywhere. The Linux kernel - which runs most of the world's servers and every Android phone - is written mostly in C. So is Git, and large parts of Windows.</p>
+  <p>In this lecture we will write our first C program, learn the keywords and data types, store values in variables, and print them in different ways. By the end, you will see one number print as <code>65</code>, as the letter <code>A</code>, as <code>101</code> and as <code>41</code>.</p>
+</section>
+<section>
+  <h2>1. Program and algorithm</h2>
+  <ul>
+    <li><strong>Program</strong> - how we tell the computer what to do.</li>
+    <li><strong>Algorithm</strong> - a step-by-step procedure for the task.</li>
+  </ul>
+  <p>Think of a recipe. The algorithm is the recipe written in a cookbook. The program is that same recipe written in a language the chef understands. That language can be C, C++, Java or Python.</p>
+  <p>We use C because it is close to the hardware, so you learn what the computer is really doing.</p>
+  <h3>Books</h3>
+  <ol>
+    <li><em>The C Programming Language</em> - Kernighan &amp; Ritchie. Ritchie is the person who created C.</li>
+    <li><em>Computer Systems: A Programmer's Perspective</em> - Bryant &amp; O'Hallaron. This one explains how programs actually run on a machine.</li>
+  </ol>
+</section>
+<section>
+  <h2>2. Your first C program</h2>
+  <pre>#include &lt;stdio.h&gt;
+int main() {
+    printf("Welcome to Programming");
+    return 0;
+}</pre>
+  <p>Line by line:</p>
+  <ol>
+    <li><code>#include &lt;stdio.h&gt;</code> - brings in a <strong>header file</strong> with ready-made tools for input and output. <code>printf</code> lives there.</li>
+    <li><code>int main()</code> - every C program starts running from <code>main</code>. This is the front door.</li>
+    <li><code>printf("Welcome to Programming");</code> - prints whatever is inside the quotes on the screen. The <strong>semicolon</strong> at the end ends the statement, like a full stop ends a sentence.</li>
+    <li><code>return 0;</code> - tells the system the program finished fine.</li>
+  </ol>
+  <p>Compile it with <code>gcc</code>, then run it:</p>
+  <pre>$ gcc welcome.c -o welcome
+$ ./welcome
+Welcome to Programming</pre>
+</section>
+<section>
+  <h2>3. Common first mistakes</h2>
+  <pre>#include &lt;stdio.h&gt;
+int Main() {
+    printf("Hi")
+}</pre>
+  <ul>
+    <li><strong>Missing semicolon</strong> after <code>printf("Hi")</code> - the compiler stops with <code>error: expected ';'</code>.</li>
+    <li><strong>Capital M in <code>Main</code></strong> - C is case sensitive, so <code>main</code> and <code>Main</code> are two different names. The compiler is happy, but when the program is linked together there is no <code>main</code> to start from, so you get a <strong>linker error</strong>.</li>
+  </ul>
+  <p>Why do we need <code>stdio.h</code> at all? Because without it the compiler does not know what <code>printf</code> is.</p>
+</section>
+<section>
+  <h2>4. Keywords</h2>
+  <p>C has <strong>32 keywords</strong> - words reserved for the language itself. Think of them as booked seats: you cannot name your own variable <code>int</code> or <code>while</code>, because the compiler would get confused between your name and its own instruction.</p>
+  <pre>auto      break     case      char
+const     continue  default   do
+double    else      enum      extern
+float     for       goto      if
+int       long      register  return
+short     signed    sizeof    static
+struct    switch    typedef   union
+unsigned  void      volatile  while</pre>
+  <ul>
+    <li>All keywords are <strong>lowercase</strong>, because C is case sensitive. <code>int</code> is a keyword, but <code>Int</code> is just a normal name.</li>
+    <li><code>sizeof</code> is a keyword too, even though it works like an operator.</li>
+  </ul>
+</section>
+<section>
+  <h2>5. Try this: valid names</h2>
+  <p>Spot the problem in each declaration:</p>
+  <pre>(i)    int float = 5;
+(ii)   char 1st_letter = 'A';
+(iii)  double long = 10.5;</pre>
+  <details><summary>Show the answers</summary>
+  <ul>
+    <li>(i) <code>float</code> is a keyword, so it cannot be a variable name.</li>
+    <li>(ii) A name cannot start with a digit. It must start with a letter or an underscore.</li>
+    <li>(iii) <code>long</code> is a keyword too.</li>
+  </ul>
+  <p>All three are invalid. Easy fixes: call them <code>price</code>, <code>first_letter</code> and <code>distance</code>.</p>
+  </details>
+</section>
+<section>
+  <h2>6. Data types and sizes</h2>
+  <p>A data type tells the computer what kind of data you are storing, and so how much memory to give it. Think of boxes of different sizes.</p>
+  <pre>Type          Size        Use
+char          1 byte      one character
+short         2 bytes     small integer
+int           4 bytes     integer
+float         4 bytes     decimal
+double        8 bytes     precise decimal
+long double   10+ bytes   very precise decimal</pre>
+  <ul>
+    <li><code>int</code>, <code>char</code> and <code>short</code> also come as <strong>signed</strong> or <strong>unsigned</strong>.</li>
+    <li><strong>Unsigned</strong> means no negative numbers, so you get a bigger positive range.</li>
+    <li>Are these sizes fixed? Not exactly. <code>char</code> is always 1 byte, but the others depend on the system. Old 16-bit machines had a 2-byte <code>int</code>. <code>long double</code> is 10 bytes of precision on many PCs, but its size in memory varies.</li>
+    <li>That is why C gives us <code>sizeof</code> - to ask your own machine.</li>
+  </ul>
+</section>
+<section>
+  <h2>7. Variables</h2>
+  <p>A <strong>variable</strong> is a name for a place in memory. When we write <code>int a = 10;</code>, the computer finds 4 bytes in memory, puts the label <code>a</code> on them, and stores <code>10</code> inside.</p>
+  <pre>int a = 10;
+float height = 1.85;
+char blood_group = 'O';</pre>
+  <ul>
+    <li>Height has a decimal point, so we use <code>float</code>: <code>float height = 1.85;</code></li>
+    <li>Blood group is one character, so we use <code>char</code>: <code>char blood_group = 'O';</code></li>
+    <li>Characters go in <strong>single quotes</strong>; text goes in <strong>double quotes</strong>. <code>'A'</code> is a character, <code>"Hi"</code> is text.</li>
+  </ul>
+</section>
+<section>
+  <h2>8. Format specifiers</h2>
+  <p>To print a variable we use <code>printf</code> with a <strong>format specifier</strong>: a percent sign followed by a letter. It tells <code>printf</code> how to read what is inside the box. Think of it as a pair of glasses - the same box looks different through different glasses.</p>
+  <pre>%d   int
+%c   char
+%u   unsigned int
+%f   float
+%o   octal (base 8)
+%x   hexadecimal (base 16)
+%p   address
+%s   string</pre>
+</section>
+<section>
+  <h2>9. One number, four views</h2>
+  <pre>#include &lt;stdio.h&gt;
+int main() {
+    int num = 65;
+    printf("Int: %d\n", num);
+    printf("Char: %c\n", num);
+    printf("Octal: %o\n", num);
+    printf("Hex: %x\n", num);
+    return 0;
+}</pre>
+  <pre>$ gcc views.c -o views
+$ ./views
+Int: 65
+Char: A
+Octal: 101
+Hex: 41</pre>
+  <p>One number, four different outputs. How? The memory holds the same bits every time. Only the glasses change.</p>
+</section>
+<section>
+  <h2>10. Why 65 becomes A, 101 and 41</h2>
+  <ul>
+    <li><strong><code>%c</code> - character.</strong> Every character has a number code, called its ASCII value. Capital <code>A</code> is 65. So 65 read as a character is <code>A</code>.</li>
+    <li><strong><code>%o</code> - octal, base 8.</strong> How many 64s fit in 65? One, with 1 left. 64 is 8 squared. So we have 1 lot of 64, 0 lots of 8, and 1 left over: <code>1 0 1</code>. That is octal 101.
+      <br>65 = 1 × 64 + 0 × 8 + 1</li>
+    <li><strong><code>%x</code> - hexadecimal, base 16.</strong> How many 16s fit in 65? Four (that is 64), with 1 left. So 4 and 1: hex <code>41</code>.
+      <br>65 = 4 × 16 + 1</li>
+    <li><strong>Decimal.</strong> 65 stays 65. Same number, just written in different bases.</li>
+  </ul>
+</section>
+<section>
+  <h2>11. Common traps</h2>
+  <ol>
+    <li>Use the wrong specifier - for example print an <code>int</code> with <code>%f</code> - and you get <strong>garbage</strong>, because the bits are read the wrong way.</li>
+    <li><code>%f</code> prints <strong>6 decimal places</strong> by default. The value 72 as a float prints <code>72.000000</code>. Want 2 places? Use <code>%.2f</code> and you get <code>72.00</code>.</li>
+    <li>In <code>printf</code>, <code>%f</code> works for both <code>float</code> and <code>double</code>. But in <code>scanf</code>, a <code>double</code> needs <code>%lf</code>.</li>
+    <li>Store −1 in an <code>int</code> and print it with <code>%u</code>. In memory, −1 is all 1 bits. Read as unsigned, that is the largest value: <code>4294967295</code> for a 32-bit <code>int</code>.</li>
+  </ol>
+</section>
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>A program tells the computer what to do, following an algorithm.</li>
+    <li>Every C program starts at <code>main</code>, and <code>printf</code> prints to the screen.</li>
+    <li>C has 32 lowercase keywords you cannot use as names.</li>
+    <li>Data types decide what you store and how many bytes it takes.</li>
+    <li>A variable is a named place in memory.</li>
+    <li>Format specifiers decide how <code>printf</code> reads those bytes.</li>
+  </ul>
+</section>
+<section>
+  <h2>Homework</h2>
+  <p>(a) Print the number 97 with <code>%d</code>, <code>%c</code>, <code>%o</code> and <code>%x</code>. Predict the output first.<br>
+     (b) Run <code>sizeof</code> on <code>int</code>, <code>double</code> and <code>long double</code> on your own machine.</p>
+  <details><summary>Check your answers</summary>
+  <p>(a) <code>%d</code> → 97, <code>%c</code> → a (97 is the ASCII code of lowercase a), <code>%o</code> → 141 (97 = 1×64 + 4×8 + 1), <code>%x</code> → 61 (97 = 6×16 + 1).</p>
+  <p>(b) On most machines <code>sizeof(int)</code> = 4 and <code>sizeof(double)</code> = 8. <code>long double</code> varies - often 16 bytes in memory with 10 bytes of precision.</p>
+  </details>
+</section>
+</div>
+</div>
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "Which of these is a valid variable name in C?",
+      options: ["int", "Int", "1st_letter"], answer: 2,
+      why: "Keywords are all lowercase, so Int is just a normal name. A name cannot start with a digit." },
+    { q: "What does #include <stdio.h> do?",
+      options: ["Starts execution of the program", "Brings in the header file that declares printf", "Prints a line on the screen"], answer: 2,
+      why: "Without it the compiler does not know what printf is." },
+    { q: "How many keywords does C have?",
+      options: ["16", "64", "32"], answer: 3 },
+    { q: "int num = 65; printf(\"%c\", num); prints:",
+      options: ["65", "A", "101"], answer: 2,
+      why: "65 is the ASCII code of the character 'A'." },
+    { q: "printf(\"%o\", 65); prints:",
+      options: ["65", "41", "101"], answer: 3,
+      why: "65 = 1×64 + 0×8 + 1, and 64 = 8²." },
+    { q: "printf(\"%x\", 65); prints:",
+      options: ["41", "101", "65"], answer: 1,
+      why: "65 = 4×16 + 1." },
+    { q: "Which declaration stores the blood group 'O' correctly?",
+      options: ["char blood_group = \"O\";", "char blood_group = 'O';", "int blood_group = 'O';"], answer: 2,
+      why: "A single character goes in single quotes; double quotes are for text." },
+    { q: "float x = 72; printf(\"%f\", x); prints:",
+      options: ["72", "72.000000", "72.00"], answer: 2,
+      why: "%f prints 6 decimal places by default; %.2f would give 72.00." },
+    { q: "In scanf, which specifier reads a double?",
+      options: ["%lf", "%f", "%d"], answer: 1,
+      why: "printf accepts %f for both float and double, but scanf needs %lf for double." },
+    { q: "int a = -1; printf(\"%u\", a); on a 32-bit int prints:",
+      options: ["4294967295", "-1", "1"], answer: 1,
+      why: "-1 is all 1 bits in memory; read as unsigned that is 2³² − 1." },
+    { q: "Writing int Main() instead of int main() gives:",
+      options: ["A compiler error", "A linker error", "No error at all"], answer: 2,
+      why: "Compiling is fine, but there is no main to start from when linking." },
+    { q: "sizeof is:",
+      options: ["A function in stdio.h", "A format specifier", "A keyword that works like an operator"], answer: 3 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
