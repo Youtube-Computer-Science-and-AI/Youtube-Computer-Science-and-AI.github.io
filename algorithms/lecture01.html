@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Algorithms - Lecture 1</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Algorithms</a></p>
+<h1>Lecture 1: Recurrence Relations</h1>
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+<section>
+  <h2>Introduction</h2>
+  <p>Searching a sorted contact list: jump to the middle, throw away half, repeat. A function that calls itself on a smaller input has a running time defined in terms of itself. That is a recurrence relation.</p>
+</section>
+<section>
+  <h2>1. What is an algorithm?</h2>
+  <p>A set of steps to complete a task that must finish: finite steps, in finite time.</p>
+  <ul><li>Making instant noodles (boil, add, cook 2 minutes, serve) is an algorithm.</li>
+  <li>"Stir until it tastes perfect" may never end, so it is not.</li></ul>
+</section>
+<section>
+  <h2>2. From code to a recurrence</h2>
+  <p>T(n) = time taken for input n.</p>
+  <pre>void count(int n) {
+    if (n > 0) {
+        printf("%d", n);
+        count(n - 1);
+    }
+}</pre>
+  <p>T(n) = T(n−1) + 1</p>
+  <pre>void half(int n) {
+    if (n >= 1)
+        half(n / 2);
+}</pre>
+  <p>T(n) = T(n/2) + 1 (same pattern as binary search)</p>
+</section>
+<section>
+  <h2>3. Two calls: the trap</h2>
+  <pre>void twice(int n) {
+    if (n > 1) {
+        twice(n / 2);
+        twice(n / 2);
+    }
+}</pre>
+  <p>T(n) = 2T(n/2) + 1, not T(n/2) + 1. Without saving results, both calls do the full work.</p>
+  <pre>int fib(int n) {
+    if (n &lt;= 1) return n;
+    return fib(n-1) + fib(n-2);
+}</pre>
+  <p>T(n) = T(n−1) + T(n−2) + 1, which grows exponentially.</p>
+</section>
+<section>
+  <h2>4. Solving recurrences</h2>
+  <p>Three methods: iterative (substitution), recursion tree, master theorem. This lecture uses the iterative method:</p>
+  <ol><li>Expand again and again.</li><li>Spot the pattern after k steps.</li><li>Choose k to reach the base case.</li><li>Add up the work.</li></ol>
+</section>
+<section>
+  <h2>5. Worked examples</h2>
+  <h3>Example 1: T(n) = T(n−1) + 5, T(1) = 2</h3>
+  <details><summary>Show the steps</summary>
+  <pre>T(n) = T(n−1) + 5
+     = T(n−2) + 2×5
+     = T(n−3) + 3×5
+     = T(n−k) + 5k        after k steps
+
+Base case: n − k = 1  →  k = n − 1
+T(n) = T(1) + 5(n − 1) = 5n − 3  →  O(n)
+
+Check n = 2: T(2) = 2 + 5 = 7, and 5×2 − 3 = 7</pre>
+  </details>
+  <h3>Example 2: T(n) = T(n−1) + 3n, T(1) = 1</h3>
+  <details><summary>Show the steps</summary>
+  <pre>T(n) = T(n−1) + 3n
+     = T(n−2) + 3(n−1) + 3n
+     = T(n−3) + 3(n−2) + 3(n−1) + 3n
+     = T(n−k) + 3[(n−k+1) + ... + n]
+
+Base case: k = n − 1
+T(n) = 1 + 3[2 + 3 + ... + n]
+     = 1 + 3[n(n+1)/2 − 1]
+     = (3/2)n² + (3/2)n − 2  →  O(n²)
+
+Check n = 2: T(2) = 1 + 6 = 7, and 6 + 3 − 2 = 7</pre>
+  </details>
+  <h3>Example 3: T(n) = T(n/3) + n, T(1) = 0</h3>
+  <details><summary>Show the steps</summary>
+  <pre>T(n) = T(n/3) + n
+     = T(n/9) + n/3 + n
+     = T(n/27) + n/9 + n/3 + n
+     = T(n/3^k) + n[1 + 1/3 + ... + 1/3^(k−1)]
+
+Base case: 3^k = n  →  k = log₃ n
+Geometric series: (1 − (1/3)^k) / (1 − 1/3) = (3/2)(1 − 1/n)
+
+T(n) = 0 + n × (3/2)(1 − 1/n) = (3/2)(n − 1)  →  O(n)
+
+A decreasing geometric series adds up to a constant (here at most 3/2).</pre>
+  </details>
+  <h3>Example 4: T(n) = 4T(n/2) + n, T(1) = 1</h3>
+  <details><summary>Show the steps</summary>
+  <pre>T(n) = 4T(n/2) + n
+     = 4[4T(n/4) + n/2] + n  = 16T(n/4) + 2n + n
+     = 64T(n/8) + 4n + 2n + n
+     = 4^k T(n/2^k) + n[1 + 2 + ... + 2^(k−1)]
+
+Base case: 2^k = n, so 4^k = n²
+1 + 2 + ... + 2^(k−1) = 2^k − 1 = n − 1
+
+T(n) = n² + n(n − 1) = 2n² − n  →  O(n²)
+
+Check n = 2: T(2) = 4 + 2 = 6, and 8 − 2 = 6</pre>
+  </details>
+</section>
+<section>
+  <h2>6. Try this (exam style)</h2>
+  <p>T(n) = 2T(n/2) + n log n, T(1) = 1. Solve it, then answer question 6 below.</p>
+  <details><summary>Show the solution</summary>
+  <pre>T(n) = 2T(n/2) + n log n
+     = 4T(n/4) + n log(n/2) + n log n
+     = 8T(n/8) + n log(n/4) + n log(n/2) + n log n
+     = 2^k T(n/2^k) + n × sum of log(n/2^i), i = 0 to k−1
+
+log(n/2^i) = log n − i,  and  k = log n
+Sum = log n + (log n − 1) + ... + 1 = log n (log n + 1)/2
+
+T(n) = n + (n/2) log² n + (n/2) log n  →  Θ(n log² n)</pre>
+  </details>
+</section>
+<section>
+  <h2>Summary</h2>
+  <ul><li>An algorithm is a finite set of steps.</li>
+  <li>One call on n−1 gives T(n−1); on n/2 gives T(n/2); two calls give 2T.</li>
+  <li>Iterative method: expand, find the pattern, choose k, add up.</li>
+  <li>A decreasing geometric series is a constant.</li></ul>
+</section>
+<section>
+  <h2>Homework</h2>
+  <p>(a) T(n) = T(n−1) + 2n, T(1) = 2<br>(b) T(n) = 2T(n/2) + 1, T(1) = 1</p>
+  <details><summary>Check your answers</summary>
+  <p>(a) n² + n, so Θ(n²)<br>(b) 2n − 1, so Θ(n)</p>
+  </details>
+</section>
+</div>
+</div>
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "Which of these is NOT an algorithm?",
+      options: ["Boil water, add noodles, cook 2 minutes, serve", "Keep stirring until it tastes perfect", "Print the numbers from 1 to 10"], answer: 2,
+      why: "It may never finish." },
+    { q: "A function prints n and then calls itself with n − 1. Its recurrence is:",
+      options: ["T(n) = T(n−1) + 1", "T(n) = T(n/2) + 1", "T(n) = 2T(n−1) + 1"], answer: 1 },
+    { q: "A function calls itself twice on n/2 and does constant other work. Its recurrence is:",
+      options: ["T(n) = T(n/2) + 1", "T(n) = 2T(n/2) + 1", "T(n) = T(n−2) + 1"], answer: 2 },
+    { q: "T(n) = T(n−1) + 5, T(1) = 2. The exact solution is:",
+      options: ["5n", "5n − 3", "5n + 2"], answer: 2 },
+    { q: "T(n) = T(n/3) + n, T(1) = 0. T(n) is:",
+      options: ["O(log n)", "O(n)", "O(n log n)"], answer: 2, why: "The geometric series is at most 3/2." },
+    { q: "T(n) = 2T(n/2) + n log n, T(1) = 1. T(n) is:",
+      options: ["Θ(n log n)", "Θ(n log² n)", "Θ(n²)", "Θ(n² log n)"], answer: 2 },
+    { q: "T(n) = 4T(n/2) + n, T(1) = 1. T(n) is:",
+      options: ["O(n)", "O(n log n)", "O(n²)"], answer: 3, why: "Exactly 2n² − n." }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linear Algebra - Lecture 2</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Linear Algebra</a></p>
+<h1>Lecture 2: Linear Dependence</h1>
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+<section>
+  <h2>Introduction</h2>
+  <p>Paint: red, blue and purple. Purple = red + blue, so purple adds nothing new. It is redundant. A vector that adds nothing new is the idea behind linear dependence.</p>
+</section>
+<section>
+  <h2>1. Linear combination (recap)</h2>
+  <p>c₁v₁ + c₂v₂ + … + cₙvₙ, where the c's are scalars (any numbers: positive, negative, zero or fractions)</p>
+  <p>Example: 2·[1, 0] + 3·[0, 1] = [2, 0] + [0, 3] = [2, 3]</p>
+</section>
+<section>
+  <h2>2. Two vectors</h2>
+  <p>v₁, v₂ are linearly dependent ⇔ one is a scalar multiple of the other</p>
+  <ul>
+    <li>[1, 2] and [2, 4]: [2, 4] = 2·[1, 2], so dependent. Same line, no new direction.</li>
+    <li>[3, −1] and [−9, 3]: −9/3 = −3 and 3/(−1) = −3. Same k, so dependent (opposite directions, same line).</li>
+    <li>If no single k works for every component (either way round), they are independent.</li>
+  </ul>
+</section>
+<section>
+  <h2>3. Dependence for a set</h2>
+  <p>Dependent: at least one vector is a linear combination of the others.</p>
+  <p>Same thing: c₁v₁ + … + cₙvₙ = 0 with not all cⱼ = 0.</p>
+  <p>Independent: the only way to get 0 is c₁ = c₂ = … = cₙ = 0.</p>
+  <p>Why they match: v₃ = a·v₁ + b·v₂ can be rewritten as a·v₁ + b·v₂ − 1·v₃ = 0, and −1 ≠ 0.</p>
+  <p>Dependence is a property of the whole set, not of one vector.</p>
+</section>
+<section>
+  <h2>4. Example: proving dependence</h2>
+  <p>u = [1, 2, 3], v = [2, 4, 7], w = [3, 6, 10]. Try w = a·u + b·v.</p>
+  <details><summary>Show the working</summary>
+  <pre>a + 2b  = 3    (1)
+2a + 4b = 6    (2)  same as (1) after dividing by 2
+3a + 7b = 10   (3)
+
+From (1): a = 3 − 2b
+In (3):   3(3 − 2b) + 7b = 10  →  9 + b = 10  →  b = 1
+So a = 1
+
+Check: u + v = [3, 6, 10] = w</pre>
+  <p>w = u + v, so {u, v, w} is dependent.</p>
+  </details>
+</section>
+<section>
+  <h2>5. Try this</h2>
+  <p>Is { [1, 1, 1], [2, 0, 3], [3, 1, 4] } linearly dependent? Solve it before opening.</p>
+  <details><summary>Show the solution</summary>
+  <pre>[3, 1, 4] = a·[1, 1, 1] + b·[2, 0, 3]
+
+a + 2b   = 3   (1)
+a + 0·b  = 1   (2)  →  a = 1
+a + 3b   = 4   (3)
+
+In (1): 1 + 2b = 3  →  b = 1
+Check (3): 1 + 3·1 = 4, holds</pre>
+  <p>Third = first + second, so the set is dependent.</p>
+  <p>3 equations, 2 unknowns: always check the leftover equation.</p>
+  </details>
+</section>
+<section>
+  <h2>6. The zero vector rule</h2>
+  <p>Any set containing the zero vector is linearly dependent.</p>
+  <p>In {v₁, v₂, 0}: 0·v₁ + 0·v₂ + 1·0 = 0, and the coefficient 1 ≠ 0.</p>
+  <p>{0} alone is dependent. {v} with v ≠ 0 is independent.</p>
+</section>
+<section>
+  <h2>7. 'At least one' vs 'all'</h2>
+  <p>"If a set is dependent, all its vectors are combinations of the others." False. Only at least one is needed.</p>
+  <p>{ [0, 0], [1, 2], [4, 5] } is dependent (zero vector). But [4, 5] = b·[1, 2] needs b = 4 and b = 2.5, which is impossible.</p>
+  <p>In 3D, { 0, [1, 0, 1], [0, 1, 1] }: [0, 1, 1] = b·[1, 0, 1] needs b = 0 and b = 1, also impossible.</p>
+</section>
+<section>
+  <h2>8. Rules to remember</h2>
+  <ol>
+    <li>Superset of a dependent set: always dependent.</li>
+    <li>Subset of a dependent set: may or may not be dependent.</li>
+    <li>Subset of an independent set: always independent.</li>
+    <li>Superset of an independent set: may or may not be independent.</li>
+    <li>Any set with the zero vector: dependent.</li>
+    <li>In ℝⁿ, more than n vectors: always dependent. Exactly n vectors can go either way.</li>
+  </ol>
+  <p>Reading: Strang, <i>Introduction to Linear Algebra</i>; Kreyszig, <i>Advanced Engineering Mathematics</i>.<br>Next: span, basis and rank.</p>
+</section>
+<h2>Questions</h2>
+<div id="quiz"></div>
+</div>
+</div>
+<script>
+  // answer: 1 = first option. Use a list, e.g. [3, 4], for "select all that apply".
+  const questions = [
+    { q: "Which pair is linearly dependent?",
+      options: ["[1, 2], [2, 5]", "[3, −1], [−9, 3]", "[1, 0], [0, 1]"], answer: 2,
+      why: "[−9, 3] = −3·[3, −1]." },
+    { q: "Is { [1, 1, 1], [2, 0, 3], [3, 1, 4] } linearly dependent?",
+      options: ["Yes", "No"], answer: 1, why: "The third vector is the first plus the second." },
+    { q: "True or false: in a dependent set, every vector is a combination of the others.",
+      options: ["True", "False"], answer: 2, why: "Only at least one is needed." },
+    { q: "Which set is linearly independent?",
+      options: ["{0}", "{[1, 2]}", "{[1, 2], [0, 0]}", "{[1, 0], [0, 1], [1, 1]}"], answer: 2,
+      why: "A single non-zero vector is independent." },
+    { q: "Three vectors in ℝ² are:",
+      options: ["Always dependent", "Always independent", "Could be either"], answer: 1,
+      why: "More than n vectors in ℝⁿ are always dependent." },
+    { q: "GATE style: uᵢ are vectors in ℝⁿ, i = 1 to 4. Select all CORRECT statements.",
+      options: [
+        "If {u₁, u₂, u₃} is dependent, then {u₁, u₂} is dependent.",
+        "If u₄ is not a linear combination of {u₁, u₂, u₃}, then {u₁, u₂, u₃, u₄} is independent.",
+        "Any set containing the zero vector is dependent.",
+        "If {u₁, u₂, u₃} is dependent, then {u₁, u₂, u₃, u₄} is dependent."
+      ], answer: [3, 4],
+      why: "A fails for [1, 0], [0, 1], [1, 1]. B fails when u₁ = 0." }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
