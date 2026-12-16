@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compiler Design - Lecture 1</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Compiler Design</a></p>
+<h1>Lecture 1: Introduction to Compilers and the Phases of a Compiler</h1>
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+<section>
+  <h2>Introduction</h2>
+  <p>Look at this terminal. We type <code>gcc hello.c -o hello</code>, press Enter, then run the result, and it prints <code>Hello</code>.</p>
+  <pre>$ gcc hello.c -o hello
+$ ./hello
+Hello</pre>
+  <p>Simple, right? But in that one second, the compiler did a huge amount of work. It read your code, understood it, checked it for mistakes, and rewrote it in the language of your processor.</p>
+  <p>Today we will open that black box and walk through every step, using one small program.</p>
+</section>
+<section>
+  <h2>1. What is a compiler?</h2>
+  <p>A <strong>compiler</strong> is a program that translates a high-level program into an equivalent low-level program.</p>
+  <ul>
+    <li><strong>Source program</strong> - the input, written in C, C++, Java or Rust.</li>
+    <li><strong>Target program</strong> - the output, in assembly or binary code that the machine can run.</li>
+    <li><strong>Equivalent</strong> - the target must do exactly what the source does, nothing more and nothing less.</li>
+  </ul>
+  <p>While translating, if the compiler finds a problem, it reports an <strong>error</strong> or a <strong>warning</strong> instead of producing garbage.</p>
+  <p>The standard book for this subject is the <strong>Dragon Book</strong>: <em>Compilers: Principles, Techniques, and Tools</em> by Aho, Lam, Sethi and Ullman.</p>
+</section>
+<section>
+  <h2>2. Compiler vs interpreter, and error reporting</h2>
+  <p>Let us see error reporting on a real machine. Here we forgot a semicolon at the end of line 3.</p>
+  <pre>#include &lt;stdio.h&gt;
+int main() {
+    int x = 5
+    return 0;
+}</pre>
+  <p>Run <code>gcc test.c</code>:</p>
+  <pre>$ gcc test.c
+test.c:3:14: error: expected ';' after declaration</pre>
+  <p>The compiler refuses to build. It tells us the file, the line, and what it expected: a semicolon. That is the compiler protecting us.</p>
+  <h3>Compiler vs interpreter</h3>
+  <ul>
+    <li>A <strong>compiler</strong> translates the whole program first, and then you run the result.</li>
+    <li>An <strong>interpreter</strong> reads and runs the program piece by piece, as it goes.</li>
+  </ul>
+  <p>That is why a C program has a separate compile step, and a Python script just runs.</p>
+  <pre>C:      gcc first, then run the binary
+Python: just run the script</pre>
+</section>
+<section>
+  <h2>3. Phases of a compiler</h2>
+  <p>A compiler does not do all this in one go. It works in phases, like an assembly line. Each phase hands its output to the next.</p>
+  <ol>
+    <li><strong>Lexical analysis</strong></li>
+    <li><strong>Syntax analysis</strong></li>
+    <li><strong>Semantic analysis</strong></li>
+    <li><strong>IR generation</strong></li>
+    <li><strong>IR optimization</strong></li>
+    <li><strong>Code generation</strong></li>
+    <li><strong>Final optimization</strong>, which gives us machine code</li>
+  </ol>
+  <p>The first three phases understand and check the program. The last four build the output.</p>
+  <p>We will follow one small program through all of them.</p>
+</section>
+<section>
+  <h2>4. Lexical analysis</h2>
+  <p>Here is our program: a <code>do-while</code> loop.</p>
+  <pre>do {
+    float p = q * r;
+    s = p;
+} while (s &gt; t);</pre>
+  <p><strong>Lexical analysis</strong> reads the characters and groups them into <strong>tokens</strong>. A token is a logical unit, like a word in a sentence.</p>
+  <ul>
+    <li><code>do</code> becomes <code>T_Do</code></li>
+    <li><code>{</code> becomes <code>T_OpenBrace</code></li>
+    <li><code>float</code> becomes <code>T_Float</code></li>
+    <li><code>p</code> becomes an identifier token, <code>T_Id(p)</code></li>
+    <li><code>=</code> becomes <code>T_Assign</code></li>
+    <li><code>q</code> becomes <code>T_Id(q)</code></li>
+    <li><code>*</code> becomes <code>T_Multiply</code></li>
+    <li><code>r</code> becomes <code>T_Id(r)</code></li>
+    <li><code>;</code> becomes <code>T_Semicolon</code></li>
+  </ul>
+  <p>The full token stream for the example is:</p>
+  <pre>T_Do  T_OpenBrace
+T_Float  T_Id(p)  T_Assign  T_Id(q)  T_Multiply  T_Id(r)  T_Semicolon
+T_Id(s)  T_Assign  T_Id(p)  T_Semicolon
+T_CloseBrace
+T_While  T_LeftParen  T_Id(s)  T_Greater  T_Id(t)  T_RightParen  T_Semicolon</pre>
+  <p>Spaces and new lines are thrown away.</p>
+  <p><strong>What error can this phase catch?</strong> Something that cannot be any token at all, like a stray <code>@</code> symbol in the middle of your code.</p>
+  <pre>float p = q @ r;   // lexical error: @ is not a valid token</pre>
+</section>
+<section>
+  <h2>5. Syntax analysis (parsing)</h2>
+  <p>Now the tokens are treated like the terminals of a <strong>context-free grammar</strong>, which describes what a valid program looks like.</p>
+  <p>Using that grammar, the parser builds a tree called a <strong>parse tree</strong>.</p>
+  <p>For our <code>do-while</code> loop:</p>
+  <ul>
+    <li>The root is the <code>do-while</code>.</li>
+    <li>One child is the body: a sequence of two statements, <code>p = q * r</code> and <code>s = p</code>.</li>
+    <li>The other child is the condition: <code>s &gt; t</code>.</li>
+  </ul>
+  <p>The tree shows the structure that was hidden in the flat stream of tokens.</p>
+  <p><strong>Errors caught here are about structure:</strong> a missing semicolon, or a bracket that is never closed. That is exactly the error we saw earlier: <code>expected ';'</code>.</p>
+</section>
+<section>
+  <h2>6. Semantic analysis</h2>
+  <p>Now the program is well formed, but does it make sense? This phase checks <strong>meaning</strong>.</p>
+  <p>Mainly, it does <strong>type checking</strong> and labels every node in the tree with its type.</p>
+  <ul>
+    <li><code>q * r</code>: both are <code>float</code>, so the result is <code>float</code>. Good.</li>
+    <li><code>p = ...</code>: <code>p</code> gets a <code>float</code>. Good.</li>
+    <li><code>s &gt; t</code>: gives a <code>boolean</code>, which is exactly what a loop condition needs. Good.</li>
+  </ul>
+  <p>An English example: <em>“The cat ate the square root.”</em> The grammar is fine, but it makes no sense. Code can be like that too.</p>
+  <pre>int main() {
+    int x = "hello";
+}</pre>
+  <p>The structure is perfect, so syntax analysis is happy. But you cannot store text in an <code>int</code>. That is a <strong>semantic error</strong>: a type mismatch.</p>
+  <p>This phase also checks that every variable you use was actually declared.</p>
+</section>
+<section>
+  <h2>7. IR generation and IR optimization</h2>
+  <p>Now the compiler starts building the output.</p>
+  <h3>IR generation</h3>
+  <p>The tree is turned into an <strong>intermediate representation (IR)</strong>: a simple language that does not depend on any particular processor. Each line does one small step.</p>
+  <pre>Loop: t1 = q * r
+      p = t1
+      s = p
+      t2 = s &gt; t
+      if t2 goto Loop</pre>
+  <p>For a <code>do-while</code>, jumping back when the condition is true is exactly right. When it is false, we just fall out of the loop.</p>
+  <h3>IR optimization</h3>
+  <p>Make it faster without changing what it does. Here <code>p</code> and <code>s</code> just copy <code>t1</code>. If <code>p</code> is not needed later, we can skip it and write <code>s = t1</code> directly.</p>
+  <pre>Loop: t1 = q * r
+      s = t1
+      t2 = s &gt; t
+      if t2 goto Loop</pre>
+  <p>One less instruction, every time the loop runs.</p>
+</section>
+<section>
+  <h2>8. Code generation</h2>
+  <p>Now the IR is translated into the assembly language of the real target processor, using its registers and its instructions.</p>
+  <p>In simplified form, it looks like this:</p>
+  <pre>Loop: mul  f1, f2, f3
+      mov  f4, f1
+      sgt  f6, f4, f5
+      bnez f6, Loop</pre>
+  <ul>
+    <li>Multiply the registers holding <code>q</code> and <code>r</code>.</li>
+    <li>Move the result into the register for <code>s</code>.</li>
+    <li>Set a flag if <code>s</code> is greater than <code>t</code>.</li>
+    <li>Branch back to <code>Loop</code> if the flag is set.</li>
+  </ul>
+  <p>The same IR becomes different assembly on an Intel laptop and on an ARM phone.</p>
+  <p>You can see this on your own machine. <code>gcc -S</code> writes the assembly into a <code>.s</code> file instead of building the program.</p>
+  <pre>$ gcc -S loop.c
+$ ls
+loop.c   loop.s</pre>
+  <p>Finally, the last optimization tunes this code for the specific processor, and we get <strong>machine code</strong>.</p>
+</section>
+<section>
+  <h2>9. The full pipeline in one picture</h2>
+  <p>Take a new line of code:</p>
+  <pre>while (y != 5) y = y - 1;</pre>
+  <ol>
+    <li><strong>Source code</strong> goes into lexical analysis.</li>
+    <li>Out comes the <strong>token stream</strong>: <code>while</code>, <code>(</code>, <code>y</code>, <code>!=</code>, <code>5</code>, <code>)</code>, <code>y</code>, <code>=</code>, <code>y</code>, <code>-</code>, <code>1</code>, <code>;</code>.</li>
+    <li>Syntax analysis turns tokens into an <strong>abstract syntax tree (AST)</strong>.</li>
+    <li>Semantic analysis does name and type analysis and gives an <strong>attributed AST</strong>: <code>y</code> is marked <code>int</code>, and the condition is marked <code>boolean</code>.</li>
+    <li>Code generation turns that into <strong>machine code</strong>.</li>
+  </ol>
+  <p>Notice the error exits: the first three phases can each stop the compiler with an error.</p>
+  <h3>Parse tree vs AST</h3>
+  <ul>
+    <li>A <strong>parse tree</strong> keeps every grammar detail, even brackets and semicolons.</li>
+    <li>An <strong>AST</strong> keeps only what matters for meaning, so it is smaller.</li>
+  </ul>
+</section>
+<section>
+  <h2>10. GATE-style question: which phase reports the error?</h2>
+  <p>Which phase of a compiler reports the error in the statement</p>
+  <pre>int x = "hello";</pre>
+  <p>(A) Lexical analysis &nbsp;&nbsp; (B) Syntax analysis<br>
+     (C) Semantic analysis &nbsp;&nbsp; (D) Code generation</p>
+  <details><summary>Show the answer and reasoning</summary>
+  <ul>
+    <li><strong>Lexical analysis?</strong> Can it split the line into tokens? Yes: <code>int</code>, <code>x</code>, <code>=</code>, <code>"hello"</code>, <code>;</code>. All are valid tokens. So it is not lexical.</li>
+    <li><strong>Syntax analysis?</strong> Is the structure valid? Yes: a type, a name, <code>=</code>, a value, a semicolon. So it is not syntax.</li>
+    <li><strong>Semantic analysis?</strong> Does it make sense? No. A string is being stored in an <code>int</code>. That is a type error.</li>
+    <li>Code generation never even starts.</li>
+  </ul>
+  <p><strong>Answer: (C) Semantic analysis.</strong></p>
+  </details>
+</section>
+<section>
+  <h2>11. GATE-style question: counting tokens</h2>
+  <p>How many tokens are there in the following C statement?</p>
+  <pre>printf("i = %d", i);</pre>
+  <details><summary>Show the answer and reasoning</summary>
+  <p>Count carefully:</p>
+  <ol>
+    <li><code>printf</code> - one identifier token</li>
+    <li><code>(</code> - one token</li>
+    <li><code>"i = %d"</code> - the whole string literal is <strong>one token</strong>, even though it has symbols inside</li>
+    <li><code>,</code> - one token</li>
+    <li><code>i</code> - one identifier token</li>
+    <li><code>)</code> - one token</li>
+    <li><code>;</code> - one token</li>
+  </ol>
+  <p><strong>Answer: 7 tokens.</strong></p>
+  <p>The trap is counting the characters inside the string separately. Once the lexer sees a quote, everything up to the closing quote is one token.</p>
+  </details>
+</section>
+<section>
+  <h2>12. Error types: a quick check</h2>
+  <table>
+    <tr><th>Code</th><th>Phase that catches it</th><th>Why</th></tr>
+    <tr><td><code>float p = q @ r;</code></td><td>Lexical</td><td><code>@</code> cannot be any token</td></tr>
+    <tr><td><code>int x = 5</code> (missing <code>;</code>)</td><td>Syntax</td><td>Structure is invalid</td></tr>
+    <tr><td><code>int x = "hello";</code></td><td>Semantic</td><td>Type mismatch</td></tr>
+    <tr><td><code>y = y + 1;</code> where <code>y</code> was never declared</td><td>Semantic</td><td>Undeclared variable</td></tr>
+  </table>
+</section>
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>A compiler translates a high-level program into an equivalent low-level one, and reports errors along the way.</li>
+    <li>Lexical analysis makes tokens.</li>
+    <li>Syntax analysis builds the parse tree.</li>
+    <li>Semantic analysis checks types and meaning.</li>
+    <li>IR generation, IR optimization, code generation and final optimization produce machine code.</li>
+    <li>The first three phases catch errors; the rest build the output.</li>
+  </ul>
+</section>
+<section>
+  <h2>Homework</h2>
+  <p>(a) Write the token stream for <code>if (a &gt; b) a = a - b;</code> and count the tokens.<br>
+     (b) Run <code>gcc -S</code> on any small C file and open the <code>.s</code> file.</p>
+  <details><summary>Check your answers</summary>
+  <p>(a) Tokens: <code>if</code>, <code>(</code>, <code>a</code>, <code>&gt;</code>, <code>b</code>, <code>)</code>, <code>a</code>, <code>=</code>, <code>a</code>, <code>-</code>, <code>b</code>, <code>;</code> - 12 tokens.</p>
+  <p>(b) The <code>.s</code> file contains assembly instructions for your target machine.</p>
+  </details>
+</section>
+</div>
+</div>
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What is a compiler?",
+      options: ["A program that translates a high-level program into an equivalent low-level program", "A program that runs code piece by piece", "A program that only edits source code"], answer: 1,
+      why: "The key word is equivalent: the target must do exactly what the source does." },
+    { q: "Which book is known as the Dragon Book?",
+      options: ["The C Programming Language", "Compilers: Principles, Techniques, and Tools", "Computer Systems: A Programmer's Perspective"], answer: 2,
+      why: "By Aho, Lam, Sethi and Ullman." },
+    { q: "How does an interpreter differ from a compiler?",
+      options: ["An interpreter translates the whole program first, then runs it", "An interpreter reads and runs the program piece by piece", "An interpreter does not report errors"], answer: 2,
+      why: "A compiler translates all first; an interpreter runs as it reads." },
+    { q: "Which phase groups characters into tokens?",
+      options: ["Syntax analysis", "Lexical analysis", "Semantic analysis"], answer: 2 },
+    { q: "Which phase builds the parse tree?",
+      options: ["Lexical analysis", "Syntax analysis", "Code generation"], answer: 2 },
+    { q: "Which phase reports the error in int x = \"hello\";?",
+      options: ["Lexical analysis", "Syntax analysis", "Semantic analysis", "Code generation"], answer: 3,
+      why: "All tokens and structure are valid, but a string cannot be stored in an int: a type error." },
+    { q: "Which phase catches a stray @ symbol such as float p = q @ r;?",
+      options: ["Lexical analysis", "Syntax analysis", "Semantic analysis"], answer: 1,
+      why: "@ cannot be any valid token." },
+    { q: "Which phase catches a missing semicolon?",
+      options: ["Lexical analysis", "Syntax analysis", "Semantic analysis"], answer: 2,
+      why: "The token stream is valid, but the structure is invalid." },
+    { q: "IR generation produces:",
+      options: ["Machine code directly", "A machine-independent intermediate representation", "Only a token stream"], answer: 2 },
+    { q: "In a do-while loop, after the condition is true, control should:",
+      options: ["Fall out of the loop", "Jump back to the loop body", "Stop the program"], answer: 2,
+      why: "do-while repeats while the condition is true; when false, it falls out." },
+    { q: "How many tokens are in printf(\"i = %d\", i);?",
+      options: ["7", "8", "10"], answer: 1,
+      why: "printf, (, the whole string literal, comma, i, ), ; - the string is one token." },
+    { q: "Which is smaller: a parse tree or an AST?",
+      options: ["Parse tree", "AST", "They are always the same size"], answer: 2,
+      why: "The AST drops grammar details like brackets and semicolons." },
+    { q: "What does gcc -S produce?",
+      options: ["An executable file", "An assembly .s file", "A token stream"], answer: 2 },
+    { q: "Which phases can stop the compiler with an error?",
+      options: ["Only code generation", "The first three: lexical, syntax, semantic", "Only the final optimization"], answer: 2 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
