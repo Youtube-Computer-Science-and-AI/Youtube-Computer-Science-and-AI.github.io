@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 1</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 1: Introduction to DBMS - Data, Database, DBMS and File Systems</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Think about your day. You check your marks on the college portal. You book a train ticket on IRCTC. You pay with UPI. You scroll Instagram.</p>
+  <p>Every single one of these apps is sitting on top of a <strong>database</strong>. Without databases, none of them would work.</p>
+  <p>Today we start from zero: what is data, what is a database, what is a DBMS, why we cannot just use normal files, and what a database system really means.</p>
+</section>
+
+<section>
+  <h2>1. Why DBMS matters (GATE weightage and books)</h2>
+  <p>In GATE, DBMS usually gives around <strong>8 to 10 marks</strong>. That is a big chunk, and it is one of the most scoring subjects - once the ideas are clear, the questions become very predictable.</p>
+  <h3>Books</h3>
+  <ol>
+    <li><em>Database System Concepts</em> - Korth</li>
+    <li><em>Fundamentals of Database Systems</em> - Navathe</li>
+    <li><em>Database Management Systems</em> - Raghu Ramakrishnan</li>
+  </ol>
+  <p>You do not need to read all three. Pick <strong>one</strong> as your main book, and open the others only when a topic does not click.</p>
+</section>
+
+<section>
+  <h2>2. Data and database</h2>
+  <p><strong>Data</strong> is anything that can be recorded and stored: a name, a roll number, a phone number, a marks value.</p>
+  <p>On its own, a single value like <code>87</code> does not mean much. Is it marks? Is it weight?</p>
+  <p>When we collect related data together, in an organised way, we get a <strong>database</strong>. A database is a <strong>large collection of related data</strong>.</p>
+  <p>Take your college. For every student it stores a roll number, name, branch, phone number and parent's name. All of that, for all students, together, is a <strong>student database</strong>.</p>
+  <p>One more important point: a database always represents <strong>some part of the real world</strong>. The student database is a mirror of the real students in your college.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 270" role="img" aria-label="A table of student data: roll number, name, branch and phone" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="60" y="30" font-size="15" fill="#000">A database = related data, organised in a table</text>
+
+      <rect x="60" y="50" width="780" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="135" y="72" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Roll no</text>
+      <text x="330" y="72" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Name</text>
+      <text x="525" y="72" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Branch</text>
+      <text x="720" y="72" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Phone</text>
+
+      <rect x="60" y="94" width="780" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="135" y="116" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">21CS045</text>
+      <text x="330" y="116" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Priya Nair</text>
+      <text x="525" y="116" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">CSE</text>
+      <text x="720" y="116" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">98450 12345</text>
+
+      <rect x="60" y="138" width="780" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="135" y="160" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">21EC112</text>
+      <text x="330" y="160" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Arjun Rao</text>
+      <text x="525" y="160" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">ECE</text>
+      <text x="720" y="160" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">99001 67890</text>
+
+      <text x="450" y="215" text-anchor="middle" font-size="14" fill="#000">related data for every student = a student database</text>
+      <text x="450" y="245" text-anchor="middle" font-size="14" fill="#000">it mirrors the real students in your college</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - A database is a large collection of related data, representing part of the real world.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. What is a DBMS?</h2>
+  <p>Who manages all this data? The <strong>DBMS</strong> - Database Management System.</p>
+  <p><strong>Definition:</strong> A DBMS is software that <strong>creates, stores, updates and protects</strong> a database.</p>
+  <p>See the picture: on one side we have the user, on the other side the actual database stored on disk, and the DBMS sits right in the middle. The user never touches the data directly. Every request goes through the DBMS.</p>
+  <p>So the DBMS is the <strong>interface between the user and the database</strong>.</p>
+  <p>You have already heard their names: <strong>MySQL, Oracle Database, PostgreSQL, Microsoft SQL Server</strong>. These are all DBMS software.</p>
+  <p><strong>One small correction:</strong> SQL itself is <em>not</em> a DBMS. SQL is the <em>language</em> we use to talk to a DBMS.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 240" role="img" aria-label="The DBMS sits between the user and the database" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="30" y="60" width="200" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="95" text-anchor="middle" dominant-baseline="central" font-size="17" fill="#000">User</text>
+      <text x="130" y="125" text-anchor="middle" font-size="13" fill="#000">asks for data</text>
+
+      <rect x="350" y="60" width="210" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="455" y="95" text-anchor="middle" dominant-baseline="central" font-size="19" fill="#000">DBMS</text>
+      <text x="455" y="125" text-anchor="middle" font-size="13" fill="#000">the interface</text>
+
+      <rect x="680" y="60" width="190" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="775" y="95" text-anchor="middle" dominant-baseline="central" font-size="17" fill="#000">Database</text>
+      <text x="775" y="125" text-anchor="middle" font-size="13" fill="#000">stored on disk</text>
+
+      <line x1="230" y1="90" x2="345" y2="90" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="345" y1="120" x2="230" y2="120" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="560" y1="90" x2="675" y2="90" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="675" y1="120" x2="560" y2="120" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <text x="450" y="195" text-anchor="middle" font-size="14" fill="#000">the user never touches the data directly - every request goes through the DBMS</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The DBMS is the interface between the user and the database.</figcaption>
+  </figure>
+
+  <p>Examples of DBMS software: <strong>MySQL, Oracle, PostgreSQL, SQL Server</strong>. SQL is a language, not a DBMS.</p>
+</section>
+
+<section>
+  <h2>4. Example: asking the DBMS</h2>
+  <p>A company keeps an <strong>Employee</strong> table with employee ID, name, department and phone. The HR person wants the phone number of employee 402.</p>
+  <p>Do they open the hard disk and search byte by byte? No. They just ask the DBMS, in SQL:</p>
+  <pre>SELECT phone FROM Employee WHERE ID = 402;</pre>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 270" role="img" aria-label="Employee table with row 402 highlighted" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="60" y="40" width="780" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="135" y="62" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">ID</text>
+      <text x="330" y="62" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Name</text>
+      <text x="525" y="62" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Dept</text>
+      <text x="720" y="62" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Phone</text>
+
+      <rect x="60" y="84" width="780" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="135" y="106" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">401</text>
+      <text x="330" y="106" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Kavya Iyer</text>
+      <text x="525" y="106" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Sales</text>
+      <text x="720" y="106" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">98860 40110</text>
+
+      <rect x="60" y="128" width="780" height="44" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="135" y="150" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="bold" fill="#000">402</text>
+      <text x="330" y="150" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Rahul Menon</text>
+      <text x="525" y="150" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">HR</text>
+      <text x="720" y="150" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="bold" fill="#000">98860 40211</text>
+
+      <rect x="60" y="172" width="780" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="135" y="194" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">403</text>
+      <text x="330" y="194" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Sneha Das</text>
+      <text x="525" y="194" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">IT</text>
+      <text x="720" y="194" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">98860 40312</text>
+
+      <text x="450" y="245" text-anchor="middle" font-size="14" fill="#000">WHERE ID = 402  →  find this row  →  return only the phone column</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - The user asks <em>what</em> they want; the DBMS figures out <em>how</em> to get it.</figcaption>
+  </figure>
+
+  <p>What does the DBMS do now?</p>
+  <ol>
+    <li>It <strong>understands</strong> the request.</li>
+    <li>It finds <strong>which file on disk</strong> holds the Employee table.</li>
+    <li>It finds the row where <strong>ID is 402</strong>.</li>
+    <li>It picks out <strong>just the phone column</strong> and returns it: <code>98860 40211</code>.</li>
+  </ol>
+  <p>The user asked <em>what</em> they want. The DBMS figured out <em>how</em> to get it. That is the whole idea.</p>
+</section>
+
+<section>
+  <h2>5. Data models and history</h2>
+  <p>How should data be arranged inside a database? That is decided by a <strong>data model</strong> - the way we represent data and the links between data.</p>
+
+  <h3>1960s: Hierarchical model (IBM IMS)</h3>
+  <p>Data is arranged like a <strong>tree</strong>: one parent, many children. Like a college that has departments, and each department has students.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 760 260" role="img" aria-label="Hierarchical model: a tree from college to departments to students" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="280" y="20" width="200" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="380" y="45" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">College</text>
+
+      <rect x="150" y="110" width="180" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="240" y="135" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">CSE</text>
+
+      <rect x="430" y="110" width="180" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="520" y="135" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">ECE</text>
+
+      <rect x="60" y="200" width="120" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="222" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Student 1</text>
+      <rect x="200" y="200" width="120" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="260" y="222" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Student 2</text>
+      <rect x="340" y="200" width="120" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="400" y="222" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Student 3</text>
+      <rect x="480" y="200" width="120" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="540" y="222" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Student 4</text>
+
+      <line x1="330" y1="70" x2="250" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="430" y1="70" x2="510" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="210" y1="160" x2="130" y2="195" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="250" y1="160" x2="250" y2="195" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="510" y1="160" x2="410" y2="195" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="540" y1="160" x2="540" y2="195" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <text x="380" y="120" text-anchor="middle" font-size="13" fill="#000">one parent, many children</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - Hierarchical model: data arranged like a tree.</figcaption>
+  </figure>
+
+  <h3>1960s: Network model (CODASYL)</h3>
+  <p>Here a record can have <strong>many parents</strong>, so it looks like a web of pointers.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 760 250" role="img" aria-label="Network model: records linked by many pointers" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="80" y="50" width="150" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="155" y="75" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Record A</text>
+
+      <rect x="320" y="30" width="150" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="395" y="55" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Record B</text>
+
+      <rect x="560" y="50" width="150" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="635" y="75" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Record C</text>
+
+      <rect x="180" y="170" width="150" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="255" y="195" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Record D</text>
+
+      <rect x="460" y="170" width="150" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="535" y="195" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Record E</text>
+
+      <line x1="230" y1="75" x2="315" y2="60" stroke="#000" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="470" y1="60" x2="555" y2="75" stroke="#000" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="170" y1="100" x2="220" y2="165" stroke="#000" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="395" y1="80" x2="290" y2="165" stroke="#000" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="395" y1="80" x2="500" y2="165" stroke="#000" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="620" y1="100" x2="570" y2="165" stroke="#000" stroke-width="1.8" marker-end="url(#arr)"/>
+
+      <text x="380" y="235" text-anchor="middle" font-size="13" fill="#000">a record can have many parents - a web of pointers</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - Network model: records can have many parents.</figcaption>
+  </figure>
+
+  <p>Both worked, but they were <strong>rigid</strong>. To get data, programs had to follow pointers in a fixed path.</p>
+
+  <h3>1970: Relational model (E. F. Codd)</h3>
+  <p>Edgar F. Codd at IBM proposed the <strong>relational model</strong>: just store everything in <strong>tables</strong>, and link tables by matching values.</p>
+  <ul>
+    <li>It is built on mathematics - set theory - so it is clean and easy to reason about.</li>
+    <li>He also gave us <strong>normalisation</strong>, which we will study later.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 370" role="img" aria-label="Relational model: Customers and Orders tables linked by the value C12" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="225" y="70" text-anchor="middle" font-size="15" fill="#000">Customers</text>
+      <rect x="60" y="90" width="330" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="125" y="112" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Cust ID</text>
+      <text x="290" y="112" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Name</text>
+
+      <rect x="60" y="134" width="330" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="125" y="156" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">C11</text>
+      <text x="290" y="156" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Vikram Shah</text>
+
+      <rect x="60" y="178" width="330" height="44" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="125" y="200" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="bold" fill="#000">C12</text>
+      <text x="290" y="200" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="bold" fill="#000">Meera Joshi</text>
+
+      <rect x="60" y="222" width="330" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="125" y="244" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">C13</text>
+      <text x="290" y="244" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Anil Kumar</text>
+
+      <text x="695" y="70" text-anchor="middle" font-size="15" fill="#000">Orders</text>
+      <rect x="500" y="90" width="390" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="565" y="112" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Order ID</text>
+      <text x="705" y="112" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Date</text>
+      <text x="835" y="112" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Cust ID</text>
+
+      <rect x="500" y="134" width="390" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="565" y="156" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">7001</text>
+      <text x="705" y="156" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">02-03-2026</text>
+      <text x="835" y="156" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">C11</text>
+
+      <rect x="500" y="178" width="390" height="44" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="565" y="200" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="bold" fill="#000">7003</text>
+      <text x="705" y="200" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">04-03-2026</text>
+      <text x="835" y="200" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="bold" fill="#000">C12</text>
+
+      <rect x="500" y="222" width="390" height="44" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="565" y="244" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">7004</text>
+      <text x="705" y="244" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">05-03-2026</text>
+      <text x="835" y="244" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">C13</text>
+
+      <path d="M835,270 C835,330 280,330 280,270" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="560" y="345" text-anchor="middle" font-size="14" fill="#000">linked by the same value: C12</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> - Relational model: order 7003 has Cust ID C12, which points to Meera Joshi in Customers.</figcaption>
+  </figure>
+
+  <p>Order <strong>7003</strong> - who placed it? Look at its Cust ID: <strong>C12</strong>. Go to Customers and find <strong>C12</strong>: <strong>Meera Joshi</strong>. No pointers, no fixed path. The two tables are linked only because the same value, C12, appears in both.</p>
+</section>
+
+<section>
+  <h2>6. Why not just use files? (redundancy and inconsistency)</h2>
+  <p>A college keeps student data in three separate files: the admin office has one, the library has one, the hostel has one. Each file stores the student's phone number.</p>
+  <p>Priya changes her number. The admin office updates it. The library updates it. But the hostel forgets. Now the same student has two different phone numbers in the college. Which one is correct? Nobody knows.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Three files storing the same phone number, two updated and one not" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="30" y="40" width="280" height="110" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="170" y="70" text-anchor="middle" font-size="14" fill="#000">admin.xlsx</text>
+      <text x="170" y="105" text-anchor="middle" font-size="15" fill="#000">98450 12345</text>
+      <text x="170" y="135" text-anchor="middle" font-size="13" fill="#000">updated ✓</text>
+
+      <rect x="340" y="40" width="280" height="110" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="480" y="70" text-anchor="middle" font-size="14" fill="#000">library.xlsx</text>
+      <text x="480" y="105" text-anchor="middle" font-size="15" fill="#000">98450 12345</text>
+      <text x="480" y="135" text-anchor="middle" font-size="13" fill="#000">updated ✓</text>
+
+      <rect x="650" y="40" width="280" height="110" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="790" y="70" text-anchor="middle" font-size="14" fill="#000">hostel.xlsx</text>
+      <text x="790" y="105" text-anchor="middle" font-size="15" fill="#000">98450 11111</text>
+      <text x="790" y="135" text-anchor="middle" font-size="13" fill="#000">old ✗</text>
+
+      <text x="480" y="200" text-anchor="middle" font-size="15" fill="#000">redundancy = the same data is stored again and again (in 3 places)</text>
+      <text x="480" y="235" text-anchor="middle" font-size="15" fill="#000">inconsistency = the copies no longer match</text>
+      <text x="480" y="275" text-anchor="middle" font-size="15" fill="#000">DBMS fix: store the phone number ONCE, and every office reads from there</text>
+    </svg>
+    <figcaption><strong>Figure 7</strong> - Plain files store the same data many times (redundancy); when the copies stop matching, that is inconsistency.</figcaption>
+  </figure>
+
+  <ul>
+    <li><strong>Redundancy</strong> - storing the same data again and again.</li>
+    <li><strong>Inconsistency</strong> - when the copies stop matching.</li>
+  </ul>
+  <p>A DBMS fixes this by storing the phone number <strong>once</strong>, in one place, and every office reads from there.</p>
+</section>
+
+<section>
+  <h2>7. Data independence</h2>
+  <p>The first big advantage of a DBMS is <strong>data independence</strong>: your application program should not care how the data is actually stored.</p>
+  <p>Think of the IRCTC app. Suppose tomorrow IRCTC moves its data from old hard disks to fast SSDs, or changes how files are arranged on disk. Should the app need to be rewritten? No. The app still asks "give me the seats on train 12627", and the DBMS handles the rest.</p>
+  <p>The DBMS gives the program an <strong>abstract view</strong> and hides the storage details behind it.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 250" role="img" aria-label="Application talks to DBMS, which hides the storage details" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="30" y="50" width="230" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="145" y="85" text-anchor="middle" dominant-baseline="central" font-size="16" fill="#000">IRCTC app</text>
+      <text x="145" y="115" text-anchor="middle" font-size="13" fill="#000">asks: seats on 12627?</text>
+
+      <rect x="360" y="50" width="230" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="475" y="85" text-anchor="middle" dominant-baseline="central" font-size="18" fill="#000">DBMS</text>
+      <text x="475" y="115" text-anchor="middle" font-size="13" fill="#000">hides the details</text>
+
+      <rect x="690" y="50" width="240" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="810" y="85" text-anchor="middle" dominant-baseline="central" font-size="16" fill="#000">Storage</text>
+      <text x="810" y="115" text-anchor="middle" font-size="13" fill="#000">HDD → SSD, files rearranged</text>
+
+      <line x1="260" y1="85" x2="355" y2="85" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="355" y1="110" x2="260" y2="110" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="590" y1="95" x2="685" y2="95" stroke="#000" stroke-width="2" marker-start="url(#arrS)" marker-end="url(#arr)"/>
+
+      <text x="480" y="190" text-anchor="middle" font-size="14" fill="#000">change the storage → the app is not rewritten</text>
+      <text x="480" y="225" text-anchor="middle" font-size="14" fill="#000">the app sees an abstract view; the DBMS hides the storage details</text>
+    </svg>
+    <figcaption><strong>Figure 8</strong> - Data independence: the application does not depend on how the data is stored.</figcaption>
+  </figure>
+
+  <p>Two kinds you should know for GATE:</p>
+  <ul>
+    <li><strong>Physical data independence</strong> - changing how data is stored does not affect the logical structure (the tables).</li>
+    <li><strong>Logical data independence</strong> - changing the tables (for example adding a column) does not break the application.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>8. Efficient data access</h2>
+  <p>Real databases live on secondary storage - disk - and disk is slow compared to RAM.</p>
+  <p>Imagine a bank with 50 lakh accounts in a plain file. To find one account, a program might have to read the file from the beginning, one record after another. That could mean reading millions of records for one answer.</p>
+  <p>A DBMS is smarter: it builds <strong>indexes</strong>, like the index at the back of a textbook. You do not read the whole book to find "B-trees"; you look at the index, see page 412, and jump straight there.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 240" role="img" aria-label="An index in a book points directly to the page, just like a DBMS index" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="40" y="50" width="340" height="130" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="60" y="80" font-size="14" fill="#000">Index</text>
+      <text x="60" y="115" font-size="14" fill="#000">B-trees ................ 412</text>
+      <text x="60" y="145" font-size="14" fill="#000">Hash tables ............ 205</text>
+      <text x="60" y="172" font-size="14" fill="#000">Sorting ................ 118</text>
+
+      <line x1="380" y1="105" x2="560" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="470" y="92" text-anchor="middle" font-size="13" fill="#000">jump straight there</text>
+
+      <rect x="565" y="50" width="300" height="130" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="715" y="80" text-anchor="middle" font-size="14" fill="#000">Page 412</text>
+      <text x="715" y="115" text-anchor="middle" font-size="14" fill="#000">B-trees</text>
+      <text x="715" y="150" text-anchor="middle" font-size="13" fill="#000">found in one step</text>
+
+      <text x="450" y="220" text-anchor="middle" font-size="14" fill="#000">without an index: read record 1, 2, 3, ... one after another</text>
+    </svg>
+    <figcaption><strong>Figure 9</strong> - A DBMS builds indexes so it can jump straight to the data it needs.</figcaption>
+  </figure>
+
+  <p>That is why, when you check your balance in a banking app, the answer comes back in a fraction of a second.</p>
+</section>
+
+<section>
+  <h2>9. Integrity and security</h2>
+  <p>Since every request has to go through the DBMS, the DBMS can act like a strict gatekeeper.</p>
+  <ul>
+    <li><strong>Integrity</strong> - the data stays <em>correct</em>. We give the DBMS rules called <strong>integrity constraints</strong>.</li>
+    <li><strong>Security</strong> - only the <em>right people</em> see the right data.</li>
+  </ul>
+  <p><strong>Integrity example:</strong> in your college registration system, a course has a maximum of 60 seats. If 60 students are already enrolled and the 61st tries to register, the DBMS simply refuses. It can also check that you have passed the prerequisite course before letting you in.</p>
+  <p><strong>Security example:</strong> a student can see their own marks, but cannot change them. Only the exam cell can.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="A course with 60 of 60 seats full refuses the 61st student" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="40" y="40" width="320" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="200" y="70" text-anchor="middle" font-size="14" fill="#000">Course: max 60 seats</text>
+      <text x="200" y="105" text-anchor="middle" font-size="16" fill="#000">60 / 60 full</text>
+
+      <rect x="430" y="40" width="200" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="530" y="70" text-anchor="middle" font-size="14" fill="#000">61st student</text>
+      <text x="530" y="105" text-anchor="middle" font-size="14" fill="#000">tries to register</text>
+
+      <line x1="360" y1="85" x2="425" y2="85" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <line x1="700" y1="60" x2="770" y2="110" stroke="#000" stroke-width="3"/>
+      <line x1="700" y1="110" x2="770" y2="60" stroke="#000" stroke-width="3"/>
+      <text x="735" y="150" text-anchor="middle" font-size="14" fill="#000">DBMS refuses</text>
+
+      <text x="450" y="195" text-anchor="middle" font-size="14" fill="#000">integrity: the data stays correct (constraints are enforced)</text>
+      <text x="450" y="228" text-anchor="middle" font-size="14" fill="#000">security: a student may view marks, but only the exam cell can change them</text>
+    </svg>
+    <figcaption><strong>Figure 10</strong> - Integrity keeps the data correct; security controls who may see or change it.</figcaption>
+  </figure>
+
+  <p><strong>Do not mix them up:</strong> integrity is about whether the data is <em>correct</em>; security is about <em>who</em> is allowed to see or change it.</p>
+</section>
+
+<section>
+  <h2>10. DBMS vs file system</h2>
+  <table>
+    <tr><th>Point</th><th>DBMS</th><th>File system</th></tr>
+    <tr><td>1. Redundancy</td><td>Low (stored once)</td><td>High (copied around)</td></tr>
+    <tr><td>2. Security</td><td>High (access control)</td><td>Very low</td></tr>
+    <tr><td>3. Used when</td><td>Security matters a lot (banks, hospitals)</td><td>Security matters less (personal notes)</td></tr>
+    <tr><td>4. Structure</td><td>Structured, related data</td><td>Unstructured, isolated data</td></tr>
+    <tr><td>5. Inconsistency</td><td>Low</td><td>High</td></tr>
+    <tr><td>6. Physical address</td><td>Hidden from the user</td><td>The user must locate the file</td></tr>
+    <tr><td>7. Format</td><td>Any format you ask for</td><td>Only as stored</td></tr>
+    <tr><td>8. Concurrent access</td><td>Yes</td><td>No</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>11. The lost update problem</h2>
+  <p>A train has 10 seats left. Two booking agents open the same file at the same moment.</p>
+  <ul>
+    <li>Both read 10.</li>
+    <li>Both sell 1 seat.</li>
+    <li>Both write back 9.</li>
+  </ul>
+  <p>But 2 seats were sold, so the answer should be 8. One booking just vanished. This is the <strong>lost update problem</strong>.</p>
+  <p>A DBMS prevents it by making the second agent <strong>wait</strong> until the first one finishes.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Two agents both read 10 and both write 9, so the final value is 9 instead of 8" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="14" fill="#000">Seats left = 10. Two agents act at the same moment.</text>
+
+      <rect x="40" y="50" width="200" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="140" y="80" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Agent A reads 10</text>
+
+      <rect x="360" y="50" width="200" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="460" y="80" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Agent B reads 10</text>
+
+      <rect x="40" y="140" width="200" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="140" y="170" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">A sells 1 → writes 9</text>
+
+      <rect x="360" y="140" width="200" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="460" y="170" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">B sells 1 → writes 9</text>
+
+      <line x1="140" y1="110" x2="140" y2="135" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="460" y1="110" x2="460" y2="135" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="640" y="90" width="280" height="110" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="780" y="125" text-anchor="middle" font-size="15" fill="#000">final value = 9</text>
+      <text x="780" y="155" text-anchor="middle" font-size="15" fill="#000">should be 8</text>
+      <text x="780" y="182" text-anchor="middle" font-size="13" fill="#000">lost update ✗</text>
+
+      <line x1="570" y1="170" x2="635" y2="150" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <text x="480" y="270" text-anchor="middle" font-size="14" fill="#000">a DBMS prevents this: agent B waits until agent A finishes</text>
+    </svg>
+    <figcaption><strong>Figure 11</strong> - Lost update: two agents read 10, both write 9, but 2 seats were sold so the answer should be 8.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>12. DBMS vs database system</h2>
+  <p>Two terms that sound the same but are not:</p>
+  <ul>
+    <li><strong>DBMS</strong> - just the software (for example MySQL).</li>
+    <li><strong>Database system</strong> - the complete setup: the database, plus the DBMS, plus the applications and the users who use it.</li>
+  </ul>
+  <pre>database system = database + DBMS (+ applications, users)</pre>
+  <p><strong>Library analogy:</strong> the books are the database. The librarian - who stores, finds and protects the books - is the DBMS. The whole library, with its books, librarian and readers, is the database system.</p>
+  <p>In some books and many exam questions, people use DBMS and database system loosely, as if they mean the same thing. In casual talk that is fine. Strictly, the database system is bigger - the DBMS is one part of it.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="A database system contains the database, DBMS, applications and users" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="30" y="30" width="840" height="150" rx="14" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="50" y="58" font-size="15" fill="#000">Database system</text>
+
+      <rect x="55" y="85" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="145" y="120" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Database</text>
+
+      <rect x="250" y="85" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="340" y="120" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">DBMS</text>
+
+      <rect x="445" y="85" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="535" y="120" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Applications</text>
+
+      <rect x="640" y="85" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="730" y="120" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Users</text>
+
+      <text x="450" y="220" text-anchor="middle" font-size="14" fill="#000">database system = database + DBMS + applications + users</text>
+      <text x="450" y="248" text-anchor="middle" font-size="14" fill="#000">the DBMS is one part of the database system</text>
+    </svg>
+    <figcaption><strong>Figure 12</strong> - The database system is the complete setup; the DBMS is just one part of it.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>13. GATE-style question</h2>
+  <p>Which of these best describes a DBMS?</p>
+  <p>(A) A collection of data stored on a computer.<br>
+     (B) A collection of related data that represents facts from the real world.<br>
+     (C) A software system that lets users create and maintain a database.<br>
+     (D) A software that lets users design web pages that read data files.</p>
+  <details><summary>Show the answer and reasoning</summary>
+  <ul>
+    <li><strong>(A)</strong> is just stored data. That is not even a database, because the data need not be related.</li>
+    <li><strong>(B)</strong> is the trap. That is the definition of a <em>database</em> - the data itself, not the software.</li>
+    <li><strong>(D)</strong> talks about web pages, which is a different job altogether.</li>
+  </ul>
+  <p>&rarr; <strong>Answer: (C) A DBMS is software that lets you create and maintain a database.</strong></p>
+  <p>The trap is always the same: they mix up the data with the software that manages it.</p>
+  </details>
+</section>
+
+<section>
+  <h2>14. Pause and try</h2>
+  <h3>Question 1</h3>
+  <p>A college keeps the same student phone number in the admin, library and hostel files. The hostel file is not updated. What are the two problems called?</p>
+  <details><summary>Show the answer</summary>
+  <p><strong>Redundancy</strong> - the same data is stored in three places.</p>
+  <p><strong>Inconsistency</strong> - the copies no longer match.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>Is SQL a DBMS? Justify.</p>
+  <details><summary>Show the answer</summary>
+  <p>No. SQL is a <strong>language</strong> used to talk to a DBMS. MySQL, Oracle, PostgreSQL and SQL Server are DBMS software.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>IRCTC moves its data from hard disks to SSDs. The app is not rewritten. Which property is this?</p>
+  <details><summary>Show the answer</summary>
+  <p><strong>Physical data independence</strong> - changing how data is stored does not affect the logical structure or the application.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>Data</strong> is anything we can record. A <strong>database</strong> is a collection of related data that represents part of the real world.</li>
+    <li>A <strong>DBMS</strong> is the software that manages it, sitting between the user and the data.</li>
+    <li>Data models moved from hierarchical and network to <strong>relational</strong>, where everything lives in tables.</li>
+    <li>A DBMS gives us <strong>data independence, efficient access, and integrity and security</strong>, which plain files cannot.</li>
+    <li>A <strong>database system</strong> is the database plus the DBMS, plus the apps and users.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) List the 8 differences between a DBMS and a file system.<br>
+     (b) Explain the lost update problem with your own numbers.<br>
+     (c) Write the difference between physical and logical data independence.</p>
+  <details><summary>Check your answers</summary>
+  <p>(a) Redundancy, security, where used, structure, inconsistency, physical address, format, concurrent access - see the table in section 10.</p>
+  <p>(b) Example: 5 seats left. Agent A reads 5, Agent B reads 5. A sells 1 and writes 4. B sells 1 and writes 4. Final = 4, but 2 seats were sold, so it should be 3. The update by A was lost.</p>
+  <p>(c) <strong>Physical data independence</strong>: changing the storage (HDD → SSD, file layout) does not affect the tables. <strong>Logical data independence</strong>: changing the tables (adding a column) does not break the application.</p>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "Data is:",
+      options: ["Anything that can be recorded and stored", "Only numbers", "Only text in a file"], answer: 1 },
+    { q: "A database is:",
+      options: ["A large collection of related data", "A single file", "A programming language"], answer: 1 },
+    { q: "A database always represents:",
+      options: ["Some part of the real world", "Only computer memory", "Only web pages"], answer: 1 },
+    { q: "A DBMS is:",
+      options: ["Software that creates, stores, updates and protects a database", "A collection of data", "A language like SQL"], answer: 1 },
+    { q: "The DBMS sits:",
+      options: ["Between the user and the database", "Inside the CPU", "Only on the user's laptop"], answer: 1 },
+    { q: "Which of these is a DBMS?",
+      options: ["SQL", "MySQL", "HTML"], answer: 2,
+      why: "MySQL, Oracle, PostgreSQL and SQL Server are DBMS software." },
+    { q: "SQL is:",
+      options: ["A DBMS", "A language to talk to a DBMS", "A type of file"], answer: 2 },
+    { q: "Which data model arranges data like a tree?",
+      options: ["Hierarchical", "Network", "Relational"], answer: 1 },
+    { q: "The hierarchical model was used in:",
+      options: ["IBM IMS", "CODASYL", "MySQL"], answer: 1 },
+    { q: "The network model was standardised by:",
+      options: ["CODASYL", "IBM", "ANSI"], answer: 1 },
+    { q: "Who proposed the relational model?",
+      options: ["E. F. Codd", "C. J. Date", "Raghu Ramakrishnan"], answer: 1 },
+    { q: "The relational model stores data in:",
+      options: ["Tables", "Trees", "Pointers"], answer: 1 },
+    { q: "In the relational model, two tables are linked by:",
+      options: ["Matching values", "Pointers in memory", "A fixed path"], answer: 1 },
+    { q: "Redundancy means:",
+      options: ["Storing the same data again and again", "The copies do not match", "Data is encrypted"], answer: 1 },
+    { q: "Inconsistency means:",
+      options: ["Copies of the same data do not match", "The data is stored once", "The database is empty"], answer: 1 },
+    { q: "In a DBMS, redundancy is:",
+      options: ["Low", "High", "Always zero"], answer: 1 },
+    { q: "In a file system, inconsistency is:",
+      options: ["Low", "High", "Always zero"], answer: 2 },
+    { q: "Physical data independence means:",
+      options: ["Changing the storage does not affect the tables", "Changing the tables does not break the application", "The database cannot be changed"], answer: 1 },
+    { q: "Logical data independence means:",
+      options: ["Changing the tables does not break the application", "Changing the storage does not affect the tables", "The database is always logical"], answer: 1 },
+    { q: "A DBMS makes data access efficient by:",
+      options: ["Building indexes", "Reading every record from the start", "Storing data in RAM only"], answer: 1 },
+    { q: "Integrity means:",
+      options: ["The data stays correct", "Only the right people see the data", "The data is compressed"], answer: 1 },
+    { q: "Security means:",
+      options: ["Only the right people see the right data", "The data stays correct", "The data is stored once"], answer: 1 },
+    { q: "A student can see their own marks but cannot change them. This is:",
+      options: ["Security", "Integrity", "Redundancy"], answer: 1 },
+    { q: "A course has 60 seats; the 61st student is refused. This is:",
+      options: ["Integrity", "Security", "Redundancy"], answer: 1,
+      why: "An integrity constraint (max 60 seats) is being enforced." },
+    { q: "In a DBMS, the physical address of data is:",
+      options: ["Hidden from the user", "Shown to the user", "Not stored"], answer: 1 },
+    { q: "Concurrent access is supported by:",
+      options: ["A DBMS", "A plain file system", "Neither"], answer: 1 },
+    { q: "The lost update problem happens because:",
+      options: ["Two users read the same value and both write back, so one update is lost", "The disk is full", "The file is too large"], answer: 1 },
+    { q: "10 seats left. Two agents both read 10, both sell 1 and both write 9. The final value is 9 but should be 8. This is:",
+      options: ["The lost update problem", "Redundancy", "Data independence"], answer: 1 },
+    { q: "A DBMS prevents the lost update problem by:",
+      options: ["Making the second agent wait until the first one finishes", "Storing two copies of the data", "Ignoring the second request"], answer: 1 },
+    { q: "A database system equals:",
+      options: ["Database + DBMS (+ applications, users)", "Database only", "DBMS only"], answer: 1 },
+    { q: "Which is bigger?",
+      options: ["Database system", "DBMS", "They are always the same"], answer: 1 },
+    { q: "Which best describes a DBMS?",
+      options: ["A collection of data stored on a computer", "A collection of related data representing real-world facts", "A software system that lets users create and maintain a database", "Software to design web pages"], answer: 3,
+      why: "A is just stored data; B is the definition of a database; D is unrelated." }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
