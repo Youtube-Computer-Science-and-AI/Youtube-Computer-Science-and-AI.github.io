@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operating Systems - Lecture 1</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; max-width: 100%; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .6em; text-align: left; vertical-align: top; }
+    table.tt th { font-weight: bold; }
+    pre { overflow-x: auto; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Operating Systems</a></p>
+<h1>Operating Systems Lecture 1: Running a Program and Why We Need an OS</h1>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Look at this C program:</p>
+  <pre>#include &lt;stdio.h&gt;
+
+int main(void) {
+    printf("Hello World\n");
+    return 0;
+}</pre>
+  <p>You run it and <code>Hello World</code> appears on the monitor. This lecture answers three questions:</p>
+  <ol>
+    <li>What happens, step by step, when you run a program?</li>
+    <li>What is the CPU doing at every moment?</li>
+    <li>Why do we need an operating system?</li>
+  </ol>
+</section>
+
+<section>
+  <h2>1. Books to study from</h2>
+  <table class="tt">
+    <tr><th>Book</th><th>Authors</th></tr>
+    <tr><td><em>Operating System Concepts</em> (called "Galvin")</td><td>Silberschatz, Galvin, Gagne</td></tr>
+    <tr><td><em>Operating Systems: Internals and Design Principles</em></td><td>William Stallings</td></tr>
+    <tr><td><em>Modern Operating Systems</em></td><td>Andrew S. Tanenbaum (later editions with Herbert Bos)</td></tr>
+    <tr><td><em>Operating Systems: Three Easy Pieces</em></td><td>Remzi and Andrea Arpaci-Dusseau</td></tr>
+  </table>
+  <p><strong>How to use them:</strong></p>
+  <ol>
+    <li>Pick <strong>one</strong> as your main book. Galvin is the safe choice.</li>
+    <li>Open another book only when a topic in your main book is not clear.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>2. GATE CS 2027 syllabus: Operating System</h2>
+  <table class="tt">
+    <tr><th>Topic</th><th>The question it answers</th></tr>
+    <tr><td>System calls</td><td>How does a program ask the OS to do something for it?</td></tr>
+    <tr><td>Processes and threads</td><td>What is a running program, and how can it do several tasks?</td></tr>
+    <tr><td>Inter-process communication</td><td>How do two running programs exchange data?</td></tr>
+    <tr><td>Concurrency and synchronization</td><td>How do tasks share data without corrupting it?</td></tr>
+    <tr><td>Deadlock</td><td>What if tasks wait for each other forever?</td></tr>
+    <tr><td>CPU and I/O scheduling</td><td>Who gets the CPU or the device next?</td></tr>
+    <tr><td>Memory management and virtual memory</td><td>Where in memory does each program go?</td></tr>
+    <tr><td>File systems</td><td>How is data kept on disk and found again?</td></tr>
+  </table>
+  <p>This list is the map for the whole series.</p>
+</section>
+
+<section>
+  <h2>3. Before a program runs: compiling</h2>
+  <p>You write a C program and save it as <code>prog.c</code>. <strong>Can the CPU run <code>prog.c</code> directly? No.</strong></p>
+  <ul>
+    <li><code>prog.c</code> is <strong>text</strong> that humans can read.</li>
+    <li>The CPU understands only <strong>machine instructions</strong> (patterns of 0s and 1s).</li>
+  </ul>
+  <p>So the program must be translated first. We call the whole translation "compiling". It has four stages:</p>
+  <table class="tt">
+    <tr><th>Step</th><th>Tool</th><th>Input &rarr; Output</th><th>What it does</th></tr>
+    <tr><td>1</td><td>Preprocessor</td><td><code>prog.c</code> &rarr; <code>prog.i</code></td><td>Handles lines starting with <code>#</code>, such as <code>#include</code></td></tr>
+    <tr><td>2</td><td>Compiler</td><td><code>prog.i</code> &rarr; <code>prog.s</code></td><td>Turns C into assembly language</td></tr>
+    <tr><td>3</td><td>Assembler</td><td><code>prog.s</code> &rarr; <code>prog.o</code></td><td>Turns assembly into machine code (object file)</td></tr>
+    <tr><td>4</td><td>Linker</td><td><code>prog.o</code> + libraries &rarr; <code>a.out</code></td><td>Joins your code with library code such as <code>printf</code></td></tr>
+  </table>
+  <p>On Linux, one command does all four stages:</p>
+  <pre>gcc prog.c      # creates the executable a.out
+./a.out         # runs it</pre>
+  <p><code>a.out</code> is only the default name. <code>gcc prog.c -o hello</code> creates an executable called <code>hello</code>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 600 130" role="img" aria-label="prog.c goes through the compiler to become a.out" font-family="system-ui, sans-serif" font-size="18" fill="#000">
+      <g fill="#fff" stroke="#000" stroke-width="2">
+        <rect x="10" y="35" width="150" height="60" rx="8"/><rect x="225" y="35" width="150" height="60" rx="8"/><rect x="440" y="35" width="150" height="60" rx="8"/>
+      </g>
+      <g text-anchor="middle"><text x="85" y="71">prog.c (text)</text><text x="300" y="71">compiler</text><text x="515" y="71">a.out</text><text x="515" y="118" font-size="14">machine code</text></g>
+      <g stroke="#000" stroke-width="2" marker-end="url(#arr)"><line x1="160" y1="65" x2="222" y2="65"/><line x1="375" y1="65" x2="437" y2="65"/></g>
+    </svg>
+    <figcaption><strong>Figure 1</strong>: Source text becomes an executable file.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>4. Inside the executable file</h2>
+  <p><code>a.out</code> is not a random pile of bytes. It is a <strong>well structured file</strong>. On Linux the format is called <strong>ELF</strong>. Its main parts are:</p>
+  <ul>
+    <li><strong>Header</strong>: information about the file, including the <strong>entry point</strong> (the address where execution begins).</li>
+    <li><strong>Code</strong>: the machine instructions.</li>
+    <li><strong>Data</strong>: initial values of global and static variables.</li>
+  </ul>
+  <p>Suppose the code of <code>main</code> starts at address <code>0x40</code>. The OS does not search or guess. It reads the file's structure and knows where execution must begin.</p>
+  <p><strong>Is <code>main</code> really the first thing that runs? No.</strong> The exact order is:</p>
+  <ol>
+    <li>The header's entry point gives the address of a small <strong>startup code</strong> (usually named <code>_start</code>).</li>
+    <li>The startup code prepares things the C program needs.</li>
+    <li>The startup code <strong>calls <code>main</code></strong>.</li>
+    <li>When <code>main</code> returns, the startup code asks the OS to end the program.</li>
+  </ol>
+  <p>In the rest of this lecture we say "the OS knows where <code>main</code> is" as a short form of this chain. You can see the entry point yourself with <code>readelf -h a.out</code>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 600 260" role="img" aria-label="Executable file with header, code and data; the header points to where execution begins" font-family="system-ui, sans-serif" font-size="17" fill="#000">
+      <text x="160" y="22" text-anchor="middle">a.out</text>
+      <g fill="#fff" stroke="#000" stroke-width="2"><rect x="40" y="35" width="240" height="60"/><rect x="40" y="95" width="240" height="100"/><rect x="40" y="195" width="240" height="55"/></g>
+      <text x="55" y="60">Header</text><text x="55" y="84" font-size="14">entry point = address of _start</text>
+      <text x="55" y="120">Code</text><text x="75" y="148" font-size="14">_start: ... call main</text><text x="75" y="178" font-size="14">0x40: main()</text>
+      <text x="55" y="228">Data</text>
+      <path d="M280,65 C360,65 360,143 285,143" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="360" y="109">execution starts here</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong>: The header tells the OS where to begin.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>5. Loading: from disk to RAM</h2>
+  <p><code>a.out</code> is stored on the disk. Before it can run, it is <strong>loaded</strong> (copied) into RAM.</p>
+  <p><strong>Why can't the CPU run it from the disk?</strong> The CPU fetches instructions from <strong>main memory</strong> (through its caches). It cannot fetch instructions directly from the disk, and the disk is far slower than RAM.</p>
+  <p>When you type <code>./a.out</code>, these steps happen (simplified):</p>
+  <ol>
+    <li>The shell asks the OS to run <code>a.out</code>.</li>
+    <li>The OS finds the file on the disk and reads its header.</li>
+    <li>The OS sets aside memory for the program.</li>
+    <li>The OS places the code and data in that memory. (With virtual memory, parts are copied only when needed. We study this later.)</li>
+    <li>The OS prepares a stack for function calls and local variables.</li>
+    <li>The OS sets the CPU to start at the entry point.</li>
+    <li>The CPU starts executing instructions.</li>
+  </ol>
+
+  <figure class="fig">
+    <svg viewBox="0 0 600 120" role="img" aria-label="a.out is loaded from disk into RAM, and the CPU fetches instructions from RAM" font-family="system-ui, sans-serif" font-size="18" fill="#000">
+      <g fill="#fff" stroke="#000" stroke-width="2"><rect x="10" y="30" width="140" height="70" rx="8"/><rect x="230" y="30" width="140" height="70" rx="8"/><rect x="450" y="30" width="140" height="70" rx="8"/></g>
+      <g text-anchor="middle"><text x="80" y="60">Disk</text><text x="80" y="85" font-size="15">a.out</text><text x="300" y="60">RAM</text><text x="300" y="85" font-size="15">copy of a.out</text><text x="520" y="71">CPU</text><text x="190" y="52" font-size="14">load</text><text x="410" y="52" font-size="14">fetch</text></g>
+      <g stroke="#000" stroke-width="2" marker-end="url(#arr)"><line x1="150" y1="65" x2="227" y2="65"/><line x1="370" y1="65" x2="447" y2="65"/></g>
+    </svg>
+    <figcaption><strong>Figure 3</strong>: <code>prog.c</code> &rarr; compiler &rarr; <code>a.out</code> &rarr; RAM &rarr; CPU.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>6. What is inside the CPU?</h2>
+  <p>The classic textbook definition of the processing core is:</p>
+  <p><strong>CPU = Control Unit (CU) + Arithmetic Logic Unit (ALU)</strong></p>
+  <p>A diagram of a real processor shows more parts:</p>
+  <table class="tt">
+    <tr><th>Part</th><th>Job</th></tr>
+    <tr><td>ALU</td><td>Does arithmetic and logic: add, subtract, compare, AND, OR</td></tr>
+    <tr><td>Control Unit</td><td>Reads what an instruction asks for and tells the other parts what to do</td></tr>
+    <tr><td>Registers</td><td>Very small, very fast storage inside the CPU for the values in use right now</td></tr>
+    <tr><td>MMU (Memory Management Unit)</td><td>Hardware that translates and checks memory addresses (studied with virtual memory)</td></tr>
+    <tr><td>Clock</td><td>Sends regular pulses that keep all parts in step</td></tr>
+  </table>
+  <p>The formula is not wrong. CU + ALU describes the core idea. The diagram gives the fuller picture.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 600 300" role="img" aria-label="CPU containing ALU, MMU, control unit and registers, fed by a clock" font-family="system-ui, sans-serif" font-size="18" fill="#000">
+      <rect x="220" y="30" width="360" height="255" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="400" y="22" text-anchor="middle">CPU</text>
+      <g fill="#fff" stroke="#000" stroke-width="2"><rect x="245" y="60" width="140" height="80"/><rect x="415" y="60" width="140" height="80"/><rect x="245" y="175" width="140" height="80"/><rect x="415" y="175" width="140" height="80"/><rect x="20" y="125" width="110" height="65"/></g>
+      <g text-anchor="middle"><text x="315" y="106">ALU</text><text x="485" y="106">MMU</text><text x="315" y="221">Control Unit</text><text x="485" y="221">Registers</text><text x="75" y="164">Clock</text></g>
+      <line x1="130" y1="157" x2="217" y2="157" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+    </svg>
+    <figcaption><strong>Figure 4</strong>: Parts of a CPU.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>7. The CPU cycle</h2>
+  <p>Your program's instructions are in RAM. The CPU repeats three steps:</p>
+  <ol>
+    <li><strong>Fetch</strong>: get the next instruction from memory.</li>
+    <li><strong>Decode</strong>: work out what the instruction means.</li>
+    <li><strong>Execute</strong>: do what it says.</li>
+  </ol>
+  <p><strong>CPU cycle = Fetch &rarr; Decode &rarr; Execute, then Fetch again.</strong> It repeats for as long as the machine is on. (When there is no work, a CPU can halt or sleep until a signal called an interrupt wakes it.)</p>
+  <p>Doing this for the instructions of the Hello World program is what makes the text appear on the monitor.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 600 170" role="img" aria-label="Fetch, decode, execute cycle returning to fetch" font-family="system-ui, sans-serif" font-size="18" fill="#000">
+      <g fill="#fff" stroke="#000" stroke-width="2"><rect x="20" y="30" width="140" height="60" rx="8"/><rect x="230" y="30" width="140" height="60" rx="8"/><rect x="440" y="30" width="140" height="60" rx="8"/></g>
+      <g text-anchor="middle"><text x="90" y="66">Fetch</text><text x="300" y="66">Decode</text><text x="510" y="66">Execute</text><text x="300" y="157" font-size="15">repeat</text></g>
+      <g stroke="#000" stroke-width="2" fill="none" marker-end="url(#arr)"><path d="M160,60 L227,60"/><path d="M370,60 L437,60"/><path d="M510,90 L510,135 L90,135 L90,93"/></g>
+    </svg>
+    <figcaption><strong>Figure 5</strong>: The CPU cycle.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>8. Running a program with no OS</h2>
+  <p>Now remove the operating system. There is only you, the memory and the CPU. The program is:</p>
+  <pre>a = 6;
+b = 9;
+c = a + b;</pre>
+  <p>It is still translated into machine instructions first. Then you do these four steps yourself:</p>
+  <ol>
+    <li><strong>Write the program into memory</strong> at some address. Call it <code>A</code>.</li>
+    <li><strong>Set the Program Counter: PC = A.</strong> The PC is a register that holds the <strong>address of the next instruction to fetch</strong>.</li>
+    <li><strong>Let the CPU run</strong> fetch &rarr; decode &rarr; execute. The PC moves forward to the next instruction each time.</li>
+    <li><strong>The program's work finishes</strong> and you read the result.</li>
+  </ol>
+
+  <h3>Full trace</h3>
+  <p><strong>Assumptions:</strong> <code>A = 1000</code>, each statement is one instruction, and each instruction is 4 bytes.</p>
+  <table class="tt">
+    <tr><th>Address</th><th>Instruction</th></tr>
+    <tr><td>1000</td><td><code>a = 6</code></td></tr>
+    <tr><td>1004</td><td><code>b = 9</code></td></tr>
+    <tr><td>1008</td><td><code>c = a + b</code></td></tr>
+    <tr><td>1012</td><td>not part of our program</td></tr>
+  </table>
+  <table class="tt">
+    <tr><th>Step</th><th>What the CPU does</th><th>PC after step</th><th>a</th><th>b</th><th>c</th></tr>
+    <tr><td>Start</td><td>You set PC = 1000</td><td>1000</td><td>?</td><td>?</td><td>?</td></tr>
+    <tr><td>1. Fetch</td><td>Reads the instruction at 1000</td><td>1000</td><td>?</td><td>?</td><td>?</td></tr>
+    <tr><td>1. Decode</td><td>"Store 6 in a"</td><td>1000</td><td>?</td><td>?</td><td>?</td></tr>
+    <tr><td>1. Execute</td><td>Stores 6 in a</td><td>1000</td><td>6</td><td>?</td><td>?</td></tr>
+    <tr><td>1. Update PC</td><td>1000 + 4</td><td><strong>1004</strong></td><td>6</td><td>?</td><td>?</td></tr>
+    <tr><td>2. Fetch</td><td>Reads the instruction at 1004</td><td>1004</td><td>6</td><td>?</td><td>?</td></tr>
+    <tr><td>2. Decode</td><td>"Store 9 in b"</td><td>1004</td><td>6</td><td>?</td><td>?</td></tr>
+    <tr><td>2. Execute</td><td>Stores 9 in b</td><td>1004</td><td>6</td><td>9</td><td>?</td></tr>
+    <tr><td>2. Update PC</td><td>1004 + 4</td><td><strong>1008</strong></td><td>6</td><td>9</td><td>?</td></tr>
+    <tr><td>3. Fetch</td><td>Reads the instruction at 1008</td><td>1008</td><td>6</td><td>9</td><td>?</td></tr>
+    <tr><td>3. Decode</td><td>"Add a and b, store in c"</td><td>1008</td><td>6</td><td>9</td><td>?</td></tr>
+    <tr><td>3. Execute</td><td>ALU computes 6 + 9 = 15; stored in c</td><td>1008</td><td>6</td><td>9</td><td>15</td></tr>
+    <tr><td>3. Update PC</td><td>1008 + 4</td><td><strong>1012</strong></td><td>6</td><td>9</td><td>15</td></tr>
+  </table>
+  <p><strong>Result: c = 15.</strong> The PC now holds 1012.</p>
+</section>
+
+<section>
+  <h2>9. Two doubts</h2>
+  <h3>Doubt 1: Is <code>c = a + b</code> really one instruction?</h3>
+  <p>On a real machine, usually not. It typically becomes: load <code>a</code> into a register, load <code>b</code> into a register, add them, store the result.</p>
+  <p>Here is the full program written that way, using simplified teaching instructions. <code>R1</code>, <code>R2</code>, <code>R3</code> are registers.</p>
+  <table class="tt">
+    <tr><th>Address</th><th>Instruction</th><th>Effect</th><th>Next PC</th></tr>
+    <tr><td>1000</td><td><code>STORE a, 6</code></td><td>a = 6</td><td>1004</td></tr>
+    <tr><td>1004</td><td><code>STORE b, 9</code></td><td>b = 9</td><td>1008</td></tr>
+    <tr><td>1008</td><td><code>LOAD R1, a</code></td><td>R1 = 6</td><td>1012</td></tr>
+    <tr><td>1012</td><td><code>LOAD R2, b</code></td><td>R2 = 9</td><td>1016</td></tr>
+    <tr><td>1016</td><td><code>ADD R3, R1, R2</code></td><td>R3 = 15</td><td>1020</td></tr>
+    <tr><td>1020</td><td><code>STORE c, R3</code></td><td>c = 15</td><td>1024</td></tr>
+  </table>
+
+  <h3>Doubt 2: Is the PC increased after execute?</h3>
+  <p>On many real processors the PC is increased <strong>right after the fetch</strong>. Then, while instruction 1000 executes, the PC already holds 1004. We showed the update at the end to make the trace easy to follow. The order of instructions is the same.</p>
+  <p>A <strong>jump</strong> instruction (used for <code>if</code>, loops and function calls) can put a different address in the PC, so the next instruction is not always the one 4 bytes ahead. Instruction size also differs between processors.</p>
+</section>
+
+<section>
+  <h2>10. Problems without an OS</h2>
+  <table class="tt">
+    <tr><th>Question</th><th>Without an OS</th></tr>
+    <tr><td>Who writes the program into memory?</td><td>You, by hand</td></tr>
+    <tr><td>Who sets the PC?</td><td>You</td></tr>
+    <tr><td>What happens at address 1012?</td><td>The CPU does not know the program is over. It fetches whatever is there and treats it as an instruction. This can corrupt data or crash the machine.</td></tr>
+    <tr><td>How do two programs run together?</td><td>You must divide memory and CPU time between them yourself</td></tr>
+    <tr><td>How is 15 kept until tomorrow?</td><td>RAM loses its contents when power is off. You must write 15 to the disk and remember where it is.</td></tr>
+  </table>
+  <p>Doing all this is the job of the <strong>operating system</strong>.</p>
+</section>
+
+<section>
+  <h2>11. What does an OS do? Three big jobs</h2>
+  <table class="tt">
+    <tr><th>Job</th><th>Problem it solves</th></tr>
+    <tr><td>Memory management</td><td>Decides where in RAM each program goes</td></tr>
+    <tr><td>Process management</td><td>Starts a program, gives it the CPU, takes control back when it finishes</td></tr>
+    <tr><td>File system management</td><td>Keeps data on disk so that you can find it tomorrow</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>12. Where does the OS sit?</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 600 300" role="img" aria-label="Layers from top: user, system and application software, operating system, hardware" font-family="system-ui, sans-serif" font-size="18" fill="#000">
+      <g fill="#fff" stroke="#000" stroke-width="2"><rect x="40" y="10" width="520" height="55"/><rect x="40" y="85" width="260" height="55"/><rect x="300" y="85" width="260" height="55"/><rect x="40" y="160" width="520" height="55" stroke-width="4"/><rect x="40" y="235" width="520" height="55"/></g>
+      <g text-anchor="middle"><text x="300" y="44">User</text><text x="170" y="119">System software</text><text x="430" y="119">Application software</text><text x="300" y="194">Operating System</text><text x="300" y="269">Hardware: CPU, RAM, I/O devices</text></g>
+    </svg>
+    <figcaption><strong>Figure 6</strong>: The OS sits between software and hardware.</figcaption>
+  </figure>
+  <p>Programs do not manage the hardware on their own. When they need a file, a device or more memory, they ask the OS. These requests are called <strong>system calls</strong>. (Ordinary instructions such as an addition run directly on the CPU.)</p>
+</section>
+
+<section>
+  <h2>13. A short history</h2>
+  <table class="tt">
+    <tr><th>Year</th><th>System</th><th>What to remember</th></tr>
+    <tr><td>1956</td><td>GM-NAA I/O</td><td>Usually cited as the first operating system; ran jobs one after another on an IBM mainframe</td></tr>
+    <tr><td>1964</td><td>IBM OS/360 (announced)</td><td>One OS family for a range of mainframes</td></tr>
+    <tr><td>1969</td><td>UNIX (Bell Labs)</td><td>Very influential; used through a command line</td></tr>
+    <tr><td>1981</td><td>MS-DOS</td><td>Command line OS for IBM PCs</td></tr>
+    <tr><td>1985</td><td>Windows 1.0</td><td>Graphical environment running on top of MS-DOS</td></tr>
+    <tr><td>1991</td><td>Linux</td><td>UNIX-like kernel started by Linus Torvalds; its mascot is a penguin</td></tr>
+    <tr><td>1998</td><td>Symbian (company formed)</td><td>OS for early smartphones</td></tr>
+    <tr><td>2004</td><td>Ubuntu</td><td>A popular Linux distribution</td></tr>
+    <tr><td>2007</td><td>iOS (then "iPhone OS")</td><td>Touch-screen phones</td></tr>
+    <tr><td>2008</td><td>Android (first phone)</td><td>Built on the Linux kernel</td></tr>
+  </table>
+  <p><strong>Note:</strong> UNIX was <strong>not</strong> the first operating system. It is famous because it shaped so many later systems.</p>
+  <p>A <strong>command line</strong> system has no windows, icons or mouse. You type commands and read text back.</p>
+  <p>You do not need to memorise these dates for GATE. Understand the direction: command line systems &rarr; graphical desktops &rarr; phones.</p>
+</section>
+
+<section>
+  <h2>14. Eight functions of an OS</h2>
+  <table class="tt">
+    <tr><th>Function</th><th>What the OS does</th><th>Example</th></tr>
+    <tr><td>1. Memory management</td><td>Tracks which part of RAM is used by whom; allocates and frees it</td><td>Giving memory to a new browser tab</td></tr>
+    <tr><td>2. Device management</td><td>Controls I/O devices through drivers</td><td>Keyboard, disk, printer</td></tr>
+    <tr><td>3. Processor management</td><td>Decides which process gets the CPU and for how long (CPU scheduling)</td><td>Music keeps playing while you type</td></tr>
+    <tr><td>4. Security</td><td>Protects one user's or program's data from another; blocks unauthorised access</td><td>Login password</td></tr>
+    <tr><td>5. Error detection</td><td>Notices hardware and program errors and responds so the whole system does not collapse</td><td>Stopping a program that accesses forbidden memory</td></tr>
+    <tr><td>6. Coordination between software and users</td><td>Lets compilers, interpreters, assemblers and other software work together and be used by users</td><td>Running <code>gcc</code> from a terminal</td></tr>
+    <tr><td>7. Job accounting</td><td>Records the time and resources each job or user consumes</td><td>CPU usage shown in Task Manager</td></tr>
+    <tr><td>8. File management</td><td>Organises files and folders, tracks their place on disk and who may access them</td><td>File permissions</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>15. Galvin's view of an OS</h2>
+  <ul>
+    <li>A computer system can be viewed as <strong>hardware + software + data</strong>.</li>
+    <li>The OS provides the means for the <strong>proper use of these resources</strong> while the computer operates.</li>
+    <li>Galvin compares an OS to a <strong>government</strong>: by itself it does no useful work. It provides an <strong>environment</strong> in which other programs can do useful work.</li>
+  </ul>
+  <p>You do not switch on a laptop just to run the OS. You switch it on to write code, watch a video or browse. The OS does not do that work for you; it lets your programs do it.</p>
+</section>
+
+<section>
+  <h2>16. Try this</h2>
+  <p>A program has <strong>5 instructions</strong> of <strong>4 bytes</strong> each, loaded at address <strong>3000</strong>. What is the PC when the last instruction is being fetched, and just after it?</p>
+  <details><summary>Show all the steps</summary>
+  <p><strong>Formula</strong> (equal-size instructions, no jumps): address of instruction n = start + (n &minus; 1) &times; size.</p>
+  <table class="tt">
+    <tr><th>Instruction</th><th>Calculation</th><th>Address</th></tr>
+    <tr><td>1</td><td>3000 + 0 &times; 4</td><td>3000</td></tr>
+    <tr><td>2</td><td>3000 + 1 &times; 4</td><td>3004</td></tr>
+    <tr><td>3</td><td>3000 + 2 &times; 4</td><td>3008</td></tr>
+    <tr><td>4</td><td>3000 + 3 &times; 4</td><td>3012</td></tr>
+    <tr><td>5</td><td>3000 + 4 &times; 4</td><td>3016</td></tr>
+  </table>
+  <p>PC when the 5th instruction is fetched: <strong>3016</strong>. PC after it: 3016 + 4 = <strong>3020</strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ol>
+    <li>The CPU runs only machine instructions, so <code>prog.c</code> is first translated into an executable.</li>
+    <li>The executable is a structured file that records where execution begins.</li>
+    <li>The program is loaded from disk into RAM.</li>
+    <li>CPU = CU + ALU; a real processor also has registers, an MMU and a clock.</li>
+    <li>The CPU repeats fetch &rarr; decode &rarr; execute. The PC holds the address of the next instruction.</li>
+    <li>Without an OS, you load the program and set the PC yourself.</li>
+    <li>The OS takes over that work and manages memory, processes, files and devices.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>Instructions <code>x = 20</code>, <code>y = 5</code>, <code>z = x - y</code> are loaded at address 2000. Each is one instruction of 4 bytes. Trace the PC and the values.</p>
+  <details><summary>Check your answer</summary>
+  <table class="tt">
+    <tr><th>Fetched from</th><th>Execute</th><th>x</th><th>y</th><th>z</th><th>PC after</th></tr>
+    <tr><td>2000</td><td>store 20 in x</td><td>20</td><td>?</td><td>?</td><td>2004</td></tr>
+    <tr><td>2004</td><td>store 5 in y</td><td>20</td><td>5</td><td>?</td><td>2008</td></tr>
+    <tr><td>2008</td><td>ALU: 20 &minus; 5 = 15</td><td>20</td><td>5</td><td>15</td><td>2012</td></tr>
+  </table>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "Can the CPU run prog.c directly?", options: ["No, it must first be translated into machine instructions", "Yes, always", "Yes, if the file is small"], answer: 1 },
+    { q: "Which tool joins object code with library code?", options: ["Linker", "Preprocessor", "Assembler"], answer: 1 },
+    { q: "The default executable name made by gcc on Linux is:", options: ["a.out", "prog.c", "main.o"], answer: 1 },
+    { q: "The entry point of an executable is recorded in its:", options: ["Header", "Data part", "File name"], answer: 1 },
+    { q: "What usually runs before main?", options: ["Startup code", "The compiler", "Nothing"], answer: 1 },
+    { q: "Loading means:", options: ["Bringing the program from disk into RAM", "Translating C to assembly", "Saving the source file"], answer: 1 },
+    { q: "The CPU fetches instructions from:", options: ["Main memory (through caches)", "Directly from the disk", "The keyboard"], answer: 1 },
+    { q: "Which unit performs addition?", options: ["ALU", "Control Unit", "Clock"], answer: 1 },
+    { q: "Very small, very fast storage inside the CPU is called:", options: ["Registers", "Hard disk", "RAM"], answer: 1 },
+    { q: "The correct order of the CPU cycle is:", options: ["Fetch, decode, execute", "Decode, fetch, execute", "Execute, decode, fetch"], answer: 1 },
+    { q: "The Program Counter holds:", options: ["The address of the next instruction", "The number of programs", "The result of the last addition"], answer: 1 },
+    { q: "PC = 1008 and the instruction is 4 bytes with no jump. The next PC is:", options: ["1012", "1009", "1016"], answer: 1 },
+    { q: "7 instructions of 4 bytes are loaded at 500. The address of the last one is:", options: ["524", "528", "527"], answer: 1, why: "500 + (7 - 1) × 4 = 524." },
+    { q: "Without an OS, who sets the PC?", options: ["The person running the program", "The file system", "The disk"], answer: 1 },
+    { q: "Deciding which process gets the CPU is part of:", options: ["Processor management", "File management", "Job accounting"], answer: 1 },
+    { q: "Recording how much CPU time each user consumed is:", options: ["Job accounting", "Device management", "Error detection"], answer: 1 },
+    { q: "The OS sits between:", options: ["Software and hardware", "The user and the keyboard only", "RAM and disk only"], answer: 1 },
+    { q: "Usually cited as the first operating system:", options: ["GM-NAA I/O", "UNIX", "Windows 1.0"], answer: 1 },
+    { q: "In Galvin's comparison, an OS is like a government because it:", options: ["Provides an environment for others to do useful work", "Does all the users' work", "Is elected"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+<script>
+  // Used only when quiz.js is not available, so the page still works on its own.
+  window.addEventListener("load", function () {
+    const box = document.getElementById("quiz");
+    if (box.children.length) return;
+    questions.forEach(function (item, i) {
+      const set = document.createElement("fieldset");
+      const legend = document.createElement("legend");
+      legend.textContent = (i + 1) + ". " + item.q;
+      set.appendChild(legend);
+      const out = document.createElement("p");
+      out.setAttribute("aria-live", "polite");
+      item.options.map(function (text, k) { return { text: text, ok: k === item.answer - 1 }; })
+        .sort(function () { return Math.random() - 0.5; })
+        .forEach(function (o) {
+          const label = document.createElement("label");
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "q" + i;
+          radio.onchange = function () {
+            out.textContent = o.ok ? "Correct. " + (item.why || "") : "Not correct. Try again.";
+          };
+          label.style.display = "block";
+          label.style.margin = ".6em 0";
+          label.appendChild(radio);
+          label.appendChild(document.createTextNode(" " + o.text));
+          set.appendChild(label);
+        });
+      set.appendChild(out);
+      set.style.margin = "0 0 1.2em";
+      box.appendChild(set);
+    });
+  });
+</script>
+</body>
+</html>
