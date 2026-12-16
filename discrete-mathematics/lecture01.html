@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discrete Mathematics - Propositional Logic</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .8em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Discrete Mathematics</a></p>
+<h1>Propositional Logic: Propositions, Truth Values and Propositional Variables</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Look at this line of code:</p>
+  <pre>if (age &gt;= 18 &amp;&amp; hasTicket) {
+    allowEntry();
+}</pre>
+  <p>The computer does not understand English. It only checks two things:</p>
+  <ul>
+    <li>Is the first part (<code>age &gt;= 18</code>) <strong>true</strong> or <strong>false</strong>?</li>
+    <li>Is the second part (<code>hasTicket</code>) <strong>true</strong> or <strong>false</strong>?</li>
+  </ul>
+  <p>Then it decides. That is exactly what logic is about.</p>
+  <p>Today we will learn: what logic is, what a <strong>proposition</strong> is, which sentences are <strong>not</strong> propositions, and how we replace sentences with simple variables.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 200" role="img" aria-label="Code example: two conditions, each true or false" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="40" y="30" width="440" height="130" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="60" y="70" font-size="15" font-family="monospace" fill="#000">if (age &gt;= 18 &amp;&amp; hasTicket) {</text>
+      <text x="60" y="100" font-size="15" font-family="monospace" fill="#000">    allowEntry();</text>
+      <text x="60" y="130" font-size="15" font-family="monospace" fill="#000">}</text>
+
+      <line x1="480" y1="60" x2="560" y2="60" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="480" y1="120" x2="560" y2="120" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="570" y="40" width="280" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="710" y="61" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">age &gt;= 18 → T / F</text>
+
+      <rect x="570" y="100" width="280" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="710" y="121" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">hasTicket → T / F</text>
+
+      <text x="450" y="185" text-anchor="middle" font-size="14" fill="#000">two parts, each true or false - that is logic</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The computer checks each part: true or false? That is what logic is about.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>1. Two branches of mathematical logic</h2>
+  <p>Mathematical logic has two main branches:</p>
+  <ul>
+    <li><strong>Propositional logic</strong> - the simplest one. A world of only two values: <strong>true and false</strong>. Nothing in between - no "maybe", no 50%.</li>
+    <li><strong>Predicate logic</strong> - builds on top of propositional logic; we will study it later.</li>
+  </ul>
+  <p>Everything in propositional logic starts with one idea: the <strong>proposition</strong>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="Mathematical logic branches into propositional logic and predicate logic" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="320" y="30" width="260" height="60" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="450" y="60" text-anchor="middle" dominant-baseline="central" font-size="17" fill="#000">Mathematical logic</text>
+
+      <line x1="380" y1="90" x2="230" y2="160" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="520" y1="90" x2="670" y2="160" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="70" y="165" width="320" height="60" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="195" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">1. Propositional logic</text>
+
+      <rect x="510" y="165" width="320" height="60" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="670" y="195" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">2. Predicate logic</text>
+
+      <text x="230" y="245" text-anchor="middle" font-size="13" fill="#000">simplest: only TRUE and FALSE</text>
+      <text x="670" y="245" text-anchor="middle" font-size="13" fill="#000">builds on it - studied later</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Two branches: propositional logic (simple) and predicate logic (built on top).</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. What is a proposition?</h2>
+  <p><strong>Definition:</strong> A proposition is a <strong>declarative statement</strong> that is either <strong>true or false</strong>, but <strong>not both</strong>.</p>
+  <p>Break it into three parts:</p>
+  <ol>
+    <li><strong>Declarative</strong> - it declares a fact; it states something.</li>
+    <li><strong>Either true or false</strong> - it has a truth value.</li>
+    <li><strong>Not both</strong> - it cannot be true and false at the same time.</li>
+  </ol>
+  <p>A proposition is also simply called a <strong>statement</strong>.</p>
+  <p><strong>Key idea:</strong> think of a court verdict. The claim is judged as either true or false. What matters is that it <em>can</em> be judged - not that you already know the answer.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 220" role="img" aria-label="A proposition has three parts: declarative, true or false, not both" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="60" y="34" font-size="16" fill="#000">A proposition = a declarative statement that is T or F, but not both</text>
+
+      <rect x="60" y="70" width="250" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="185" y="100" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">1. Declarative</text>
+      <text x="185" y="135" text-anchor="middle" font-size="13" fill="#000">it states a fact</text>
+
+      <rect x="330" y="70" width="250" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="455" y="100" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">2. T or F</text>
+      <text x="455" y="135" text-anchor="middle" font-size="13" fill="#000">it has a truth value</text>
+
+      <rect x="600" y="70" width="250" height="90" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="725" y="100" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">3. Not both</text>
+      <text x="725" y="135" text-anchor="middle" font-size="13" fill="#000">never T and F together</text>
+
+      <text x="450" y="200" text-anchor="middle" font-size="14" fill="#000">think of a court verdict: the claim can be judged true or false</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Three parts of the definition: declarative, true or false, not both.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. Examples of propositions</h2>
+  <p>Let us test some sentences. Notice what they all have in common: each makes a claim that <strong>can be judged true or false</strong>.</p>
+
+  <table class="tt">
+    <tr><th>Sentence</th><th>Proposition?</th><th>Truth value</th></tr>
+    <tr><td>The sky is green.</td><td>Yes</td><td>False</td></tr>
+    <tr><td>5 × 5 = 25</td><td>Yes</td><td>True</td></tr>
+    <tr><td>A square has 5 sides.</td><td>Yes</td><td>False</td></tr>
+    <tr><td>7 &lt; 30</td><td>Yes</td><td>True</td></tr>
+    <tr><td>Tomorrow is a holiday.</td><td>Yes</td><td>T or F (decided tomorrow)</td></tr>
+  </table>
+
+  <p><strong>Why each one is a proposition:</strong></p>
+  <ul>
+    <li><em>The sky is green</em> declares a fact. The fact is wrong, so its truth value is <strong>false</strong>. But it is still a proposition.</li>
+    <li><em>5 × 5 = 25</em> is a declared fact, and it is <strong>true</strong>.</li>
+    <li><em>A square has 5 sides</em> is declared, and <strong>false</strong>. Still a proposition.</li>
+    <li><em>7 &lt; 30</em> is <strong>true</strong>.</li>
+    <li><em>Tomorrow is a holiday</em> - you may not know the answer today, but tomorrow it will be clearly true or false. So it is a proposition too.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>4. Trap: a false statement is still a proposition</h2>
+  <p>The most common trap. <strong>Being false is just a truth value - it does not make a sentence "not a proposition".</strong></p>
+  <ul>
+    <li><em>The sky is green</em> - false, but a proposition.</li>
+    <li><em>The moon is made of cheese</em> - false, but a proposition.</li>
+  </ul>
+
+  <h3>The paradox: "This sentence is false."</h3>
+  <p>Suppose it is true. Then what it says holds, so it is false.</p>
+  <p>Suppose it is false. Then what it says is wrong, so it is true.</p>
+  <p>It cannot settle on either value. So it is <strong>not</strong> a proposition. That is called a <strong>paradox</strong>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="The liar paradox: assuming true leads to false and assuming false leads to true" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="30" text-anchor="middle" font-size="16" fill="#000">"This sentence is false."</text>
+
+      <rect x="60" y="70" width="300" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="210" y="95" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Assume it is TRUE</text>
+      <text x="210" y="120" text-anchor="middle" font-size="13" fill="#000">then what it says holds</text>
+
+      <rect x="540" y="70" width="300" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="690" y="95" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Assume it is FALSE</text>
+      <text x="690" y="120" text-anchor="middle" font-size="13" fill="#000">then what it says is wrong</text>
+
+      <line x1="360" y1="105" x2="535" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="448" y="93" text-anchor="middle" font-size="13" fill="#000">⇒ it is FALSE</text>
+
+      <line x1="540" y1="170" x2="365" y2="170" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="452" y="188" text-anchor="middle" font-size="13" fill="#000">⇒ it is TRUE</text>
+
+      <text x="450" y="230" text-anchor="middle" font-size="15" fill="#000">no consistent truth value  ⇒  NOT a proposition  ⇒  a paradox</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - "This sentence is false" flips between T and F: a paradox, not a proposition.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>5. What is NOT a proposition</h2>
+  <p>Three kinds of sentences fail the test:</p>
+  <ol>
+    <li><strong>Commands and requests</strong> - <em>Please pass the salt.</em> <em>Close the door.</em> They ask for an action. You can obey them or not, but they are not true or false.</li>
+    <li><strong>Questions (interrogative sentences)</strong> - <em>What time is it?</em> A question asks for information. It does not state anything.</li>
+    <li><strong>Exclamations</strong> - <em>Wow, what a huge elephant!</em> It expresses a feeling, not a fact.</li>
+  </ol>
+  <p><strong>The test is always the same:</strong> ask yourself - <em>Can I reply "that's true" or "that's false"?</em> If that reply makes no sense, it is not a proposition.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="Three kinds of non-propositions: commands, questions, exclamations" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="40" y="40" width="270" height="130" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="175" y="70" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">1. Commands / requests</text>
+      <text x="175" y="105" text-anchor="middle" font-size="13" fill="#000">"Please pass the salt."</text>
+      <text x="175" y="135" text-anchor="middle" font-size="13" fill="#000">"Close the door."</text>
+      <text x="175" y="160" text-anchor="middle" font-size="12" fill="#000">asks for an action - not T or F</text>
+
+      <rect x="315" y="40" width="270" height="130" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="70" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">2. Questions</text>
+      <text x="450" y="105" text-anchor="middle" font-size="13" fill="#000">"What time is it?"</text>
+      <text x="450" y="135" text-anchor="middle" font-size="13" fill="#000">"Did it rain today?"</text>
+      <text x="450" y="160" text-anchor="middle" font-size="12" fill="#000">asks for information - states nothing</text>
+
+      <rect x="590" y="40" width="270" height="130" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="725" y="70" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">3. Exclamations</text>
+      <text x="725" y="105" text-anchor="middle" font-size="13" fill="#000">"Wow, what a huge elephant!"</text>
+      <text x="725" y="135" text-anchor="middle" font-size="13" fill="#000">"How beautiful the sunset is!"</text>
+      <text x="725" y="160" text-anchor="middle" font-size="12" fill="#000">expresses feeling - not a fact</text>
+
+      <text x="450" y="215" text-anchor="middle" font-size="15" fill="#000">Test: can I reply "that's true" or "that's false"?</text>
+      <text x="450" y="245" text-anchor="middle" font-size="14" fill="#000">if that reply makes no sense → NOT a proposition</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - Commands, questions and exclamations are not propositions.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>6. Tricky sentences</h2>
+
+  <h3>(a) "Is it true that 2 + 2 = 4?"</h3>
+  <p>It contains a fact, but the sentence itself is a <strong>question</strong>. So it is <strong>not</strong> a proposition.</p>
+  <p>Change it to: <strong>"It is true that 2 + 2 = 4."</strong> Now it states a fact - so it <strong>is</strong> a proposition.</p>
+
+  <h3>(b) "How beautiful the sunset is!"</h3>
+  <p>Even if the sunset really is beautiful, it is an <strong>exclamation</strong>. Not a proposition.</p>
+
+  <h3>(c) "x + 3 = 7"</h3>
+  <p>A GATE favourite. Is it true? That depends on <code>x</code>:</p>
+  <ul>
+    <li>If <code>x = 4</code>, then <code>4 + 3 = 7</code> → true.</li>
+    <li>If <code>x = 5</code>, then <code>5 + 3 = 8 ≠ 7</code> → false.</li>
+  </ul>
+  <p>Until <code>x</code> is fixed, it has <strong>no truth value</strong>. So it is <strong>not</strong> a proposition. Statements like this belong to <strong>predicate logic</strong>, which we will see later.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 320" role="img" aria-label="Tricky sentences: question versus statement, exclamation, and x plus 3 equals 7" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="30" y="30" width="440" height="80" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="50" y="60" font-size="14" fill="#000">"Is it true that 2 + 2 = 4?"</text>
+      <text x="50" y="88" font-size="13" fill="#000">a question → NOT a proposition</text>
+      <line x1="420" y1="45" x2="450" y2="95" stroke="#000" stroke-width="3"/>
+      <line x1="420" y1="95" x2="450" y2="45" stroke="#000" stroke-width="3"/>
+
+      <rect x="30" y="120" width="440" height="80" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="50" y="150" font-size="14" fill="#000">"It is true that 2 + 2 = 4."</text>
+      <text x="50" y="178" font-size="13" fill="#000">states a fact → a proposition (T)</text>
+      <path d="M425,150 L435,160 L455,138" fill="none" stroke="#000" stroke-width="3"/>
+
+      <rect x="30" y="220" width="440" height="80" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="50" y="250" font-size="14" fill="#000">"How beautiful the sunset is!"</text>
+      <text x="50" y="278" font-size="13" fill="#000">an exclamation → NOT a proposition</text>
+      <line x1="420" y1="235" x2="450" y2="285" stroke="#000" stroke-width="3"/>
+      <line x1="420" y1="285" x2="450" y2="235" stroke="#000" stroke-width="3"/>
+
+      <rect x="510" y="30" width="420" height="270" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="720" y="60" text-anchor="middle" font-size="16" fill="#000">"x + 3 = 7"</text>
+      <text x="540" y="100" font-size="14" fill="#000">x = 4:   4 + 3 = 7   ⇒   true</text>
+      <text x="540" y="135" font-size="14" fill="#000">x = 5:   5 + 3 = 8 ≠ 7   ⇒   false</text>
+      <text x="540" y="170" font-size="14" fill="#000">x unknown: no truth value</text>
+      <text x="720" y="215" text-anchor="middle" font-size="15" fill="#000">⇒ NOT a proposition</text>
+      <text x="720" y="250" text-anchor="middle" font-size="13" fill="#000">belongs to predicate logic (later)</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> - Tricky sentences: a question is not a proposition, but the same content restated as a fact is. <code>x + 3 = 7</code> has no truth value until <code>x</code> is fixed.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>7. Try this</h2>
+  <p>Which of the following are propositions?</p>
+  <ol type="i">
+    <li>15 is a prime number.</li>
+    <li>Shut the window.</li>
+    <li>Delhi is the capital of India.</li>
+    <li>Did it rain today?</li>
+    <li>x + 3 = 7</li>
+  </ol>
+  <details><summary>Show the answers</summary>
+  <ul>
+    <li><strong>(i)</strong> Declares a fact. It is <strong>false</strong> (15 = 3 × 5), but it is a <strong>proposition</strong>.</li>
+    <li><strong>(ii)</strong> A command → <strong>not</strong> a proposition.</li>
+    <li><strong>(iii)</strong> A fact, and it is <strong>true</strong> → <strong>proposition</strong>.</li>
+    <li><strong>(iv)</strong> A question → <strong>not</strong> a proposition.</li>
+    <li><strong>(v)</strong> Depends on <code>x</code> → <strong>not</strong> a proposition.</li>
+  </ul>
+  <p>&rarr; <strong>Answer: (i) and (iii).</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>8. Propositional variables</h2>
+  <p>Writing full English sentences is slow and messy. So, just like algebra uses <code>x</code> and <code>y</code> for numbers, logic uses letters like <code>p</code>, <code>q</code> and <code>r</code> for whole propositions.</p>
+  <p>Each variable is like a <strong>Boolean variable</strong> in code: it can only be true or false.</p>
+
+  <h3>Worked example</h3>
+  <p>Let:</p>
+  <ul>
+    <li><code>r</code> = "The computer is broken."</li>
+    <li><code>s</code> = "The network is slow."</li>
+  </ul>
+  <p>The sentence "The computer is broken OR the network is slow" becomes <code>r ∨ s</code>.</p>
+  <p>Evaluate it step by step:</p>
+  <details><summary>Show the evaluation</summary>
+  <pre>Step 1 - the computer works fine
+   r = F
+
+Step 2 - the network is slow
+   s = T
+
+Step 3 - substitute
+   r ∨ s  =  F ∨ T
+
+Step 4 - OR is true if at least one side is true
+         =  T</pre>
+  <p>&rarr; <strong>Result: TRUE.</strong></p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="r is false, s is true, and r OR s evaluates to true" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="30" y="30" width="280" height="80" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="170" y="58" text-anchor="middle" font-size="14" fill="#000">r = "The computer is broken."</text>
+      <text x="170" y="88" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">r = F</text>
+
+      <rect x="650" y="30" width="280" height="80" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="790" y="58" text-anchor="middle" font-size="14" fill="#000">s = "The network is slow."</text>
+      <text x="790" y="88" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">s = T</text>
+
+      <line x1="310" y1="70" x2="650" y2="70" stroke="#000" stroke-width="2"/>
+      <line x1="480" y1="70" x2="480" y2="120" stroke="#000" stroke-width="2"/>
+
+      <rect x="380" y="120" width="200" height="60" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="480" y="150" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="monospace" fill="#000">r ∨ s</text>
+
+      <line x1="480" y1="180" x2="480" y2="215" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <text x="480" y="240" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">F ∨ T  =  T</text>
+      <text x="480" y="275" text-anchor="middle" font-size="14" fill="#000">OR is true if at least one side is true</text>
+    </svg>
+    <figcaption><strong>Figure 7</strong> - Evaluating <code>r ∨ s</code>: <code>r</code> is false, <code>s</code> is true, so <code>r ∨ s</code> is true.</figcaption>
+  </figure>
+
+  <h3>In code</h3>
+  <pre>bool r = false;  // broken?
+bool s = true;   // slow?
+if (r || s) {
+    alert();
+}</pre>
+  <p>It is exactly the same idea.</p>
+  <p><strong>One rule:</strong> one letter, one statement. Never use the same <code>p</code> for two different sentences.</p>
+</section>
+
+<section>
+  <h2>9. Pause and try</h2>
+
+  <h3>Question 1</h3>
+  <p>Is "The moon is made of cheese" a proposition? Why?</p>
+  <details><summary>Show the answer</summary>
+  <p>Yes. It is a declarative statement with a truth value - it is <strong>false</strong> - so it is a proposition. Being false does not make it "not a proposition".</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>Is "This sentence is false" a proposition?</p>
+  <details><summary>Show the answer</summary>
+  <p>No. If true then false, if false then true - it has no consistent truth value. It is a <strong>paradox</strong>, not a proposition.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>Let <code>p</code> = "It is raining" (true) and <code>q</code> = "I have an umbrella" (false). What is <code>p ∨ q</code>?</p>
+  <details><summary>Show the answer</summary>
+  <p><code>p ∨ q = T ∨ F = T</code>, because OR is true if at least one side is true.</p>
+  </details>
+
+  <h3>Question 4</h3>
+  <p>Which of these are propositions? (a) 7 &lt; 30 (b) Please sit down (c) Is 7 prime?</p>
+  <details><summary>Show the answer</summary>
+  <p>(a) <strong>Proposition</strong>, true. (b) Command - not a proposition. (c) Question - not a proposition.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>Mathematical logic has two branches: <strong>propositional</strong> and <strong>predicate</strong>.</li>
+    <li>A <strong>proposition</strong> is a declarative statement that is either true or false, but not both.</li>
+    <li><strong>False ≠ not a proposition.</strong> A false statement is still a proposition.</li>
+    <li>Not propositions: <strong>commands, questions, exclamations, paradoxes</strong>, and sentences with an unknown like <code>x + 3 = 7</code>.</li>
+    <li>We replace propositions with <strong>variables</strong> like <code>p</code>, <code>q</code>, <code>r</code>, each true or false.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>Decide which of these are propositions, and give their truth values:</p>
+  <ol>
+    <li>2<sup>10</sup> = 1024</li>
+    <li>Open the door.</li>
+    <li>Mumbai is in Gujarat.</li>
+    <li>Is 7 prime?</li>
+  </ol>
+  <details><summary>Check your answers</summary>
+  <ol>
+    <li><strong>Proposition</strong>, true (2<sup>10</sup> = 1024).</li>
+    <li><strong>Not a proposition</strong> - command.</li>
+    <li><strong>Proposition</strong>, false (Mumbai is in Maharashtra).</li>
+    <li><strong>Not a proposition</strong> - question.</li>
+  </ol>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "Mathematical logic has how many main branches?",
+      options: ["1", "2", "3"], answer: 2,
+      why: "Propositional logic and predicate logic." },
+    { q: "Which is the simplest branch of mathematical logic?",
+      options: ["Propositional logic", "Predicate logic", "Both are equally simple"], answer: 1 },
+    { q: "A proposition is:",
+      options: ["A declarative statement that is either true or false, but not both", "A question about facts", "A command to the computer"], answer: 1 },
+    { q: "A proposition must have:",
+      options: ["A truth value (T or F)", "At least two parts", "A variable in it"], answer: 1 },
+    { q: "\"The sky is green\" is:",
+      options: ["A proposition (false)", "Not a proposition", "A proposition (true)"], answer: 1,
+      why: "It declares a fact - and being false just means its truth value is F." },
+    { q: "\"5 × 5 = 25\" is:",
+      options: ["A proposition (true)", "A proposition (false)", "Not a proposition"], answer: 1 },
+    { q: "\"A square has 5 sides\" is:",
+      options: ["A proposition (false)", "A proposition (true)", "Not a proposition"], answer: 1 },
+    { q: "\"7 < 30\" is:",
+      options: ["A proposition (true)", "A proposition (false)", "Not a proposition"], answer: 1 },
+    { q: "\"Tomorrow is a holiday\" is:",
+      options: ["A proposition (its truth value will be known tomorrow)", "Not a proposition because we don't know it today", "A command"], answer: 1 },
+    { q: "A false statement is:",
+      options: ["Still a proposition", "Not a proposition", "A paradox"], answer: 1 },
+    { q: "\"The moon is made of cheese\" is:",
+      options: ["A proposition (false)", "Not a proposition", "A question"], answer: 1 },
+    { q: "\"This sentence is false\" is:",
+      options: ["Not a proposition - it is a paradox", "A proposition (false)", "A proposition (true)"], answer: 1,
+      why: "If true then false, if false then true - no consistent truth value." },
+    { q: "Which of these is NOT a proposition?",
+      options: ["Please pass the salt.", "The sky is green.", "5 × 5 = 25"], answer: 1,
+      why: "A request/command has no truth value." },
+    { q: "\"What time is it?\" is:",
+      options: ["Not a proposition - it is a question", "A proposition (true)", "A proposition (false)"], answer: 1 },
+    { q: "\"Wow, what a huge elephant!\" is:",
+      options: ["Not a proposition - it is an exclamation", "A proposition (true)", "A proposition (false)"], answer: 1 },
+    { q: "The test for whether a sentence is a proposition is:",
+      options: ["Can I reply \"that's true\" or \"that's false\"?", "Is the sentence long?", "Does it contain a number?"], answer: 1 },
+    { q: "\"Is it true that 2 + 2 = 4?\" is:",
+      options: ["Not a proposition - it is a question", "A proposition (true)", "A proposition (false)"], answer: 1 },
+    { q: "\"It is true that 2 + 2 = 4\" is:",
+      options: ["A proposition (true)", "Not a proposition", "A question"], answer: 1,
+      why: "Restated as a fact, so it is a proposition." },
+    { q: "\"x + 3 = 7\" is:",
+      options: ["Not a proposition - its truth value depends on x", "A proposition (true)", "A proposition (false)"], answer: 1,
+      why: "Until x is fixed, there is no truth value. This belongs to predicate logic." },
+    { q: "\"15 is a prime number\" is:",
+      options: ["A proposition (false)", "Not a proposition", "A proposition (true)"], answer: 1,
+      why: "15 = 3 × 5, so it is false - but still a proposition." },
+    { q: "\"Shut the window\" is:",
+      options: ["Not a proposition - it is a command", "A proposition (true)", "A proposition (false)"], answer: 1 },
+    { q: "\"Delhi is the capital of India\" is:",
+      options: ["A proposition (true)", "A proposition (false)", "Not a proposition"], answer: 1 },
+    { q: "\"Did it rain today?\" is:",
+      options: ["Not a proposition - it is a question", "A proposition (true)", "A proposition (false)"], answer: 1 },
+    { q: "In \"15 is a prime number\" and \"Delhi is the capital of India\", which are propositions?",
+      options: ["Both", "Only the first", "Only the second", "Neither"], answer: 1,
+      why: "Both are declarative statements with truth values (F and T)." },
+    { q: "Propositional variables are like:",
+      options: ["Boolean variables - each is true or false", "Integer variables", "String variables"], answer: 1 },
+    { q: "If r = \"The computer is broken\" and s = \"The network is slow\", then \"broken OR slow\" is written:",
+      options: ["r ∨ s", "r ∧ s", "¬r"], answer: 1 },
+    { q: "If r = F and s = T, then r ∨ s is:",
+      options: ["T", "F", "Undefined"], answer: 1,
+      why: "OR is true if at least one side is true." },
+    { q: "If r = F and s = F, then r ∨ s is:",
+      options: ["F", "T", "Undefined"], answer: 1 },
+    { q: "If r = T and s = F, then r ∨ s is:",
+      options: ["T", "F", "Undefined"], answer: 1 },
+    { q: "One rule of propositional variables is:",
+      options: ["One letter, one statement - never reuse a letter for a different statement", "A letter can stand for any number of statements", "Letters must be uppercase"], answer: 1 },
+    { q: "If p = \"It is raining\" (T) and q = \"I have an umbrella\" (F), then p ∨ q is:",
+      options: ["T", "F", "Undefined"], answer: 1 },
+    { q: "\"Open the door\" is:",
+      options: ["Not a proposition - it is a command", "A proposition (true)", "A proposition (false)"], answer: 1 },
+    { q: "\"Mumbai is in Gujarat\" is:",
+      options: ["A proposition (false)", "A proposition (true)", "Not a proposition"], answer: 1,
+      why: "Mumbai is in Maharashtra - false, but still a proposition." },
+    { q: "\"Is 7 prime?\" is:",
+      options: ["Not a proposition - it is a question", "A proposition (true)", "A proposition (false)"], answer: 1 },
+    { q: "\"2¹⁰ = 1024\" is:",
+      options: ["A proposition (true)", "A proposition (false)", "Not a proposition"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
