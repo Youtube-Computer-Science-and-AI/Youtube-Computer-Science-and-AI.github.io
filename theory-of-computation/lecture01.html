@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Theory of Computation - Lecture 1</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .8em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Theory of Computation</a></p>
+<h1>Lecture 1: Symbols, Alphabets, Strings and Operations</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Think about these: your phone PIN, a password, a file on your disk, a DNA sequence.</p>
+  <p>What do they have in common? Each one is just a <strong>sequence of symbols</strong>.</p>
+  <p>Theory of Computation asks: which of these sequences can a machine recognise, and how? To answer that, we first need exact definitions.</p>
+  <p>Today we cover: symbols and alphabets, strings, length, the empty string, reversal, palindromes, and joining strings together.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 240" role="img" aria-label="Four examples of sequences of symbols: PIN, password, file name and DNA" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="20" y="30" width="200" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="55" text-anchor="middle" font-size="13" fill="#000">phone PIN</text>
+      <text x="120" y="80" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">4821</text>
+
+      <rect x="240" y="30" width="220" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="350" y="55" text-anchor="middle" font-size="13" fill="#000">password</text>
+      <text x="350" y="80" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">Sun@2026</text>
+
+      <rect x="480" y="30" width="210" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="585" y="55" text-anchor="middle" font-size="13" fill="#000">file on disk</text>
+      <text x="585" y="80" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">notes.txt</text>
+
+      <rect x="710" y="30" width="230" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="825" y="55" text-anchor="middle" font-size="13" fill="#000">DNA sequence</text>
+      <text x="825" y="80" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">GATTACA</text>
+
+      <line x1="120" y1="100" x2="380" y2="160" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="350" y1="100" x2="430" y2="155" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="585" y1="100" x2="540" y2="155" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="825" y1="100" x2="600" y2="160" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="300" y="165" width="380" height="55" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="490" y="193" text-anchor="middle" dominant-baseline="central" font-size="16" fill="#000">each is a sequence of symbols</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> — A PIN, a password, a file name and a DNA sequence are all sequences of symbols.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>1. Symbols and alphabets</h2>
+  <p>Start with the smallest piece. A <strong>symbol</strong> is an atomic entity — one indivisible item, of <strong>length 1</strong>. Like <code>a</code>, <code>b</code>, <code>c</code>, or <code>0</code> and <code>1</code>.</p>
+  <p>Next, an <strong>alphabet</strong>, written with the Greek letter <strong>Σ</strong> (sigma). An alphabet is a <strong>non-empty, finite set of symbols</strong>.</p>
+  <ul>
+    <li>The English alphabet is a to z: <code>Σ = {a, b, c, ..., z}</code>.</li>
+    <li>The binary alphabet is 0 and 1: <code>Σ = {0, 1}</code> — exactly what every computer uses.</li>
+    <li>Your phone PIN is built from the alphabet <code>Σ = {0, 1, ..., 9}</code>.</li>
+  </ul>
+  <p>Two words matter in that definition:</p>
+  <ul>
+    <li><strong>Non-empty</strong> — it has at least one symbol.</li>
+    <li><strong>Finite</strong> — we can list all of them.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 330" role="img" aria-label="Symbol has length 1, alphabet is a finite non-empty set, string is a finite sequence" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="200" y="20" width="500" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="45" text-anchor="middle" font-size="16" fill="#000">Symbol</text>
+      <text x="450" y="70" text-anchor="middle" font-size="13" fill="#000">one atomic item — length 1 — e.g. a, b, c, 0, 1</text>
+
+      <line x1="450" y1="90" x2="450" y2="120" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="200" y="125" width="500" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="150" text-anchor="middle" font-size="16" fill="#000">Alphabet Σ</text>
+      <text x="450" y="175" text-anchor="middle" font-size="13" fill="#000">a non-empty, finite set of symbols — e.g. Σ = {a, b, c, ..., z}, Σ = {0, 1}</text>
+
+      <line x1="450" y1="195" x2="450" y2="225" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="200" y="230" width="500" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="450" y="255" text-anchor="middle" font-size="16" fill="#000">String</text>
+      <text x="450" y="280" text-anchor="middle" font-size="13" fill="#000">a finite sequence of symbols from Σ — order matters</text>
+
+      <text x="450" y="320" text-anchor="middle" font-size="13" fill="#000">symbol → alphabet → string</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> — Symbol, alphabet and string: building from the smallest piece to a sequence.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. Strings</h2>
+  <p>A <strong>string</strong> over an alphabet is a <strong>finite sequence of symbols</strong>, all taken from that alphabet. It is also called a <strong>word</strong>.</p>
+  <p>Over the alphabet <code>{a, b}</code>, the strings <code>a</code>, <code>ab</code>, <code>aab</code> and <code>abab</code> are all fine.</p>
+  <p>Two things to notice:</p>
+  <ol>
+    <li>A string is a <strong>sequence, not a set</strong> — so <strong>order matters</strong>. <code>ab</code> and <code>ba</code> are different strings. Your PIN <code>1234</code> is not the same as <code>4321</code>, as your bank will happily tell you.</li>
+    <li>Every string has a <strong>finite length</strong>. But here is something interesting: even with just one symbol <code>a</code>, we can make <code>a</code>, <code>aa</code>, <code>aaa</code>, and so on forever. Every single string is finite, but there are <strong>infinitely many</strong> of them.</li>
+  </ol>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Order matters: ab is not ba, and 1234 is not 4321" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="60" y="30" font-size="15" fill="#000">A string is a sequence, not a set — order matters</text>
+
+      <rect x="60" y="55" width="180" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="150" y="85" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="monospace" fill="#000">ab</text>
+
+      <rect x="380" y="55" width="180" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="470" y="85" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="monospace" fill="#000">ba</text>
+
+      <text x="305" y="85" text-anchor="middle" font-size="22" fill="#000">≠</text>
+
+      <rect x="60" y="135" width="180" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="150" y="165" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="monospace" fill="#000">PIN 1234</text>
+
+      <rect x="380" y="135" width="180" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="470" y="165" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="monospace" fill="#000">PIN 4321</text>
+
+      <text x="305" y="165" text-anchor="middle" font-size="22" fill="#000">≠</text>
+
+      <text x="620" y="80" font-size="14" fill="#000">ab ≠ ba</text>
+      <text x="620" y="160" font-size="14" fill="#000">1234 ≠ 4321</text>
+
+      <rect x="60" y="215" width="780" height="55" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="236" text-anchor="middle" font-size="14" fill="#000">Σ = {a}:   a,  aa,  aaa,  aaaa,  ...</text>
+      <text x="450" y="258" text-anchor="middle" font-size="13" fill="#000">every string is finite, but there are infinitely many strings</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> — Order matters: <code>ab ≠ ba</code>. Even one symbol gives infinitely many finite strings.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. Try this: valid strings</h2>
+  <p>Let <code>Σ = {x, y, z}</code>. Which of the following are strings over Σ?</p>
+  <ol type="i">
+    <li><code>xyz</code></li>
+    <li><code>zyxxy</code></li>
+    <li><code>x y z</code> (with spaces)</li>
+    <li><code>xwz</code></li>
+  </ol>
+  <details><summary>Show the answers</summary>
+  <ul>
+    <li><strong>(i) <code>xyz</code></strong> — every symbol is in the alphabet, so it is <strong>valid</strong>.</li>
+    <li><strong>(ii) <code>zyxxy</code></strong> — also <strong>valid</strong>. Symbols can repeat, in any order.</li>
+    <li><strong>(iii) <code>x y z</code></strong> — the space is not in the alphabet, so it is <strong>not valid</strong>.</li>
+    <li><strong>(iv) <code>xwz</code></strong> — <code>w</code> is not in the alphabet, so it is <strong>not valid</strong>.</li>
+  </ul>
+  <p><strong>The rule is simple:</strong> every single symbol must come from Σ.</p>
+  </details>
+</section>
+
+<section>
+  <h2>4. Length and the empty string</h2>
+  <p>The <strong>length</strong> of a string <code>w</code>, written <code>|w|</code>, is the <strong>number of symbols</strong> in it — counting every occurrence, including repeats.</p>
+  <pre>|computer| = 8    (c, o, m, p, u, t, e, r)</pre>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="The word computer has 8 symbols, so its length is 8" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="60" y="30" font-size="15" fill="#000">|computer| = 8 — count every symbol</text>
+
+      <g font-size="16" font-family="monospace" fill="#000" text-anchor="middle">
+        <rect x="60" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="95" y="85" dominant-baseline="central">c</text>
+        <rect x="130" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="165" y="85" dominant-baseline="central">o</text>
+        <rect x="200" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="235" y="85" dominant-baseline="central">m</text>
+        <rect x="270" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="305" y="85" dominant-baseline="central">p</text>
+        <rect x="340" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="375" y="85" dominant-baseline="central">u</text>
+        <rect x="410" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="445" y="85" dominant-baseline="central">t</text>
+        <rect x="480" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="515" y="85" dominant-baseline="central">e</text>
+        <rect x="550" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="585" y="85" dominant-baseline="central">r</text>
+      </g>
+
+      <text x="650" y="85" font-size="14" fill="#000">8 symbols</text>
+
+      <text x="450" y="155" text-anchor="middle" font-size="14" fill="#000">|w| = the number of symbols in w</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> — The length of a string counts every symbol, including repeats.</figcaption>
+  </figure>
+
+  <p>Now, what about a string with <strong>no symbols at all</strong>? That is the <strong>empty string</strong>, written <code>ε</code> (epsilon) or sometimes <code>λ</code> (lambda). Its length is <strong>0</strong>.</p>
+  <p>It is like a blank text box — nothing typed, but it is still a valid string.</p>
+  <p><strong>Two important facts:</strong></p>
+  <ul>
+    <li><code>ε</code> is <strong>not a symbol</strong>.</li>
+    <li><code>ε</code> is <strong>never inside an alphabet</strong>, because symbols have length 1 and <code>ε</code> has length 0. So <code>ε ∉ Σ</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>5. ε vs ∅ vs {ε}</h2>
+  <p>Three things that look similar but are completely different — and GATE loves to mix them up.</p>
+  <ul>
+    <li><strong>ε</strong> — a <em>string</em> of length 0.</li>
+    <li><strong>∅</strong> — the <em>empty set</em>: a set with no elements at all. (Some notes write it as Φ.)</li>
+    <li><strong>{ε}</strong> — a <em>set with exactly one element</em>, and that element is the empty string.</li>
+  </ul>
+  <p><strong>Think of boxes:</strong></p>
+  <ul>
+    <li>The empty set <code>∅</code> is an <strong>empty box</strong>.</li>
+    <li><code>{ε}</code> is a box with a <strong>blank sheet of paper</strong> inside. The box is not empty — it has one thing in it.</li>
+  </ul>
+  <p>So <code>|∅| = 0</code> (0 elements) and <code>|{ε}| = 1</code> (1 element).</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Three panels: epsilon is a string of length 0, empty set is an empty box, set containing epsilon is a box with a blank sheet" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="30" y="30" width="280" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="170" y="55" text-anchor="middle" font-size="17" fill="#000">ε</text>
+      <text x="170" y="80" text-anchor="middle" font-size="13" fill="#000">a string of length 0</text>
+
+      <rect x="340" y="30" width="280" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="480" y="55" text-anchor="middle" font-size="17" fill="#000">∅</text>
+      <text x="480" y="80" text-anchor="middle" font-size="13" fill="#000">a set with no elements</text>
+
+      <rect x="650" y="30" width="280" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="790" y="55" text-anchor="middle" font-size="17" fill="#000">{ε}</text>
+      <text x="790" y="80" text-anchor="middle" font-size="13" fill="#000">a set with one element, ε</text>
+
+      <!-- empty box -->
+      <rect x="380" y="130" width="200" height="120" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="480" y="275" text-anchor="middle" font-size="13" fill="#000">∅ : empty box</text>
+
+      <!-- box with a blank sheet -->
+      <rect x="690" y="130" width="200" height="120" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <rect x="740" y="155" width="100" height="70" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="790" y="275" text-anchor="middle" font-size="13" fill="#000">{ε} : box with a blank sheet</text>
+
+      <text x="450" y="295" text-anchor="middle" font-size="14" fill="#000">|∅| = 0,    |{ε}| = 1</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> — <code>ε</code> is a string; <code>∅</code> is an empty box; <code>{ε}</code> is a box containing a blank sheet.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>6. Reversal</h2>
+  <p>The <strong>reversal</strong> of a string <code>w</code>, written <code>wᴿ</code>, is just the string read <strong>backwards</strong>.</p>
+  <pre>w = a₁ a₂ ... aₙ   →   wᴿ = aₙ ... a₂ a₁</pre>
+  <ul>
+    <li><code>computer</code> reversed is <code>retupmoc</code>.</li>
+    <li><code>draw</code> reversed is <code>ward</code>.</li>
+    <li><code>ε</code> reversed is still <code>ε</code>.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 230" role="img" aria-label="Reversal: computer becomes retupmoc" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="30" text-anchor="middle" font-size="15" fill="#000">Reversal reads a string backwards</text>
+
+      <rect x="80" y="55" width="260" height="60" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="210" y="85" text-anchor="middle" dominant-baseline="central" font-size="17" font-family="monospace" fill="#000">computer</text>
+
+      <line x1="345" y1="85" x2="545" y2="85" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="445" y="75" text-anchor="middle" font-size="13" fill="#000">reverse</text>
+
+      <rect x="555" y="55" width="260" height="60" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="685" y="85" text-anchor="middle" dominant-baseline="central" font-size="17" font-family="monospace" fill="#000">retupmoc</text>
+
+      <rect x="80" y="140" width="260" height="55" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="210" y="167" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="monospace" fill="#000">draw</text>
+
+      <line x1="345" y1="167" x2="545" y2="167" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="555" y="140" width="260" height="55" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="685" y="167" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="monospace" fill="#000">ward</text>
+
+      <text x="450" y="218" text-anchor="middle" font-size="13" fill="#000">εᴿ = ε</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> — Reversal: <code>computer</code> becomes <code>retupmoc</code>, and <code>εᴿ = ε</code>.</figcaption>
+  </figure>
+
+  <p><strong>Quick demo in Python:</strong></p>
+  <pre>$ python3
+&gt;&gt;&gt; len("computer")
+8
+&gt;&gt;&gt; "computer"[::-1]
+'retupmoc'</pre>
+  <p>The step of <code>-1</code> walks the string backwards — exactly what we did by hand.</p>
+</section>
+
+<section>
+  <h2>7. Palindromes</h2>
+  <p>A string is a <strong>palindrome</strong> if it equals its own reverse: <code>w = wᴿ</code>.</p>
+  <p>Examples: <code>madam</code>, <code>level</code>, <code>racecar</code>.</p>
+  <p>Over the alphabet <code>{a, b}</code>, let us test a few:</p>
+  <table class="tt">
+    <tr><th>w</th><th>wᴿ</th><th>Palindrome?</th></tr>
+    <tr><td class="mono">a</td><td class="mono">a</td><td>Yes</td></tr>
+    <tr><td class="mono">ab</td><td class="mono">ba</td><td>No</td></tr>
+    <tr><td class="mono">aa</td><td class="mono">aa</td><td>Yes</td></tr>
+    <tr><td class="mono">aab</td><td class="mono">baa</td><td>No</td></tr>
+    <tr><td class="mono">abba</td><td class="mono">abba</td><td>Yes</td></tr>
+  </table>
+  <p><strong>Notice:</strong></p>
+  <ul>
+    <li>Every string of length 1 is a palindrome.</li>
+    <li>Palindromes can be <strong>odd</strong>, with a middle symbol like <code>aba</code>.</li>
+    <li>Or <strong>even</strong>, with a gap in the middle like <code>abba</code>.</li>
+  </ul>
+  <p><strong>Quiz favourite:</strong> is <code>ε</code> a palindrome? <strong>Yes</strong> — <code>ε</code> reversed is <code>ε</code>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="Odd palindrome aba with a middle symbol, even palindrome abba with a middle gap" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="220" y="35" text-anchor="middle" font-size="15" fill="#000">odd length: a middle symbol</text>
+
+      <g font-size="18" font-family="monospace" fill="#000" text-anchor="middle">
+        <rect x="90" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="125" y="85" dominant-baseline="central">a</text>
+        <rect x="160" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="3"/><text x="195" y="85" dominant-baseline="central">b</text>
+        <rect x="230" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="265" y="85" dominant-baseline="central">a</text>
+      </g>
+      <text x="195" y="135" text-anchor="middle" font-size="13" fill="#000">middle symbol</text>
+
+      <text x="680" y="35" text-anchor="middle" font-size="15" fill="#000">even length: a middle gap</text>
+
+      <g font-size="18" font-family="monospace" fill="#000" text-anchor="middle">
+        <rect x="550" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="585" y="85" dominant-baseline="central">a</text>
+        <rect x="620" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="655" y="85" dominant-baseline="central">b</text>
+        <rect x="690" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="725" y="85" dominant-baseline="central">b</text>
+        <rect x="760" y="55" width="70" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="795" y="85" dominant-baseline="central">a</text>
+      </g>
+      <line x1="690" y1="45" x2="690" y2="120" stroke="#000" stroke-width="2" stroke-dasharray="5 4"/>
+      <text x="690" y="135" text-anchor="middle" font-size="13" fill="#000">middle gap</text>
+
+      <rect x="220" y="175" width="460" height="60" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="198" text-anchor="middle" font-size="14" fill="#000">ε = εᴿ  →  ε is a palindrome</text>
+      <text x="450" y="222" text-anchor="middle" font-size="13" fill="#000">every string of length 1 is a palindrome</text>
+    </svg>
+    <figcaption><strong>Figure 7</strong> — Palindromes can be odd (middle symbol) or even (middle gap).</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>8. Try this: palindromes</h2>
+  <p>Let <code>Σ = {x, y, z}</code>. Which of the following are palindromes?</p>
+  <ol type="i">
+    <li><code>xyx</code></li>
+    <li><code>xyz</code></li>
+    <li><code>xyyz</code></li>
+    <li><code>z</code></li>
+  </ol>
+  <details><summary>Show the answers</summary>
+  <ul>
+    <li><strong>(i) <code>xyx</code></strong> — reversed is <code>xyx</code>. Same → <strong>palindrome</strong>.</li>
+    <li><strong>(ii) <code>xyz</code></strong> — reversed is <code>zyx</code>. Different → <strong>not</strong>.</li>
+    <li><strong>(iii) <code>xyyz</code></strong> — reversed is <code>zyyx</code>. Different → <strong>not</strong>.</li>
+    <li><strong>(iv) <code>z</code></strong> — reversed is <code>z</code>. Same → <strong>palindrome</strong>.</li>
+  </ul>
+  <p>&rarr; <strong>Answer: (i) and (iv).</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>9. Concatenation</h2>
+  <p><strong>Concatenation</strong> means writing one string right after the other: <code>uv</code> is <code>u</code> followed by <code>v</code>.</p>
+  <p>Let <code>s₁ = mn</code> and <code>s₂ = mmn</code>:</p>
+  <ul>
+    <li><code>s₁s₂ = mn</code> followed by <code>mmn</code> = <code>mnmmn</code></li>
+    <li><code>s₂s₁ = mmn</code> followed by <code>mn</code> = <code>mmnmn</code></li>
+  </ul>
+  <p><strong>Different!</strong> So concatenation is <strong>not commutative</strong>. The order matters — just like train coaches: "engine then guard's van" is not the same train as "guard's van then engine".</p>
+  <p>But the lengths match: <code>|uv| = |u| + |v|</code>. Here <code>2 + 3 = 5</code>, both ways.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Concatenation: s1 s2 = mnmmn and s2 s1 = mmnmn, both length 5" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="60" y="30" font-size="15" fill="#000">Concatenation joins strings — order matters</text>
+
+      <rect x="60" y="55" width="160" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="140" y="80" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="monospace" fill="#000">s₁ = mn</text>
+
+      <rect x="260" y="55" width="180" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="350" y="80" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="monospace" fill="#000">s₂ = mmn</text>
+
+      <rect x="520" y="40" width="330" height="40" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="685" y="60" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="monospace" fill="#000">s₁s₂ = mnmmn</text>
+
+      <rect x="520" y="90" width="330" height="40" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="685" y="110" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="monospace" fill="#000">s₂s₁ = mmnmn</text>
+
+      <text x="685" y="160" text-anchor="middle" font-size="18" fill="#000">s₁s₂ ≠ s₂s₁  →  not commutative</text>
+
+      <rect x="60" y="195" width="780" height="55" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="216" text-anchor="middle" font-size="14" fill="#000">|uv| = |u| + |v|</text>
+      <text x="450" y="238" text-anchor="middle" font-size="13" fill="#000">|mnmmn| = 2 + 3 = 5,  |mmnmn| = 3 + 2 = 5</text>
+
+      <text x="450" y="285" text-anchor="middle" font-size="13" fill="#000">in Python:  "mn" + "mmn"  →  'mnmmn'</text>
+    </svg>
+    <figcaption><strong>Figure 8</strong> — Concatenation is not commutative, but the lengths always add up.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>10. ε as the identity, and powers</h2>
+  <p>What happens if we concatenate with <code>ε</code>? Let <code>x = zxy</code>:</p>
+  <ul>
+    <li><code>xε = zxy</code></li>
+    <li><code>εx = zxy</code></li>
+  </ul>
+  <p>Nothing changes. So <code>ε</code> is the <strong>identity for concatenation</strong>, just like 0 is for addition (<code>5 + 0 = 5</code>).</p>
+  <pre>wε = εw = w</pre>
+  <p><strong>Powers:</strong> <code>u²</code> means <code>uu</code>. If <code>u = aaa</code>, then <code>u² = aaaaaa</code> (six a's).</p>
+  <p><strong>Now a trap.</strong> Is <code>(uv)²</code> the same as <code>u²v²</code>? <strong>No.</strong></p>
+  <p>Take <code>u = a</code> and <code>v = b</code>:</p>
+  <ul>
+    <li><code>(uv)² = uvuv = abab</code></li>
+    <li><code>u²v² = aabb</code></li>
+  </ul>
+  <p>Different strings.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="(uv) squared is abab, but u squared v squared is aabb: they are different" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="60" y="30" font-size="15" fill="#000">ε is the identity for concatenation</text>
+
+      <rect x="60" y="45" width="780" height="45" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="68" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">x = zxy:   xε = zxy,   εx = zxy   →   wε = εw = w</text>
+
+      <text x="60" y="130" font-size="15" fill="#000">Powers:  u² = uu</text>
+
+      <rect x="60" y="150" width="360" height="55" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="240" y="177" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="monospace" fill="#000">(uv)² = uvuv = abab</text>
+
+      <rect x="480" y="150" width="360" height="55" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="660" y="177" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="monospace" fill="#000">u²v² = aabb</text>
+
+      <text x="450" y="235" text-anchor="middle" font-size="16" fill="#000">(uv)² ≠ u²v²  →  different strings</text>
+    </svg>
+    <figcaption><strong>Figure 9</strong> — <code>ε</code> is the identity; but <code>(uv)² ≠ u²v²</code>.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>11. Pause and try</h2>
+
+  <h3>Question 1</h3>
+  <p>Is <code>ε</code> a symbol? Is it in an alphabet?</p>
+  <details><summary>Show the answer</summary>
+  <p><strong>No</strong> to both. A symbol has length 1, and <code>ε</code> has length 0. So <code>ε</code> is not a symbol and <code>ε ∉ Σ</code>.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>What is <code>|∅|</code> and <code>|{ε}|</code>?</p>
+  <details><summary>Show the answer</summary>
+  <p><code>|∅| = 0</code> — the empty set has no elements.</p>
+  <p><code>|{ε}| = 1</code> — the set contains exactly one element, the empty string.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>Let <code>u = 10</code> and <code>v = 011</code>. Find <code>uv</code> and <code>vu</code>, and their lengths.</p>
+  <details><summary>Show the answer</summary>
+  <p><code>uv = 10011</code>, length <code>2 + 3 = 5</code>.</p>
+  <p><code>vu = 01110</code>, length <code>3 + 2 = 5</code>.</p>
+  <p>They are different strings, but the lengths match.</p>
+  </details>
+
+  <h3>Question 4</h3>
+  <p>Is <code>abba</code> a palindrome? Is <code>ε</code>?</p>
+  <details><summary>Show the answer</summary>
+  <p><code>abba</code> reversed is <code>abba</code> → <strong>yes</strong> (even-length palindrome).</p>
+  <p><code>ε</code> reversed is <code>ε</code> → <strong>yes</strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>A <strong>symbol</strong> has length 1. An <strong>alphabet Σ</strong> is a non-empty, finite set of symbols.</li>
+    <li>A <strong>string</strong> is a finite sequence of symbols from Σ — and <strong>order matters</strong>.</li>
+    <li><code>|w|</code> counts the symbols; <code>ε</code> has length 0, is <strong>not a symbol</strong>, and <code>ε ∉ Σ</code>.</li>
+    <li><code>ε</code>, <code>∅</code> and <code>{ε}</code> are three different things: a string, an empty set, and a set with one element.</li>
+    <li><code>wᴿ</code> reverses a string; a <strong>palindrome</strong> satisfies <code>w = wᴿ</code>.</li>
+    <li>Concatenation is <strong>not commutative</strong>, adds lengths (<code>|uv| = |u| + |v|</code>), and has <code>ε</code> as its identity.</li>
+    <li><code>(uv)² ≠ u²v²</code> in general.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Over <code>Σ = {0, 1}</code>, list all strings of length 2, and say which of them are palindromes.<br>
+     (b) For <code>u = 10</code> and <code>v = 011</code>, find <code>uv</code> and <code>vu</code>.</p>
+  <details><summary>Check your answers</summary>
+  <p><strong>(a)</strong> All strings of length 2: <code>00</code>, <code>01</code>, <code>10</code>, <code>11</code>. Palindromes: <code>00</code> and <code>11</code> (<code>01</code> reversed is <code>10</code>, and <code>10</code> reversed is <code>01</code>, so neither is a palindrome).</p>
+  <p><strong>(b)</strong> <code>uv = 10011</code>, <code>vu = 01110</code>. Both have length 5, but they are different strings.</p>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "A symbol has length:",
+      options: ["1", "0", "Depends on the alphabet"], answer: 1 },
+    { q: "An alphabet is:",
+      options: ["A non-empty, finite set of symbols", "A string of symbols", "An infinite set of symbols"], answer: 1 },
+    { q: "The binary alphabet is:",
+      options: ["{0, 1}", "{a, b}", "{1, 2}"], answer: 1 },
+    { q: "The English alphabet Σ = {a, b, ..., z} is:",
+      options: ["Finite and non-empty", "Infinite", "Empty"], answer: 1 },
+    { q: "A string is:",
+      options: ["A finite sequence of symbols from an alphabet", "A set of symbols", "An infinite sequence of symbols"], answer: 1 },
+    { q: "A string is also called:",
+      options: ["A word", "A set", "A symbol"], answer: 1 },
+    { q: "In a string, does order matter?",
+      options: ["Yes — ab and ba are different strings", "No — ab and ba are the same", "Only for long strings"], answer: 1 },
+    { q: "PIN 1234 and PIN 4321 are:",
+      options: ["Different strings", "The same string", "Both invalid"], answer: 1 },
+    { q: "Over Σ = {a}, how many strings are there?",
+      options: ["Infinitely many", "Only one", "Exactly two"], answer: 1,
+      why: "a, aa, aaa, ... — each string is finite, but there are infinitely many strings." },
+    { q: "Is every string finite?",
+      options: ["Yes", "No", "Only if the alphabet is finite"], answer: 1 },
+    { q: "Let Σ = {x, y, z}. Which is a valid string over Σ?",
+      options: ["zyxxy", "xwz", "x y z (with spaces)"], answer: 1 },
+    { q: "Let Σ = {x, y, z}. Is 'xwz' a valid string over Σ?",
+      options: ["No — w is not in Σ", "Yes", "Only if w is a symbol"], answer: 1 },
+    { q: "Let Σ = {x, y, z}. Is 'x y z' (with spaces) a valid string over Σ?",
+      options: ["No — space is not in Σ", "Yes", "Only if we remove the spaces"], answer: 1 },
+    { q: "The length of 'computer' is:",
+      options: ["8", "7", "9"], answer: 1 },
+    { q: "The length of a string counts:",
+      options: ["Every symbol, including repeats", "Only distinct symbols", "Only letters"], answer: 1 },
+    { q: "The empty string is written:",
+      options: ["ε (or λ)", "∅", "{ε}"], answer: 1 },
+    { q: "The length of ε is:",
+      options: ["0", "1", "Undefined"], answer: 1 },
+    { q: "Is ε a symbol?",
+      options: ["No — symbols have length 1", "Yes", "Only in some alphabets"], answer: 1 },
+    { q: "Is ε ever an element of an alphabet?",
+      options: ["No — ε ∉ Σ", "Yes", "Only for binary alphabets"], answer: 1 },
+    { q: "∅ is:",
+      options: ["A set with no elements", "A string of length 0", "A set with one element"], answer: 1 },
+    { q: "{ε} is:",
+      options: ["A set with one element, ε", "An empty set", "A string"], answer: 1 },
+    { q: "|∅| equals:",
+      options: ["0", "1", "Undefined"], answer: 1 },
+    { q: "|{ε}| equals:",
+      options: ["1", "0", "Undefined"], answer: 1 },
+    { q: "The reversal of 'computer' is:",
+      options: ["retupmoc", "computerr", "computer"], answer: 1 },
+    { q: "The reversal of ε is:",
+      options: ["ε", "∅", "Undefined"], answer: 1 },
+    { q: "A palindrome satisfies:",
+      options: ["w = wᴿ", "w ≠ wᴿ", "|w| = 0"], answer: 1 },
+    { q: "Every string of length 1 is:",
+      options: ["A palindrome", "Not a palindrome", "Invalid"], answer: 1 },
+    { q: "Is 'ab' a palindrome?",
+      options: ["No — reversed is 'ba'", "Yes", "Only over {a, b}"], answer: 1 },
+    { q: "Is 'abba' a palindrome?",
+      options: ["Yes", "No", "Only if the alphabet is {a, b}"], answer: 1 },
+    { q: "'abba' is an example of:",
+      options: ["An even-length palindrome", "An odd-length palindrome", "Not a palindrome"], answer: 1 },
+    { q: "'aba' is an example of:",
+      options: ["An odd-length palindrome", "An even-length palindrome", "Not a palindrome"], answer: 1 },
+    { q: "Is ε a palindrome?",
+      options: ["Yes — ε = εᴿ", "No", "Only if the alphabet is empty"], answer: 1 },
+    { q: "Let Σ = {x, y, z}. Which is a palindrome?",
+      options: ["xyx", "xyz", "xyyz"], answer: 1 },
+    { q: "Let Σ = {x, y, z}. Is 'z' a palindrome?",
+      options: ["Yes", "No", "Only if it appears twice"], answer: 1 },
+    { q: "Let s₁ = mn and s₂ = mmn. Then s₁s₂ is:",
+      options: ["mnmmn", "mmnmn", "mnmn"], answer: 1 },
+    { q: "Let s₁ = mn and s₂ = mmn. Then s₂s₁ is:",
+      options: ["mmnmn", "mnmmn", "mmmnn"], answer: 1 },
+    { q: "Concatenation is:",
+      options: ["Not commutative — s₁s₂ ≠ s₂s₁ in general", "Commutative", "Only defined for one-letter strings"], answer: 1 },
+    { q: "For strings u and v:",
+      options: ["|uv| = |u| + |v|", "|uv| = |u| × |v|", "|uv| = max(|u|, |v|)"], answer: 1 },
+    { q: "The identity for concatenation is:",
+      options: ["ε — wε = εw = w", "∅", "0"], answer: 1 },
+    { q: "For u = a and v = b, (uv)² is:",
+      options: ["abab", "aabb", "ab"], answer: 1 },
+    { q: "For u = a and v = b, u²v² is:",
+      options: ["aabb", "abab", "ab"], answer: 1 },
+    { q: "Is (uv)² the same as u²v²?",
+      options: ["No — abab ≠ aabb", "Yes, always", "Only when u = v"], answer: 1 },
+    { q: "If u = aaa, then u² is:",
+      options: ["aaaaaa", "aaa", "aa"], answer: 1 },
+    { q: "For u = 10 and v = 011, uv is:",
+      options: ["10011", "01110", "10110"], answer: 1 },
+    { q: "For u = 10 and v = 011, vu is:",
+      options: ["01110", "10011", "01101"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
