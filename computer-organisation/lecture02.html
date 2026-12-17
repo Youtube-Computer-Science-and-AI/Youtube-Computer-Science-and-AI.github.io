@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Computer Organisation and Architecture - Lecture 2</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Computer Organisation and Architecture</a></p>
+<h1>Lecture 2: Memory Chips - Address Lines, Data Lines, Word vs Byte Addressing and Decoders</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Pick up a RAM stick and look at the tiny print on one of its chips. You may see something like <strong>1G × 16</strong>. What does that mean? How many wires does the CPU need in order to talk to that chip?</p>
+  <p>Today we will answer exactly that question. We will learn:</p>
+  <ul>
+    <li>How to read a memory chip's specification</li>
+    <li>How to find the number of <strong>address lines</strong> and <strong>data lines</strong></li>
+    <li>How to solve <strong>word and byte addressing</strong> problems</li>
+    <li>Two real GATE questions (2016 and 2020)</li>
+    <li>How the <strong>decoder</strong> that picks one cell out of millions actually works</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. Reading a chip: 64K × 8</h2>
+  <p>A memory chip is written as <strong>(number of cells) × (bits per cell)</strong>. Take the chip written as <strong>64K × 8</strong>.</p>
+  <ul>
+    <li>The first number - <strong>64K</strong> - is how many locations (cells) the chip has.</li>
+    <li>The second number - <strong>8</strong> - is how many bits each cell stores.</li>
+  </ul>
+  <p>Picture a tall column of boxes: there are 64K boxes, and each box is 8 bits wide.</p>
+  <p><strong>Total size</strong> = cells × bits per cell.</p>
+  <pre>64K = 2⁶ × 2¹⁰ = 2¹⁶ cells
+8 = 2³ bits per cell
+size = 2¹⁶ × 2³ = 2¹⁹ bits
+divide by 8 (2³) to get bytes: 2¹⁹ / 2³ = 2¹⁶ bytes = 64 KB</pre>
+  <p><strong>Warning:</strong> a cell does <em>not</em> always hold one byte. Here it happens to hold 8 bits, but a cell can hold 4, 16, 32 bits, or even 3 bits. Always read the second number.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 300" role="img" aria-label="64K × 8 chip: a tall column of 64K cells, each 8 bits wide" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="26" text-anchor="middle" font-size="15" fill="#000">64K × 8: 64K cells, each cell 8 bits wide</text>
+
+      <rect x="380" y="55" width="160" height="28" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="460" y="72" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">cell 0</text>
+      <rect x="380" y="88" width="160" height="28" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="460" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">cell 1</text>
+      <rect x="380" y="121" width="160" height="28" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="460" y="138" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">cell 2</text>
+      <text x="460" y="175" text-anchor="middle" font-size="20" fill="#000">⋮</text>
+      <rect x="380" y="200" width="160" height="28" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="460" y="217" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">cell 64K−1</text>
+
+      <line x1="540" y1="69" x2="620" y2="69" stroke="#000" stroke-width="1.5"/>
+      <line x1="620" y1="69" x2="620" y2="214" stroke="#000" stroke-width="1.5"/>
+      <line x1="540" y1="214" x2="620" y2="214" stroke="#000" stroke-width="1.5"/>
+      <line x1="580" y1="60" x2="580" y2="225" stroke="#000" stroke-width="1.5" marker-start="url(#arrS)" marker-end="url(#arr)"/>
+      <text x="650" y="145" font-size="13" fill="#000">8 bits per cell</text>
+
+      <text x="450" y="260" text-anchor="middle" font-size="13" fill="#000">total size = 2¹⁶ × 2³ = 2¹⁹ bits = 2¹⁶ bytes = 64 KB</text>
+      <text x="450" y="288" text-anchor="middle" font-size="13" fill="#000">a cell is not always 1 byte - always read the second number</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - A 64K × 8 chip: 64K cells, each 8 bits wide. Total size = 64 KB.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. Address lines</h2>
+  <p>To use a cell, the CPU must say <em>which</em> one it wants. It sends the cell number in binary over the <strong>address lines</strong> - one wire for each address bit.</p>
+  <p><strong>How many bits do we need?</strong> Start tiny. Suppose there are 8 cells. Their numbers run from 0 to 7. In binary that is <code>000</code> to <code>111</code> - <strong>3 bits</strong>. And 2³ = 8.</p>
+  <p><strong>Rule:</strong> with <code>n</code> address bits you can name 2<sup>n</sup> cells. Turn it around: if a chip has 2<sup>n</sup> cells, it needs <code>n</code> address lines.</p>
+  <pre>address lines = log₂(number of cells)</pre>
+  <p>For a 64K × 8 chip, the number of cells is 2<sup>16</sup>, so it needs <strong>16 address lines</strong>.</p>
+  <p><strong>Notice:</strong> the 8 did not matter here. Address lines depend <em>only</em> on how many cells there are, not on how big each cell is.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="8 cells need 3 address bits: 000 to 111" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="26" text-anchor="middle" font-size="15" fill="#000">With n address bits you can name 2ⁿ cells</text>
+
+      <g font-size="14" font-family="monospace" fill="#000" text-anchor="middle">
+        <rect x="70" y="60" width="80" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="110" y="87" dominant-baseline="central">000</text>
+        <rect x="160" y="60" width="80" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="200" y="87" dominant-baseline="central">001</text>
+        <rect x="250" y="60" width="80" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="290" y="87" dominant-baseline="central">010</text>
+        <rect x="340" y="60" width="80" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="380" y="87" dominant-baseline="central">011</text>
+        <rect x="430" y="60" width="80" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="470" y="87" dominant-baseline="central">100</text>
+        <rect x="520" y="60" width="80" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="560" y="87" dominant-baseline="central">101</text>
+        <rect x="610" y="60" width="80" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="650" y="87" dominant-baseline="central">110</text>
+        <rect x="700" y="60" width="80" height="55" fill="#fff" stroke="#000" stroke-width="2"/><text x="740" y="87" dominant-baseline="central">111</text>
+      </g>
+
+      <text x="450" y="145" text-anchor="middle" font-size="14" fill="#000">8 cells → 3 address bits (2³ = 8)</text>
+      <text x="450" y="180" text-anchor="middle" font-size="15" fill="#000">address lines = log₂(number of cells)</text>
+      <text x="450" y="215" text-anchor="middle" font-size="13" fill="#000">64K × 8:  2¹⁶ cells → 16 address lines</text>
+      <text x="450" y="245" text-anchor="middle" font-size="13" fill="#000">address lines depend only on the number of cells, not on bits per cell</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - 8 cells need 3 address bits. In general, log₂(cells) address lines.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. Data lines</h2>
+  <p>One wire carries one bit at a time - high voltage for 1, low for 0. To move a whole cell in one go, we need <strong>one wire per bit</strong> of the cell. Those are the <strong>data lines</strong>, and together they form the <strong>data bus</strong>.</p>
+  <p>For a 64K × 8 chip, each cell has 8 bits, so we need <strong>8 data lines</strong>.</p>
+  <p><strong>Doubt:</strong> does a data line carry a byte? <strong>No</strong> - one line carries one bit. A 32-bit bus is 32 separate wires side by side.</p>
+  <p>So the two numbers in the specification map to the two buses:</p>
+  <ul>
+    <li>First number → <strong>address lines</strong> through log₂.</li>
+    <li>Second number → <strong>data lines</strong> directly.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="Eight data lines carrying one bit each" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="26" text-anchor="middle" font-size="15" fill="#000">8 data lines = 8 bits moved at once</text>
+
+      <g stroke="#000" stroke-width="2">
+        <line x1="100" y1="60" x2="700" y2="60" marker-end="url(#arr)"/>
+        <line x1="100" y1="88" x2="700" y2="88" marker-end="url(#arr)"/>
+        <line x1="100" y1="116" x2="700" y2="116" marker-end="url(#arr)"/>
+        <line x1="100" y1="144" x2="700" y2="144" marker-end="url(#arr)"/>
+        <line x1="100" y1="172" x2="700" y2="172" marker-end="url(#arr)"/>
+        <line x1="100" y1="200" x2="700" y2="200" marker-end="url(#arr)"/>
+        <line x1="100" y1="228" x2="700" y2="228" marker-end="url(#arr)"/>
+      </g>
+      <text x="80" y="64" text-anchor="end" font-size="12" font-family="monospace" fill="#000">1</text>
+      <text x="80" y="92" text-anchor="end" font-size="12" font-family="monospace" fill="#000">0</text>
+      <text x="80" y="120" text-anchor="end" font-size="12" font-family="monospace" fill="#000">1</text>
+      <text x="80" y="148" text-anchor="end" font-size="12" font-family="monospace" fill="#000">1</text>
+      <text x="80" y="176" text-anchor="end" font-size="12" font-family="monospace" fill="#000">0</text>
+      <text x="80" y="204" text-anchor="end" font-size="12" font-family="monospace" fill="#000">0</text>
+      <text x="80" y="232" text-anchor="end" font-size="12" font-family="monospace" fill="#000">1</text>
+      <text x="720" y="150" font-size="13" fill="#000">8 wires = 8-bit data bus</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Eight data lines, each carrying one bit. Together they move a whole 8-bit cell.</figcaption>
+  </figure>
+
+  <p><strong>Rule of thumb:</strong> for an <code>a × b</code> chip, <code>a → log₂(a)</code> address lines and <code>b → b</code> data lines.</p>
+</section>
+
+<section>
+  <h2>4. Example: 16M × 32</h2>
+  <p>Apply the rule to a <strong>16M × 32</strong> memory.</p>
+  <ul>
+    <li>Cells = 16M = 2⁴ × 2²⁰ = 2²⁴. So <strong>24 address lines</strong>.</li>
+    <li>Bits per cell = 32. So <strong>32 data lines</strong>.</li>
+  </ul>
+  <p><strong>Apartment analogy:</strong> a building with 16M flats. You need a 24-bit binary flat number to reach any of them. And every flat's door is 32 lines wide, so a 32-bit piece of furniture goes in at once.</p>
+</section>
+
+<section>
+  <h2>5. Try this: 8M × 16</h2>
+  <p>A memory system is organised as <strong>8M × 16</strong>. How many address lines and data lines does it need? What is the total size?</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - cells = 8M
+   8 = 2³,  M = 2²⁰  ⇒  8M = 2³ × 2²⁰ = 2²³ cells
+
+Step 2 - address lines
+   address lines = log₂(2²³) = 23
+
+Step 3 - data lines
+   bits per cell = 16  ⇒  data lines = 16
+
+Step 4 - total size
+   size = 2²³ × 16 bits = 2²³ × 2⁴ = 2²⁷ bits
+   2²⁷ / 2³ = 2²⁴ bytes = 16 MB</pre>
+  <p>&rarr; <strong>23 address lines, 16 data lines, 16 MB.</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>6. Word-addressable memory</h2>
+  <p>A computer has <strong>word-addressable memory</strong>. Each word is 32 bits (4 bytes), and there are <strong>24 address lines</strong>.</p>
+  <p>Word addressable means each address points to one <strong>whole word</strong>, not to one byte. With 24 address lines there are 2²⁴ addresses. Each address holds 32 bits.</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - number of addresses
+   24 address lines  ⇒  2²⁴ addresses (word-addressable: 1 address = 1 word)
+
+Step 2 - total size
+   size = 2²⁴ × 32 bits
+        = 2²⁴ × 2⁵
+        = 2²⁹ bits
+        = 2²⁹ / 2³ bytes
+        = 2²⁶ bytes
+        = 2⁶ × 2²⁰ = 64 MB
+
+Step 3 - data lines
+   one word moves at a time  ⇒  data lines = 32</pre>
+  <p>&rarr; <strong>Maximum memory = 64 MB; data lines = 32.</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>7. Same memory, byte-addressable</h2>
+  <p>Now suppose it is the same machine but the memory is <strong>byte addressable</strong> with the same total memory (64 MB). How many address lines do we need?</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - total bytes = 64 MB = 2²⁶ bytes
+Step 2 - byte addressable  ⇒  1 address = 1 byte
+Step 3 - number of addresses = 2²⁶
+Step 4 - address lines = log₂(2²⁶) = 26
+
+Word-addressable: 24 lines
+Byte-addressable: 26 lines  →  2 more lines</pre>
+  <p><strong>Why 2 more?</strong> Same building, but each 4-byte flat is cut into 4 small rooms. Four times as many rooms means four times as many numbers, and 4 = 2², so +2 address bits.</p>
+  <p><strong>GATE trap:</strong> always ask what <em>one address</em> points to - a byte or a word. That decides the number of cells.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="Same 64 MB memory: 24 address lines if word-addressable, 26 if byte-addressable" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="26" text-anchor="middle" font-size="15" fill="#000">Same 64 MB - two addressing schemes</text>
+
+      <rect x="60" y="55" width="360" height="65" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="240" y="80" text-anchor="middle" font-size="14" fill="#000">word-addressable (word = 4 bytes)</text>
+      <text x="240" y="105" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">24 address lines</text>
+
+      <rect x="480" y="55" width="360" height="65" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="660" y="80" text-anchor="middle" font-size="14" fill="#000">byte-addressable</text>
+      <text x="660" y="105" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">26 address lines</text>
+
+      <text x="450" y="160" text-anchor="middle" font-size="14" fill="#000">1 word = 4 bytes → 4× as many addresses → +2 address bits (4 = 2²)</text>
+      <text x="450" y="200" text-anchor="middle" font-size="14" fill="#000">always ask: does one address point to a byte or to a word?</text>
+      <text x="450" y="230" text-anchor="middle" font-size="13" fill="#000">that answer decides the number of cells</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - The same 64 MB memory needs 24 address lines if word-addressable, but 26 if byte-addressable.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>8. A peculiar 3-bit memory</h2>
+  <p>A memory uses <strong>22-bit addressing</strong> and is <strong>3-bit addressable</strong> (each location stores just 3 bits). How many bytes does it hold?</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - locations = 2²²
+Step 2 - size = 2²² × 3 bits
+Step 3 - write 2²² as 4 × 2²⁰
+   size = 4 × 2²⁰ × 3 = 12 × 2²⁰ bits = 12 Mb
+Step 4 - divide by 8 to get bytes
+   12 Mb / 8 = 1.5 × 2²⁰ bytes = 1.5 MB</pre>
+  <p>&rarr; <strong>Answer: 1.5 MB.</strong></p>
+  <p><strong>Check:</strong> bits ÷ 8 = bytes. The 3 did not need to be a power of two - the formula does not care.</p>
+  </details>
+</section>
+
+<section>
+  <h2>9. Three quick ones</h2>
+  <p><strong>Given:</strong> 20 address lines, 16-bit words.</p>
+  <ol type="a">
+    <li>Maximum memory?</li>
+    <li>If the same memory were byte addressable, how many address lines?</li>
+    <li>Another system: 18-bit addressing, 4-bit addressable memory - size?</li>
+  </ol>
+  <details><summary>Show the step-by-step answers</summary>
+  <pre>(a)  size = 2²⁰ × 16 bits
+        = 2²⁰ × 2⁴ = 2²⁴ bits
+        = 2²⁴ / 2³ = 2²¹ bytes = 2 MB
+
+(b)  2 MB = 2²¹ bytes
+     byte-addressable  ⇒  2²¹ addresses  ⇒  21 address lines
+     (+1 line, because 1 word = 2 bytes = 2¹ bytes)
+
+(c)  size = 2¹⁸ × 4 bits
+        = 2¹⁸ × 2² = 2²⁰ bits
+        = 2²⁰ / 2³ = 2¹⁷ bytes
+        = 2⁷ × 2¹⁰ = 128 KB</pre>
+  </details>
+</section>
+
+<section>
+  <h2>10. GATE CSE 2016</h2>
+  <p>A processor can support a maximum memory of 4 GB, where the memory is word-addressable (a word consists of two bytes). The size of the address bus of the processor is at least _______ bits.</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - convert 4 GB to bytes
+   K = 2¹⁰,  M = 2²⁰,  G = 2³⁰
+   4 GB = 2² × 2³⁰ = 2³² bytes
+
+Step 2 - count words, not bytes (word-addressable)
+   1 word = 2 bytes = 2¹ bytes
+   words = 2³² / 2¹ = 2³¹
+
+Step 3 - address lines
+   each word needs its own address  ⇒  2³¹ addresses
+   address bus = log₂(2³¹) = 31 bits</pre>
+  <p>&rarr; <strong>Answer: 31 bits.</strong></p>
+  <p><strong>Classic mistake:</strong> answering 32 - that forgets to divide by the word size.</p>
+  </details>
+</section>
+
+<section>
+  <h2>11. The memory decoder</h2>
+  <p>How does the memory switch on <em>just that one cell</em>? It uses a <strong>decoder</strong>.</p>
+  <p>First, the CPU keeps the address in a register called the <strong>MAR</strong> (memory address register). The bits of the MAR go out on the address lines.</p>
+  <p>Suppose there are 3 address lines - A2, A1, A0. Three lines give 2³ = 8 addresses, so we use a <strong>3 × 8 decoder</strong>. It has 3 inputs and 8 outputs, with one output wire for each cell.</p>
+  <p>A decoder switches on <strong>exactly one output</strong> - the one whose number matches the input.</p>
+  <p>Suppose the address is <code>101</code> = 5. Output 5 goes high, cell 5 is selected, and every other cell stays off. Then data travels between the CPU and that cell on the data bus.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 320" role="img" aria-label="A 3×8 decoder with 3 inputs and 8 outputs; address 101 selects output 5" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">A 3 × 8 decoder: 3 address bits → 8 outputs, exactly one active</text>
+
+      <!-- MAR -->
+      <rect x="30" y="60" width="120" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="90" y="88" text-anchor="middle" font-size="14" fill="#000">MAR</text>
+      <text x="90" y="112" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">A2 A1 A0</text>
+
+      <line x1="150" y1="72" x2="260" y2="72" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="150" y1="95" x2="260" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="150" y1="118" x2="260" y2="118" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="205" y="64" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">A2</text>
+      <text x="205" y="87" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">A1</text>
+      <text x="205" y="110" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">A0</text>
+
+      <!-- Decoder box -->
+      <rect x="270" y="50" width="160" height="240" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="350" y="140" text-anchor="middle" font-size="16" fill="#000">3 × 8</text>
+      <text x="350" y="170" text-anchor="middle" font-size="16" fill="#000">decoder</text>
+
+      <!-- Outputs -->
+      <g font-family="monospace" font-size="12" fill="#000" text-anchor="middle">
+        <rect x="480" y="58" width="100" height="26" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="530" y="71" dominant-baseline="central">000 → cell 0</text>
+        <rect x="480" y="88" width="100" height="26" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="530" y="101" dominant-baseline="central">001 → cell 1</text>
+        <rect x="480" y="118" width="100" height="26" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="530" y="131" dominant-baseline="central">010 → cell 2</text>
+        <rect x="480" y="148" width="100" height="26" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="530" y="161" dominant-baseline="central">011 → cell 3</text>
+        <rect x="480" y="178" width="100" height="26" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="530" y="191" dominant-baseline="central">100 → cell 4</text>
+        <rect x="480" y="208" width="100" height="26" fill="#fff" stroke="#000" stroke-width="4"/><text x="530" y="221" dominant-baseline="central" font-weight="bold">101 → cell 5</text>
+        <rect x="480" y="238" width="100" height="26" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="530" y="251" dominant-baseline="central">110 → cell 6</text>
+        <rect x="480" y="268" width="100" height="26" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="530" y="281" dominant-baseline="central">111 → cell 7</text>
+      </g>
+
+      <line x1="430" y1="71" x2="475" y2="71" stroke="#000" stroke-width="1.5"/>
+      <line x1="430" y1="101" x2="475" y2="101" stroke="#000" stroke-width="1.5"/>
+      <line x1="430" y1="131" x2="475" y2="131" stroke="#000" stroke-width="1.5"/>
+      <line x1="430" y1="161" x2="475" y2="161" stroke="#000" stroke-width="1.5"/>
+      <line x1="430" y1="191" x2="475" y2="191" stroke="#000" stroke-width="1.5"/>
+      <line x1="430" y1="221" x2="475" y2="221" stroke="#000" stroke-width="3"/>
+      <line x1="430" y1="251" x2="475" y2="251" stroke="#000" stroke-width="1.5"/>
+      <line x1="430" y1="281" x2="475" y2="281" stroke="#000" stroke-width="1.5"/>
+
+      <text x="630" y="224" font-size="13" fill="#000">address 101 = 5 → cell 5 selected</text>
+      <text x="630" y="258" font-size="12" fill="#000">all other cells stay off</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - A 3 × 8 decoder: address 101 selects cell 5. Exactly one output is active.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>12. GATE CSE 2020</h2>
+  <p>If there are <code>m</code> input lines and <code>n</code> output lines for a decoder that is used to uniquely address a byte-addressable 1 KB RAM, then the minimum value of <code>m + n</code> is _______.</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - cells = 1 KB, byte-addressable
+   1 K = 2¹⁰ bytes  ⇒  2¹⁰ cells
+
+Step 2 - m (address lines)
+   m = log₂(2¹⁰) = 10
+
+Step 3 - n (output lines)
+   one output per cell  ⇒  n = 2¹⁰ = 1024
+
+Step 4 - m + n
+   10 + 1024 = 1034</pre>
+  <p>&rarr; <strong>Answer: 1034.</strong></p>
+  <p><strong>Careful:</strong> the number of address lines is 10 - not 2¹⁰. The 2¹⁰ is the number of <em>outputs</em>.</p>
+  <p><strong>Practice:</strong> a 4 KB byte-addressable RAM → 4K = 2¹² cells → 12 × 4096 decoder.</p>
+  <p><strong>Real chips:</strong> do not use one huge 10 × 1024 decoder. They split the address into a row part and a column part, using two smaller decoders. For GATE, we use this model.</p>
+  </details>
+</section>
+
+<section>
+  <h2>13. Pause and try</h2>
+
+  <h3>Question 1</h3>
+  <p>A chip is written 32K × 16. How many address lines and data lines?</p>
+  <details><summary>Show the answer</summary>
+  <p>32K = 2⁵ × 2¹⁰ = 2¹⁵ cells → 15 address lines. Bits per cell = 16 → 16 data lines.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>A memory is 16-bit addressable and has 20 address lines. How many bits are there in total? How many bytes?</p>
+  <details><summary>Show the answer</summary>
+  <p>2²⁰ locations × 16 bits = 2²⁴ bits = 2²¹ bytes = 2 MB.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>A 1 KB byte-addressable memory uses a decoder. What are m, n and m+n?</p>
+  <details><summary>Show the answer</summary>
+  <p>m = 10 (address lines), n = 1024 (outputs, one per cell), m + n = <strong>1034</strong>.</p>
+  </details>
+
+  <h3>Question 4</h3>
+  <p>Why does a word-addressable memory need fewer address lines than a byte-addressable one of the same size?</p>
+  <details><summary>Show the answer</summary>
+  <p>Because each address points to a whole word (e.g. 4 bytes), so there are 4× fewer addresses. Since 4 = 2², you need 2 fewer address bits.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>An <code>a × b</code> chip has <code>a</code> cells, each <code>b</code> bits wide.</li>
+    <li><strong>Address lines = log₂(number of cells)</strong>; <strong>data lines = bits per cell</strong>.</li>
+    <li><strong>Size = cells × bits per cell</strong>.</li>
+    <li>Ask: <strong>byte- or word-addressable?</strong> - it decides the number of cells.</li>
+    <li><strong>K = 2¹⁰, M = 2²⁰, G = 2³⁰</strong>.</li>
+    <li>A decoder turns <code>m</code> address bits into 2<sup>m</sup> outputs, with exactly one active.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) A chip is 128K × 8. Find the address lines, data lines and total size in KB.<br>
+     (b) A 32-bit word-addressable machine has 4 GB of memory. How many address lines?<br>
+     (c) A byte-addressable memory has 22 address lines. What is its size in MB?</p>
+  <details><summary>Check your answers</summary>
+  <p>(a) 128K = 2⁷ × 2¹⁰ = 2¹⁷ cells → <strong>17 address lines</strong>; 8 data lines; size = 2¹⁷ × 8 = 2²⁰ bits = 2¹⁷ bytes = <strong>128 KB</strong>.</p>
+  <p>(b) 4 GB = 2³² bytes; word = 4 bytes → 2³² / 4 = 2³⁰ words → <strong>30 address lines</strong>.</p>
+  <p>(c) 2²² addresses → 2²² bytes = 2² × 2²⁰ = <strong>4 MB</strong>.</p>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "A 64K × 8 chip has how many cells?",
+      options: ["64K", "8", "512K"], answer: 1 },
+    { q: "A 64K × 8 chip stores how many bits per cell?",
+      options: ["8", "64K", "1"], answer: 1 },
+    { q: "The total size of a 64K × 8 chip is:",
+      options: ["2¹⁹ bits = 64 KB", "2¹⁶ bits = 8 KB", "2²⁴ bits = 2 MB"], answer: 1,
+      why: "2¹⁶ cells × 2³ bits = 2¹⁹ bits = 2¹⁶ bytes = 64 KB." },
+    { q: "Address lines are determined by:",
+      options: ["The number of cells", "The bits per cell", "The total size in bytes"], answer: 1,
+      why: "address lines = log₂(number of cells) - bits per cell do not matter here." },
+    { q: "8 cells need how many address lines?",
+      options: ["3", "8", "2"], answer: 1,
+      why: "2³ = 8." },
+    { q: "For 64K × 8, the number of address lines is:",
+      options: ["16", "8", "64"], answer: 1,
+      why: "2¹⁶ cells → log₂(2¹⁶) = 16." },
+    { q: "Data lines are determined by:",
+      options: ["The bits per cell", "The number of cells", "The total size"], answer: 1 },
+    { q: "For 64K × 8, the number of data lines is:",
+      options: ["8", "16", "64"], answer: 1 },
+    { q: "One data line carries:",
+      options: ["One bit", "One byte", "One word"], answer: 1 },
+    { q: "A 32-bit data bus has:",
+      options: ["32 separate wires", "1 wire carrying 32 bits", "8 wires carrying 4 bits each"], answer: 1 },
+    { q: "For an a × b chip, the address lines are:",
+      options: ["log₂(a)", "b", "a + b"], answer: 1 },
+    { q: "For an a × b chip, the data lines are:",
+      options: ["b", "log₂(a)", "a"], answer: 1 },
+    { q: "16M × 32 has how many address lines?",
+      options: ["24", "32", "16"], answer: 1,
+      why: "16M = 2²⁴ cells → 24 address lines." },
+    { q: "16M × 32 has how many data lines?",
+      options: ["32", "24", "16"], answer: 1 },
+    { q: "8M × 16 has how many address lines?",
+      options: ["23", "16", "8"], answer: 1 },
+    { q: "8M × 16 has how many data lines?",
+      options: ["16", "23", "8"], answer: 1 },
+    { q: "8M × 16 total size is:",
+      options: ["16 MB", "8 MB", "32 MB"], answer: 1,
+      why: "2²³ × 2⁴ = 2²⁷ bits = 2²⁴ bytes = 16 MB." },
+    { q: "Word-addressable memory with 24 address lines and 32-bit words: maximum memory?",
+      options: ["64 MB", "16 MB", "256 MB"], answer: 1,
+      why: "2²⁴ × 2⁵ = 2²⁹ bits = 2²⁶ bytes = 64 MB." },
+    { q: "For that word-addressable memory, how many data lines?",
+      options: ["32", "24", "8"], answer: 1 },
+    { q: "The same 64 MB memory, but byte-addressable, needs:",
+      options: ["26 address lines", "24 address lines", "28 address lines"], answer: 1,
+      why: "64 MB = 2²⁶ bytes → 2²⁶ addresses → 26 lines." },
+    { q: "Why does byte-addressable need more address lines than word-addressable?",
+      options: ["There are more addresses (one per byte instead of one per word)", "Because bytes are smaller", "Because the bus is wider"], answer: 1 },
+    { q: "A 22-bit addressable, 3-bit addressable memory holds:",
+      options: ["1.5 MB", "3 MB", "12 MB"], answer: 1,
+      why: "2²² × 3 bits = 12 × 2²⁰ bits = 12 Mb = 1.5 MB." },
+    { q: "20 address lines, 16-bit words: maximum memory?",
+      options: ["2 MB", "1 MB", "4 MB"], answer: 1,
+      why: "2²⁰ × 2⁴ = 2²⁴ bits = 2²¹ bytes = 2 MB." },
+    { q: "Same 2 MB memory byte-addressable needs:",
+      options: ["21 address lines", "20 address lines", "22 address lines"], answer: 1 },
+    { q: "18-bit addressing, 4-bit addressable memory: size?",
+      options: ["128 KB", "64 KB", "256 KB"], answer: 1,
+      why: "2¹⁸ × 4 = 2²⁰ bits = 2¹⁷ bytes = 128 KB." },
+    { q: "GATE 2016: 4 GB word-addressable, word = 2 bytes. Address bus is at least:",
+      options: ["31 bits", "32 bits", "30 bits"], answer: 1,
+      why: "4 GB = 2³² bytes; 2³² / 2 = 2³¹ words → 31 address lines." },
+    { q: "The classic mistake in GATE 2016 is:",
+      options: ["Answering 32 - forgetting to divide by the word size", "Answering 31 - forgetting the word size", "Answering 30 - using 1-byte words"], answer: 1 },
+    { q: "The MAR is:",
+      options: ["The memory address register", "The memory data register", "The arithmetic register"], answer: 1 },
+    { q: "A decoder with m inputs has:",
+      options: ["2ᵐ outputs", "m outputs", "m² outputs"], answer: 1 },
+    { q: "A 3 × 8 decoder has:",
+      options: ["3 inputs and 8 outputs", "8 inputs and 3 outputs", "3 inputs and 3 outputs"], answer: 1 },
+    { q: "In a decoder, exactly how many outputs are active at a time?",
+      options: ["One", "Two", "All of them"], answer: 1 },
+    { q: "Address 101 in a 3 × 8 decoder selects:",
+      options: ["Output 5", "Output 3", "Output 7"], answer: 1,
+      why: "101₂ = 5." },
+    { q: "GATE 2020: 1 KB byte-addressable RAM, m input lines, n output lines. m + n = ?",
+      options: ["1034", "1024", "2048"], answer: 1,
+      why: "m = 10, n = 1024, so m + n = 1034." },
+    { q: "For the same 1 KB RAM, m equals:",
+      options: ["10", "1024", "8"], answer: 1 },
+    { q: "For the same 1 KB RAM, n equals:",
+      options: ["1024", "10", "512"], answer: 1 },
+    { q: "A 4 KB byte-addressable RAM needs a decoder of size:",
+      options: ["12 × 4096", "4 × 1024", "8 × 2048"], answer: 1,
+      why: "4K = 2¹² cells → 12 inputs, 4096 outputs." },
+    { q: "Real memory chips usually use:",
+      options: ["Two smaller decoders (row and column)", "One huge decoder", "No decoder"], answer: 1 },
+    { q: "32K × 16 has how many address lines?",
+      options: ["15", "16", "32"], answer: 1,
+      why: "32K = 2¹⁵ → 15 address lines." },
+    { q: "32K × 16 has how many data lines?",
+      options: ["16", "15", "8"], answer: 1 },
+    { q: "A 16-bit addressable memory with 20 address lines holds:",
+      options: ["2 MB", "1 MB", "4 MB"], answer: 1,
+      why: "2²⁰ × 16 = 2²⁴ bits = 2²¹ bytes = 2 MB." },
+    { q: "A byte-addressable memory with 22 address lines has size:",
+      options: ["4 MB", "2 MB", "8 MB"], answer: 1,
+      why: "2²² bytes = 4 MB." }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
