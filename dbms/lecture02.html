@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 2</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 2: The Relational Model - Relations, Schema, Instances and NULL</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Open your college ERP and look at your attendance: your roll number, your name, your subjects, your percentage. All of that comes from a <strong>table</strong> - rows and columns - sitting inside a database.</p>
+  <p>Today we will understand that table properly:</p>
+  <ul>
+    <li>What a <strong>data model</strong> is</li>
+    <li>The <strong>relational model</strong> that E. F. Codd gave us</li>
+    <li>The correct names for rows and columns</li>
+    <li><strong>Schema vs instance</strong></li>
+    <li>The maths behind a table</li>
+    <li>The strange value called <strong>NULL</strong></li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. Data models</h2>
+  <p>A <strong>data model</strong> is a set of rules and conventions to <strong>represent, maintain and manage</strong> data. It gives us a picture of the data before we build the actual database.</p>
+  <p>Think of building a house:</p>
+  <ol>
+    <li><strong>Conceptual</strong> - a rough sketch on paper: which rooms exist and how they connect. The <strong>ER model</strong> (entities and relationships) works at this level.</li>
+    <li><strong>Representational</strong> (also called the implementation model) - the detailed floor plan with exact walls and doors. The <strong>relational model</strong>, with its tables, lives here.</li>
+    <li><strong>Physical</strong> - the wiring and plumbing: exactly how bits sit on the disk, in files and indexes.</li>
+  </ol>
+  <p><strong>For GATE:</strong> the focus is the relational model.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 280" role="img" aria-label="Three levels of a data model: conceptual, representational and physical" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Three levels of a data model</text>
+
+      <rect x="30" y="50" width="280" height="120" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="170" y="80" text-anchor="middle" font-size="15" fill="#000">Conceptual</text>
+      <text x="170" y="108" text-anchor="middle" font-size="12" fill="#000">a rough sketch</text>
+      <text x="170" y="135" text-anchor="middle" font-size="12" fill="#000">e.g. ER model</text>
+      <text x="170" y="157" text-anchor="middle" font-size="11" fill="#000">(entities + relationships)</text>
+
+      <rect x="340" y="50" width="280" height="120" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="480" y="80" text-anchor="middle" font-size="15" fill="#000">Representational</text>
+      <text x="480" y="108" text-anchor="middle" font-size="12" fill="#000">the detailed floor plan</text>
+      <text x="480" y="135" text-anchor="middle" font-size="12" fill="#000">e.g. relational model</text>
+      <text x="480" y="157" text-anchor="middle" font-size="11" fill="#000">(tables)</text>
+
+      <rect x="650" y="50" width="280" height="120" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="790" y="80" text-anchor="middle" font-size="15" fill="#000">Physical</text>
+      <text x="790" y="108" text-anchor="middle" font-size="12" fill="#000">the wiring and plumbing</text>
+      <text x="790" y="135" text-anchor="middle" font-size="12" fill="#000">files, indexes on disk</text>
+
+      <line x1="310" y1="110" x2="340" y2="110" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="620" y1="110" x2="650" y2="110" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <text x="480" y="215" text-anchor="middle" font-size="14" fill="#000">a data model = rules and conventions to represent, maintain and manage data</text>
+      <text x="480" y="248" text-anchor="middle" font-size="13" fill="#000">GATE focus → the relational model</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - Three levels of a data model. GATE focuses on the representational level: the relational model.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. One database, three levels</h2>
+  <p>Let us see all three levels for one <strong>hospital</strong> database.</p>
+  <ul>
+    <li><strong>Conceptual</strong> - a diagram with a <em>Patient</em> box and a <em>Doctor</em> box, and a line saying "a doctor treats patients". No tables yet.</li>
+    <li><strong>Representational</strong> - a <code>Patient(PatientID, Name, DoctorID)</code> table and a <code>Doctor(DoctorID, Name)</code> table. The <code>DoctorID</code> column links the two.</li>
+    <li><strong>Physical</strong> - the rows are stored in a file on disk, maybe with a B⁺ tree index on <code>PatientID</code> so lookups are fast.</li>
+  </ul>
+  <p><strong>Trap:</strong> do not confuse the <em>data model</em> with the <em>database schema</em>. The data model is the <strong>framework</strong> (relational). The schema is the <strong>structure of one particular database</strong> (this Patient table).</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Hospital database at conceptual, representational and physical levels" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">The same hospital data at three levels</text>
+
+      <text x="30" y="70" font-size="13" fill="#000">Conceptual</text>
+      <rect x="130" y="50" width="120" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="190" y="72" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Patient</text>
+      <line x1="250" y1="72" x2="370" y2="72" stroke="#000" stroke-width="2"/>
+      <text x="310" y="65" text-anchor="middle" font-size="12" fill="#000">treats</text>
+      <rect x="370" y="50" width="120" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="430" y="72" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Doctor</text>
+
+      <text x="30" y="145" font-size="13" fill="#000">Representational</text>
+      <rect x="130" y="125" width="400" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="145" y="145" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Patient(PatientID, Name, DoctorID)</text>
+      <rect x="130" y="170" width="320" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="145" y="190" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Doctor(DoctorID, Name)</text>
+
+      <text x="30" y="255" font-size="13" fill="#000">Physical</text>
+      <rect x="130" y="235" width="400" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="145" y="255" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">file on disk + B⁺ tree index on PatientID</text>
+
+      <text x="600" y="72" font-size="12" fill="#000">no tables yet</text>
+      <text x="600" y="145" font-size="12" fill="#000">DoctorID links the two tables</text>
+      <text x="600" y="190" font-size="12" fill="#000">a key makes lookups fast</text>
+
+      <text x="480" y="295" text-anchor="middle" font-size="12" fill="#000">data model (framework: relational)  ≠  schema (one database's structure)</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - A hospital database at the conceptual, representational and physical levels.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. The relational model and SQL</h2>
+  <p>The relational model was given by <strong>E. F. Codd</strong> in <strong>1970</strong>, at IBM. Before that, data lived in trees (the <strong>hierarchical</strong> model) or in webs of pointers (the <strong>network</strong> model). To find something, a program had to follow those pointers.</p>
+  <p>Codd's idea was simple: keep all data in <strong>tables</strong> (called <em>relations</em>) and query them using <strong>mathematics</strong>.</p>
+  <p>He gave formal query languages:</p>
+  <ul>
+    <li><strong>Relational algebra</strong></li>
+    <li><strong>Relational calculus</strong>, which comes in two forms - <strong>tuple calculus</strong> and <strong>domain calculus</strong></li>
+  </ul>
+  <p>A <strong>query language</strong> is how we ask a database for data. These are theoretical. The practical language built on these ideas is <strong>SQL</strong> (Structured Query Language).</p>
+  <h3>The same question in both</h3>
+  <p>"Names of students with GPA above 9":</p>
+  <ul>
+    <li>Tuple calculus: <code>{ t.name | t ∈ Students ∧ t.gpa &gt; 9 }</code></li>
+    <li>SQL: <code>SELECT name FROM Students WHERE gpa &gt; 9;</code></li>
+  </ul>
+  <p>Both say <strong>what</strong> we want, not <strong>how</strong> to find it. That is why SQL is called <strong>declarative</strong> (or non-procedural).</p>
+  <p>Codd also gave us <strong>keys</strong> and <strong>normalization</strong>, which come later in this course.</p>
+</section>
+
+<section>
+  <h2>4. Relational terminology</h2>
+  <p>Look at this <code>Student</code> table:</p>
+  <table class="tt">
+    <tr><th>roll</th><th>name</th><th>age</th><th>gpa</th></tr>
+    <tr><td class="mono">101</td><td class="mono">Asha</td><td class="mono">20</td><td class="mono">9.1</td></tr>
+    <tr><td class="mono">102</td><td class="mono">Ravi</td><td class="mono">21</td><td class="mono">8.4</td></tr>
+    <tr><td class="mono">103</td><td class="mono">Meera</td><td class="mono">19</td><td class="mono">9.6</td></tr>
+  </table>
+  <p>In theory books:</p>
+  <ul>
+    <li>The <strong>table</strong> is called a <strong>relation</strong>.</li>
+    <li>Each <strong>row</strong> is called a <strong>tuple</strong>. Older file systems called it a <em>record</em>.</li>
+    <li>Each <strong>column</strong> is called an <strong>attribute</strong> (also <em>property</em>).</li>
+  </ul>
+  <p>So when GATE says <em>relation</em>, think <strong>table</strong>. <em>Tuple</em>, think <strong>row</strong>. <em>Attribute</em>, think <strong>column</strong>.</p>
+  <p>Each attribute has a <strong>name</strong> and a <strong>domain</strong>. The domain is the set of values it is allowed to take. For <code>gpa</code>, that is real numbers from 0 to 10.</p>
+  <p>In an <code>Employee(EmpID, Name, Salary)</code> relation, the row <code>(101, 'Alice', 75000)</code> is one tuple, and the domain of <code>Salary</code> is positive integers.</p>
+  <p>The relational model is not just theory - it has real software: <strong>MySQL, PostgreSQL, Oracle</strong>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="A Student table labelled with relation, tuple and attribute" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Table = relation, row = tuple, column = attribute</text>
+
+      <!-- Header -->
+      <rect x="80" y="50" width="130" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="145" y="70" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">roll</text>
+      <rect x="210" y="50" width="180" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="300" y="70" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">name</text>
+      <rect x="390" y="50" width="110" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="445" y="70" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">age</text>
+      <rect x="500" y="50" width="110" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="555" y="70" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">gpa</text>
+
+      <!-- Rows -->
+      <rect x="80" y="90" width="530" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="145" y="108" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">101</text>
+      <text x="300" y="108" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">Asha</text>
+      <text x="445" y="108" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">20</text>
+      <text x="555" y="108" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">9.1</text>
+
+      <rect x="80" y="126" width="530" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="145" y="144" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">102</text>
+      <text x="300" y="144" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">Ravi</text>
+      <text x="445" y="144" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">21</text>
+      <text x="555" y="144" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">8.4</text>
+
+      <rect x="80" y="162" width="530" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="145" y="180" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">103</text>
+      <text x="300" y="180" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">Meera</text>
+      <text x="445" y="180" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">19</text>
+      <text x="555" y="180" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">9.6</text>
+
+      <!-- Highlight boxes -->
+      <rect x="76" y="46" width="538" height="156" fill="none" stroke="#000" stroke-width="3"/>
+      <rect x="76" y="86" width="538" height="40" fill="none" stroke="#000" stroke-width="3"/>
+      <rect x="76" y="46" width="134" height="156" fill="none" stroke="#000" stroke-width="3"/>
+
+      <!-- Labels -->
+      <text x="660" y="60" font-size="13" fill="#000">← relation (table: Student)</text>
+      <text x="660" y="108" font-size="13" fill="#000">← tuple (row)</text>
+      <text x="660" y="200" font-size="13" fill="#000">↑ attribute (column)</text>
+      <text x="660" y="240" font-size="13" fill="#000">domain(gpa) = real numbers in [0, 10]</text>
+      <text x="480" y="285" text-anchor="middle" font-size="12" fill="#000">relation = table,   tuple = row,   attribute = column</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Relational terminology: relation (table), tuple (row), attribute (column), and a domain.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>5. Domains are atomic</h2>
+  <p>One important rule about domains: a domain is a set of <strong>atomic values</strong>. <em>Atomic</em> means indivisible - a single value.</p>
+  <p>So every cell of a relational table holds <strong>exactly one value</strong>.</p>
+  <p>Say a student has two phone numbers. Can we write both in one phone cell?</p>
+  <table class="tt">
+    <tr><th>roll</th><th>name</th><th>phone</th></tr>
+    <tr><td class="mono">101</td><td class="mono">Asha</td><td class="mono">98450 11111, 98450 22222</td></tr>
+  </table>
+  <p><strong>No.</strong> That cell would hold a <em>list</em>, and that breaks the relational model.</p>
+  <p>Same for an address split into street and city, stuffed into one cell, if we use its parts separately.</p>
+  <p>The fix comes later, when we study <strong>normalization</strong>. For now, remember: <strong>one cell, one value</strong>. GATE uses the word <em>atomic</em> for exactly this.</p>
+</section>
+
+<section>
+  <h2>6. Schema vs instance</h2>
+  <p>Two words you will meet in every GATE paper.</p>
+  <ul>
+    <li>The <strong>schema</strong> is the <em>structure</em> of the table - its name and its columns: <code>student(roll, name, age, gpa)</code>. Think of an empty spreadsheet with only the header row.</li>
+    <li>The <strong>instance</strong> is the <em>actual data</em> in the table at one moment - a snapshot.</li>
+  </ul>
+  <p>Take a <code>Product(ProductID, Name, Price)</code> table. Today it has a laptop and a mouse. Tomorrow the shop adds a keyboard. The <strong>instance changed</strong>. But the <strong>schema</strong> - the three columns - stayed the same.</p>
+  <p>So the <strong>instance changes often</strong>, the <strong>schema rarely</strong>. Can a schema change at all? Yes, with <code>ALTER TABLE</code>, say to add a column - but that is a big structural change, and it is rare.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 320" role="img" aria-label="Schema is the header row; instance is the data; adding a keyboard row changes the instance only" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Schema = the structure;  instance = the data at one moment</text>
+
+      <text x="120" y="70" font-size="13" font-family="monospace" fill="#000">Product(ProductID, Name, Price)</text>
+      <text x="720" y="70" font-size="13" fill="#000">← schema</text>
+
+      <rect x="120" y="90" width="180" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="210" y="110" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">ProductID</text>
+      <rect x="300" y="90" width="220" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="410" y="110" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Name</text>
+      <rect x="520" y="90" width="140" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="590" y="110" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Price</text>
+
+      <rect x="120" y="130" width="180" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="210" y="148" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">001</text>
+      <rect x="300" y="130" width="220" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="410" y="148" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Laptop</text>
+      <rect x="520" y="130" width="140" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="590" y="148" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">999.99</text>
+
+      <rect x="120" y="166" width="180" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="210" y="184" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">002</text>
+      <rect x="300" y="166" width="220" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="410" y="184" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Mouse</text>
+      <rect x="520" y="166" width="140" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="590" y="184" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">19.99</text>
+
+      <rect x="120" y="202" width="180" height="36" fill="#fff" stroke="#000" stroke-width="3" stroke-dasharray="5 4"/>
+      <text x="210" y="220" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">003</text>
+      <rect x="300" y="202" width="220" height="36" fill="#fff" stroke="#000" stroke-width="3" stroke-dasharray="5 4"/>
+      <text x="410" y="220" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Keyboard</text>
+      <rect x="520" y="202" width="140" height="36" fill="#fff" stroke="#000" stroke-width="3" stroke-dasharray="5 4"/>
+      <text x="590" y="220" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">29.99</text>
+
+      <text x="720" y="175" font-size="13" fill="#000">← instance today</text>
+      <text x="720" y="222" font-size="13" fill="#000">← tomorrow: new row (dashed)</text>
+
+      <text x="480" y="270" text-anchor="middle" font-size="13" fill="#000">adding a row changes the instance, not the schema</text>
+      <text x="480" y="298" text-anchor="middle" font-size="12" fill="#000">a schema change (ALTER TABLE ... ADD column) is a big structural change, and rare</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - The schema is the header row; the instance is the data. Adding a row changes the instance only.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>7. Degree and cardinality</h2>
+  <p>Two numbers describe the size of a relation:</p>
+  <ul>
+    <li><strong>Degree</strong> (also called <em>arity</em>) - the number of <strong>attributes</strong> (columns). The <em>width</em> of the table.</li>
+    <li><strong>Cardinality</strong> - the number of <strong>tuples</strong> (rows). The <em>height</em> of the table.</li>
+  </ul>
+  <p>Our <code>Student</code> table has 4 columns (roll, name, age, gpa), so its <strong>degree is 4</strong>. It has 3 rows, so its <strong>cardinality is 3</strong>.</p>
+  <p><strong>Notice:</strong> if a new student joins, cardinality becomes 4, but degree stays 4.</p>
+  <ul>
+    <li>Cardinality belongs to the <strong>instance</strong>.</li>
+    <li>Degree belongs to the <strong>schema</strong>.</li>
+  </ul>
+
+  <h3>Try this - quick MCQ</h3>
+  <p>The degree (or arity) of a relation refers to the:</p>
+  <p>(A) number of tuples &nbsp;&nbsp; (B) number of attributes (columns)<br>
+     (C) number of distinct values &nbsp;&nbsp; (D) number of distinct tuples</p>
+  <details><summary>Show the answer</summary>
+  <p>&rarr; <strong>(B) number of attributes (columns).</strong></p>
+  <p>Do not mix them up: <strong>degree is columns, cardinality is rows</strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>8. Why "relational"? - The maths behind a table</h2>
+  <p>A table is a <strong>relation</strong> in the mathematical sense.</p>
+  <p>Recall from set theory: a relation <code>R</code> from A to B is a <strong>subset of the Cartesian product</strong> A × B. The Cartesian product is every possible pair.</p>
+  <pre>R ⊆ A × B</pre>
+  <p>A table does this for more columns. If the attributes are A₁, A₂, …, Aₙ, each with its own domain, then the table is a subset of the product of their domains:</p>
+  <pre>Table ⊆ D(A₁) × D(A₂) × … × D(Aₙ)</pre>
+  <p>Every row is one <strong>n-tuple</strong> picked from that product. That is why a table with <code>n</code> attributes is called an <strong>n-ary relation</strong> (degree n).</p>
+  <p>So: <strong>a table is a subset of all possible rows</strong>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 280" role="img" aria-label="A relation is a subset of the Cartesian product; a table is a subset of the product of its domains" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Why “relational”?  -  a table is a mathematical relation</text>
+
+      <rect x="80" y="50" width="360" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="260" y="75" text-anchor="middle" font-size="13" fill="#000">A × B  =  all pairs</text>
+      <text x="260" y="100" text-anchor="middle" font-size="12" fill="#000">{1, 2} × {x, y} = {(1,x),(1,y),(2,x),(2,y)}</text>
+
+      <text x="480" y="90" text-anchor="middle" font-size="20" fill="#000">⊇</text>
+
+      <rect x="510" y="50" width="360" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="690" y="75" text-anchor="middle" font-size="13" fill="#000">R  =  a subset of A × B</text>
+      <text x="690" y="100" text-anchor="middle" font-size="12" fill="#000">R ⊆ A × B</text>
+
+      <rect x="80" y="145" width="790" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="475" y="170" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">Table ⊆ D(A₁) × D(A₂) × … × D(Aₙ)</text>
+      <text x="475" y="192" text-anchor="middle" font-size="12" fill="#000">every row = one n-tuple from that product</text>
+
+      <text x="480" y="240" text-anchor="middle" font-size="13" fill="#000">n attributes → n-ary relation (degree n)</text>
+      <text x="480" y="268" text-anchor="middle" font-size="13" fill="#000">a table is a subset of all possible rows</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - A relation is a subset of a Cartesian product; a table is a subset of the product of its domains.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>9. Maximum tuples and instances</h2>
+  <p>This is the counting question GATE likes.</p>
+  <p>Relation <code>R(A, B, C)</code> with:</p>
+  <ul>
+    <li>D(A) = {a₁, a₂} (2 values)</li>
+    <li>D(B) = {b₁, b₂, b₃} (3 values)</li>
+    <li>D(C) = {c₁, c₂, c₃} (3 values)</li>
+  </ul>
+  <p>One possible instance is: <code>{ (a₁, b₁, c₁), (a₁, b₂, c₂), (a₂, b₂, c₁) }</code> - that is 3 tuples.</p>
+
+  <h3>Question 1 - maximum number of distinct tuples?</h3>
+  <p>Each tuple picks one value for A, one for B, one for C.</p>
+  <pre>2 × 3 × 3 = 18</pre>
+  <p>At most 18 different rows. Since a relation has no duplicates, that is the <strong>maximum cardinality</strong>.</p>
+
+  <h3>Question 2 - how many different instances (tables) are possible?</h3>
+  <p>Each of those 18 possible rows is <em>either in the table or not</em>. That is 2 choices for each of 18 rows.</p>
+  <pre>2¹⁸ = 262144</pre>
+  <p>This even counts the empty table.</p>
+  <p><strong>Trap:</strong> 18 is the number of possible <strong>rows</strong>; 2¹⁸ is the number of possible <strong>tables</strong>. Do not mix them.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 280" role="img" aria-label="Maximum rows = 2×3×3 = 18; maximum tables = 2 to the 18 = 262144" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Counting possible rows vs possible tables</text>
+
+      <rect x="60" y="50" width="360" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="240" y="75" text-anchor="middle" font-size="13" fill="#000">D(A) = {a₁, a₂}</text>
+      <text x="240" y="100" text-anchor="middle" font-size="13" fill="#000">D(B) = {b₁, b₂, b₃}</text>
+      <text x="240" y="125" text-anchor="middle" font-size="13" fill="#000">D(C) = {c₁, c₂, c₃}</text>
+
+      <rect x="540" y="50" width="360" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="720" y="75" text-anchor="middle" font-size="13" fill="#000">max rows = |D(A)| × |D(B)| × |D(C)|</text>
+      <text x="720" y="100" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">= 2 × 3 × 3 = 18</text>
+      <text x="720" y="125" text-anchor="middle" font-size="12" fill="#000">(maximum cardinality)</text>
+
+      <rect x="180" y="160" width="600" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="480" y="185" text-anchor="middle" font-size="13" fill="#000">each of the 18 possible rows:  in the table  or  not  →  2 choices</text>
+      <text x="480" y="212" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">max tables (instances) = 2¹⁸ = 262144</text>
+
+      <text x="480" y="262" text-anchor="middle" font-size="13" fill="#000">18 = possible rows      2¹⁸ = possible tables (includes the empty table)</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> - Maximum rows = 2×3×3 = 18; maximum tables = 2¹⁸ = 262144.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>10. Try this: R(X, Y)</h2>
+  <p>Relation <code>R(X, Y)</code> has D(X) = {Red, Blue, Green} and D(Y) = {Small, Large}. Find:</p>
+  <ol type="i">
+    <li>the maximum cardinality of R</li>
+    <li>the maximum number of instances of R</li>
+  </ol>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - number of values
+   |D(X)| = 3,   |D(Y)| = 2
+
+Step 2 - maximum tuples
+   max tuples = 3 × 2 = 6
+   List:  (Red,Small), (Red,Large), (Blue,Small),
+          (Blue,Large), (Green,Small), (Green,Large)
+
+Step 3 - maximum instances
+   each of the 6 rows is in or out  →  2 choices each
+   max instances = 2⁶ = 64</pre>
+  <p>&rarr; <strong>(i) 6, (ii) 64.</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>11. A relation is a set</h2>
+  <p>Since a relation is a <strong>set of tuples</strong>, it follows the rules of sets.</p>
+
+  <h3>Rule 1 - order of rows does not matter</h3>
+  <p>The set {1, 2} is the same as {2, 1}. So these two tables are the <strong>same relation</strong>:</p>
+  <table class="tt">
+    <tr><th>name</th><th>age</th></tr>
+    <tr><td class="mono">Asha</td><td class="mono">20</td></tr>
+    <tr><td class="mono">Ravi</td><td class="mono">21</td></tr>
+  </table>
+  <p>=</p>
+  <table class="tt">
+    <tr><th>name</th><th>age</th></tr>
+    <tr><td class="mono">Ravi</td><td class="mono">21</td></tr>
+    <tr><td class="mono">Asha</td><td class="mono">20</td></tr>
+  </table>
+  <p>In practice, a database never promises any row order unless you write <code>ORDER BY</code>.</p>
+
+  <h3>Rule 2 - no duplicate rows</h3>
+  <p>A set cannot contain the same element twice. So two identical rows are <strong>not allowed</strong> in a relation:</p>
+  <table class="tt">
+    <tr><th>name</th><th>age</th></tr>
+    <tr><td class="mono">Asha</td><td class="mono">20</td></tr>
+    <tr><td class="mono">Asha</td><td class="mono">20</td></tr>
+  </table>
+  <p><strong>Doubt:</strong> real SQL tables <em>can</em> hold duplicates, unless you add a key. True. But GATE follows <strong>relational theory</strong>, where a relation has no duplicates.</p>
+
+  <h3>What about columns?</h3>
+  <p>In the pure maths view, a tuple is an ordered list, so the <strong>position</strong> of each value matters. But because every column has a <strong>name</strong>, in most textbooks and in SQL you can list columns in any order and still mean the same thing.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Row order does not matter; duplicate rows are not allowed in a relation" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">A relation is a set: no row order, no duplicates</text>
+
+      <!-- Left table -->
+      <rect x="60" y="50" width="140" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">name</text>
+      <rect x="200" y="50" width="90" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="245" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">age</text>
+
+      <rect x="60" y="84" width="230" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="130" y="101" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Asha</text>
+      <text x="245" y="101" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">20</text>
+
+      <rect x="60" y="118" width="230" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="130" y="135" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Ravi</text>
+      <text x="245" y="135" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">21</text>
+
+      <text x="370" y="100" text-anchor="middle" font-size="20" fill="#000">=</text>
+
+      <!-- Right table -->
+      <rect x="420" y="50" width="140" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="490" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">name</text>
+      <rect x="560" y="50" width="90" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="605" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">age</text>
+
+      <rect x="420" y="84" width="230" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="490" y="101" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Ravi</text>
+      <text x="605" y="101" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">21</text>
+
+      <rect x="420" y="118" width="230" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="490" y="135" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Asha</text>
+      <text x="605" y="135" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">20</text>
+
+      <text x="720" y="100" font-size="13" fill="#000">same relation (row order)</text>
+
+      <!-- Duplicate case -->
+      <rect x="60" y="185" width="140" height="30" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="200" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Asha</text>
+      <rect x="200" y="185" width="90" height="30" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="245" y="200" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">20</text>
+
+      <rect x="60" y="215" width="140" height="30" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="230" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Asha</text>
+      <rect x="200" y="215" width="90" height="30" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="245" y="230" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">20</text>
+
+      <line x1="310" y1="185" x2="340" y2="245" stroke="#000" stroke-width="3"/>
+      <line x1="310" y1="245" x2="340" y2="185" stroke="#000" stroke-width="3"/>
+      <text x="360" y="215" font-size="13" fill="#000">not allowed in a relation (no duplicates)</text>
+      <text x="360" y="240" font-size="12" fill="#000">SQL tables allow duplicates only if no key is declared</text>
+
+      <text x="480" y="285" text-anchor="middle" font-size="12" fill="#000">columns are named, so column order does not change the meaning</text>
+    </svg>
+    <figcaption><strong>Figure 7</strong> - Row order does not matter; duplicate rows are not allowed in a relation.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>12. NULL</h2>
+  <p>Finally, <strong>NULL</strong>. NULL means a value is <strong>missing</strong>. It is <em>not</em> zero, and it is <em>not</em> an empty string.</p>
+  <p>Its meaning depends on the situation, and there are three common ones. Look at this table:</p>
+  <table class="tt">
+    <tr><th>s_name</th><th>passport_no</th><th>gender</th></tr>
+    <tr><td class="mono">a</td><td class="mono">12345</td><td class="mono">M</td></tr>
+    <tr><td class="mono">b</td><td class="mono">NULL</td><td class="mono">M</td></tr>
+    <tr><td class="mono">c</td><td class="mono">9465</td><td class="mono">F</td></tr>
+  </table>
+  <p>Student <code>b</code> has NULL as passport number. Why?</p>
+  <ol>
+    <li><strong>Not applicable</strong> - maybe <code>b</code> has no passport at all.</li>
+    <li><strong>Not known</strong> - <code>b</code> has a passport, but has not told us the number. The value exists but is unknown.</li>
+    <li><strong>Absent</strong> - the value exists and is known to <code>b</code>, but was not recorded or was withheld.</li>
+  </ol>
+  <p><strong>More examples:</strong></p>
+  <ul>
+    <li>An unmarried employee's <code>Spouse_Name</code> is NULL → <em>not applicable</em>.</li>
+    <li>A new employee's <code>Office_Phone</code> is NULL → <em>not yet known</em>.</li>
+  </ul>
+
+  <h3>The big SQL trap</h3>
+  <pre>SELECT * FROM Employee WHERE Spouse_Name = NULL;   -- Empty set (0 rows)</pre>
+  <p><code>Spouse_Name = NULL</code> returns <strong>no rows</strong>. Because <code>NULL = NULL</code> is <strong>not true</strong> - it is <em>unknown</em>. You must write:</p>
+  <pre>SELECT * FROM Employee WHERE Spouse_Name IS NULL;</pre>
+  <p><strong>Also:</strong> a primary key can never be NULL, because a key must identify each row.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 320" role="img" aria-label="NULL means missing, not zero or empty; use IS NULL, not = NULL" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">NULL = missing value (not 0, not '')</text>
+
+      <rect x="30" y="50" width="200" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">s_name</text>
+      <rect x="230" y="50" width="200" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="330" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">passport_no</text>
+      <rect x="430" y="50" width="120" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="490" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">gender</text>
+
+      <rect x="30" y="84" width="520" height="30" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="130" y="100" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">a</text>
+      <text x="330" y="100" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">12345</text>
+      <text x="490" y="100" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">M</text>
+
+      <rect x="30" y="114" width="520" height="30" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="130" y="130" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">b</text>
+      <text x="330" y="130" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">NULL</text>
+      <text x="490" y="130" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">M</text>
+
+      <rect x="30" y="144" width="520" height="30" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="130" y="160" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">c</text>
+      <text x="330" y="160" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">9465</text>
+      <text x="490" y="160" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">F</text>
+
+      <text x="600" y="70" font-size="13" fill="#000">1.  not applicable</text>
+      <text x="600" y="100" font-size="13" fill="#000">2.  not known (exists, unknown)</text>
+      <text x="600" y="130" font-size="13" fill="#000">3.  absent (known but not recorded)</text>
+      <text x="600" y="165" font-size="12" fill="#000">Spouse_Name = NULL  → not applicable</text>
+      <text x="600" y="185" font-size="12" fill="#000">Office_Phone = NULL → not yet known</text>
+
+      <rect x="30" y="200" width="900" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="50" y="228" font-size="12" font-family="monospace" fill="#000">WHERE Spouse_Name = NULL;     -- 0 rows  (NULL = NULL is UNKNOWN)</text>
+
+      <rect x="30" y="258" width="900" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="50" y="286" font-size="12" font-family="monospace" fill="#000">WHERE Spouse_Name IS NULL;    -- correct way</text>
+    </svg>
+    <figcaption><strong>Figure 8</strong> - NULL means missing. Use <code>IS NULL</code>, never <code>= NULL</code>. A primary key can never be NULL.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>13. Pause and try</h2>
+
+  <h3>Question 1</h3>
+  <p>What is the degree of the Student table (roll, name, age, gpa) with 3 rows? And its cardinality?</p>
+  <details><summary>Show the answer</summary>
+  <p><strong>Degree = 4</strong> (four columns) and <strong>cardinality = 3</strong> (three rows).</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>A new student joins. What happens to degree and cardinality?</p>
+  <details><summary>Show the answer</summary>
+  <p>Cardinality becomes <strong>4</strong>; degree <strong>stays 4</strong>. Cardinality belongs to the instance; degree belongs to the schema.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>Is <code>Asha, 20</code> appearing twice allowed in a relation?</p>
+  <details><summary>Show the answer</summary>
+  <p><strong>No</strong> - a relation is a <em>set</em> of tuples, so duplicates are not allowed in relational theory. (A real SQL table can hold duplicates unless a key is declared.)</p>
+  </details>
+
+  <h3>Question 4</h3>
+  <p>Why does <code>WHERE Spouse_Name = NULL</code> return no rows?</p>
+  <details><summary>Show the answer</summary>
+  <p>Because <code>NULL = NULL</code> is not true - it is <strong>UNKNOWN</strong>. You must write <code>IS NULL</code>.</p>
+  </details>
+
+  <h3>Question 5</h3>
+  <p>Relation R(X, Y) has |D(X)| = 4 and |D(Y)| = 5. What are the maximum tuples and maximum instances?</p>
+  <details><summary>Show the answer</summary>
+  <p>Max tuples = 4 × 5 = <strong>20</strong>. Max instances = 2²⁰ = <strong>1,048,576</strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>A <strong>data model</strong> has three levels: conceptual, representational, physical. GATE focuses on the relational model.</li>
+    <li><strong>Codd</strong> (1970) gave the relational model: tables (relations) queried with mathematics - relational algebra and relational calculus. <strong>SQL</strong> is the practical declarative language.</li>
+    <li><strong>relation / tuple / attribute</strong> = table / row / column. Domains are <strong>atomic</strong>.</li>
+    <li><strong>schema = structure</strong>, <strong>instance = data</strong>. <strong>Degree = columns</strong>, <strong>cardinality = rows</strong>.</li>
+    <li><strong>N possible rows → 2ᴺ possible tables</strong>.</li>
+    <li>A relation is a set: <strong>no row order</strong>, <strong>no duplicates</strong>; <strong>NULL → IS NULL</strong>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) A relation R(A, B) has |D(A)| = 2 and |D(B)| = 4. Find the maximum tuples and maximum instances.<br>
+     (b) Is <code>(b, NULL, M)</code> a valid tuple in a relation? Is it allowed in a primary key column?<br>
+     (c) Explain the difference between degree and cardinality with an example.</p>
+  <details><summary>Check your answers</summary>
+  <p><strong>(a)</strong> Max tuples = 2 × 4 = <strong>8</strong>. Max instances = 2⁸ = <strong>256</strong>.</p>
+  <p><strong>(b)</strong> Yes, a NULL value is allowed in a normal attribute. But a <strong>primary key can never be NULL</strong> - a key must identify each row.</p>
+  <p><strong>(c)</strong> For <code>Student(roll, name, age, gpa)</code> with 3 rows: degree = 4 (columns), cardinality = 3 (rows). Degree belongs to the schema, cardinality to the instance.</p>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "A data model is:",
+      options: ["A set of rules and conventions to represent, maintain and manage data", "A programming language", "A type of table"], answer: 1 },
+    { q: "Which of these is the representational data model?",
+      options: ["The relational model", "The ER model", "The B⁺ tree index"], answer: 1 },
+    { q: "The ER model belongs to which level?",
+      options: ["Conceptual", "Representational", "Physical"], answer: 1 },
+    { q: "Physical data model deals with:",
+      options: ["Files and indexes on disk", "Entities and relationships", "Tables and columns"], answer: 1 },
+    { q: "For GATE, the focus is:",
+      options: ["The relational model", "The physical model", "The ER model only"], answer: 1 },
+    { q: "The relational model was given by:",
+      options: ["E. F. Codd", "C. J. Date", "Raghu Ramakrishnan"], answer: 1 },
+    { q: "The relational model was proposed in:",
+      options: ["1970", "1960", "1985"], answer: 1 },
+    { q: "Before the relational model, data was mostly in:",
+      options: ["Hierarchical and network models", "Only flat files", "Only XML"], answer: 1 },
+    { q: "Relational calculus has two forms:",
+      options: ["Tuple calculus and domain calculus", "Relational algebra and SQL", "Procedural and non-procedural"], answer: 1 },
+    { q: "SQL is best described as:",
+      options: ["Declarative (non-procedural)", "Procedural", "A hardware description language"], answer: 1 },
+    { q: "In the relational model, a table is called a:",
+      options: ["Relation", "Tuple", "Attribute"], answer: 1 },
+    { q: "A row is called a:",
+      options: ["Tuple", "Attribute", "Domain"], answer: 1 },
+    { q: "A column is called an:",
+      options: ["Attribute", "Tuple", "Relation"], answer: 1 },
+    { q: "An older file system called a row a:",
+      options: ["Record", "Field", "Domain"], answer: 1 },
+    { q: "A domain is:",
+      options: ["The set of values an attribute can take", "The number of rows", "The number of columns"], answer: 1 },
+    { q: "A domain is atomic - meaning:",
+      options: ["A single indivisible value", "Always numeric", "Unlimited length"], answer: 1 },
+    { q: "Can a cell in a relation hold a list of phone numbers?",
+      options: ["No - every cell holds exactly one value", "Yes - lists are fine", "Only if it's a string"], answer: 1 },
+    { q: "The schema of a relation is:",
+      options: ["Its structure (name and columns)", "The actual data at one moment", "The number of rows"], answer: 1 },
+    { q: "The instance of a relation is:",
+      options: ["The actual data at one moment (a snapshot)", "The schema", "The domain"], answer: 1 },
+    { q: "Which changes more often?",
+      options: ["The instance", "The schema", "They change equally"], answer: 1 },
+    { q: "A schema change is done with:",
+      options: ["ALTER TABLE", "SELECT", "COMMIT"], answer: 1 },
+    { q: "Degree (arity) is:",
+      options: ["The number of attributes (columns)", "The number of tuples (rows)", "The number of domains"], answer: 1 },
+    { q: "Cardinality is:",
+      options: ["The number of tuples (rows)", "The number of attributes", "The number of distinct values"], answer: 1 },
+    { q: "Degree belongs to:",
+      options: ["The schema", "The instance", "The domain"], answer: 1 },
+    { q: "Cardinality belongs to:",
+      options: ["The instance", "The schema", "The domain"], answer: 1 },
+    { q: "Student(roll, name, age, gpa) with 3 rows has:",
+      options: ["Degree 4, cardinality 3", "Degree 3, cardinality 4", "Degree 4, cardinality 4"], answer: 1 },
+    { q: "A new student joins. Then:",
+      options: ["Cardinality increases, degree stays the same", "Degree increases, cardinality stays the same", "Both increase"], answer: 1 },
+    { q: "A relation R from A to B is:",
+      options: ["A subset of A × B", "A superset of A × B", "Equal to A × B"], answer: 1 },
+    { q: "With n attributes, a table is a subset of:",
+      options: ["D(A₁) × D(A₂) × … × D(Aₙ)", "A × B only", "The schema"], answer: 1 },
+    { q: "A table with n attributes is called:",
+      options: ["An n-ary relation (degree n)", "An n-tuple relation", "A domain"], answer: 1 },
+    { q: "Relation R(A, B, C) with |D(A)|=2, |D(B)|=3, |D(C)|=3 has maximum tuples:",
+      options: ["18", "8", "12"], answer: 1 },
+    { q: "For the same relation, the maximum number of instances (tables) is:",
+      options: ["2¹⁸ = 262144", "18", "2³ = 8"], answer: 1 },
+    { q: "The maximum number of instances counts:",
+      options: ["Each possible row being in or out of the table", "Only the non-empty tables", "Only tables with all rows"], answer: 1 },
+    { q: "Does the number 2¹⁸ include the empty table?",
+      options: ["Yes", "No", "Only for some schemas"], answer: 1 },
+    { q: "Relation R(X, Y) with |D(X)| = 3, |D(Y)| = 2 has maximum tuples:",
+      options: ["6", "5", "8"], answer: 1 },
+    { q: "For the same relation, the maximum number of instances is:",
+      options: ["2⁶ = 64", "6", "36"], answer: 1 },
+    { q: "In a relation, does the order of rows matter?",
+      options: ["No - a relation is a set", "Yes - always", "Only for numeric tables"], answer: 1 },
+    { q: "In a relation, are duplicate rows allowed?",
+      options: ["No - a set cannot contain the same element twice", "Yes - always", "Only if the schema allows"], answer: 1 },
+    { q: "In SQL, can a table hold duplicate rows?",
+      options: ["Yes, unless a key is declared", "Never", "Only for numeric tables"], answer: 1 },
+    { q: "GATE follows:",
+      options: ["Relational theory: no duplicate rows", "SQL: duplicates allowed", "The physical model"], answer: 1 },
+    { q: "NULL means:",
+      options: ["A missing value", "Zero", "An empty string"], answer: 1 },
+    { q: "Which of these is a reason for NULL?",
+      options: ["Not applicable, not known, or absent", "Only zero", "Only the empty string"], answer: 1 },
+    { q: "An unmarried employee's Spouse_Name is NULL because:",
+      options: ["It is not applicable", "It is unknown", "It was not recorded"], answer: 1 },
+    { q: "A new employee's Office_Phone is NULL because:",
+      options: ["It is not yet known", "It is not applicable", "It was withheld"], answer: 1 },
+    { q: "WHERE Spouse_Name = NULL returns:",
+      options: ["No rows - NULL = NULL is UNKNOWN", "All rows", "Only NULL rows"], answer: 1 },
+    { q: "The correct way to test for NULL is:",
+      options: ["IS NULL", "= NULL", "== NULL"], answer: 1 },
+    { q: "Can a primary key be NULL?",
+      options: ["No - a key must identify each row", "Yes", "Only for numeric keys"], answer: 1 },
+    { q: "Relation R(X, Y) with |D(X)| = 4 and |D(Y)| = 5 has maximum tuples:",
+      options: ["20", "9", "16"], answer: 1 },
+    { q: "For that same relation, the maximum instances is:",
+      options: ["2²⁰ = 1,048,576", "20", "2⁹ = 512"], answer: 1 },
+    { q: "The trap in counting: 18 vs 2¹⁸ is:",
+      options: ["18 is the number of possible rows; 2¹⁸ is the number of possible tables", "Both are the number of tables", "Both are the number of rows"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
