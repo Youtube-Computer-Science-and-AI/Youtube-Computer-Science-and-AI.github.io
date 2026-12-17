@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Digital Logic - Lecture 2</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; max-width: 100%; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .6em; text-align: left; vertical-align: top; }
+    table.tt th { font-weight: bold; }
+    pre { overflow-x: auto; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Digital Logic</a></p>
+<h1>Digital Logic Lecture 2: Number Systems and NAND, NOR, XOR, EX-NOR Gates</h1>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+<h2>Introduction</h2>
+<p>Type <strong>45</strong> on your phone calculator. You see the digits 4 and 5, but the chip has no "4" or "5" inside. Its wires are only <strong>off (0)</strong> or <strong>on (1)</strong>. In plain binary, 45 is <strong>101101</strong>. (Real calculators may use other binary codes, such as BCD, which codes each digit separately.)</p>
+<p>In this lecture: number systems and bases, binary &rarr; decimal, decimal &rarr; binary, and four gates: NAND, NOR, XOR and EX-NOR.</p>
+</section>
+
+<section>
+<h2>1. Number systems</h2>
+<p>A <strong>number system</strong> is a way of writing numbers.</p><h3>Unary</h3><p>Unary uses one symbol, like tally marks.</p><table class="tt"><tr><th>Value</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr><tr><td>Unary</td><td>1</td><td>11</td><td>111</td><td>1111</td><td>11111</td></tr></table><p>It is simple but long: one thousand needs 1000 marks.</p>
+<h3>Base</h3><p>The <strong>base</strong> of a positional number system is the <strong>number of different symbols</strong> it uses. We write it as a subscript.</p><table class="tt"><tr><th>System</th><th>Base</th><th>Symbols</th><th>Example</th></tr><tr><td>Decimal</td><td>10</td><td>0, 1, 2, ..., 9</td><td>(29)<sub>10</sub></td></tr><tr><td>Binary</td><td>2</td><td>0, 1</td><td>(101)<sub>2</sub></td></tr></table><p><strong>Can the base be 1 or a fraction?</strong> In the positional systems of this course, the base is a whole number, 2 or more. Unary is tallying, not a positional system.</p>
+</section>
+
+<section>
+<h2>2. Positional weights in decimal</h2>
+<p>In 29, the 2 means <strong>two tens</strong> and the 9 means <strong>nine ones</strong>. Each position has a <strong>weight</strong>. From the right: 10<sup>0</sup> = 1, 10<sup>1</sup> = 10, 10<sup>2</sup> = 100, 10<sup>3</sup> = 1000, ...</p><table class="tt"><tr><th>Number</th><th>Expansion</th><th>Sum</th></tr><tr><td>29</td><td>2&times;10<sup>1</sup> + 9&times;10<sup>0</sup></td><td>20 + 9 = 29</td></tr><tr><td>22706</td><td>2&times;10<sup>4</sup> + 2&times;10<sup>3</sup> + 7&times;10<sup>2</sup> + 0&times;10<sup>1</sup> + 6&times;10<sup>0</sup></td><td>20000 + 2000 + 700 + 0 + 6 = 22706</td></tr><tr><td>4051</td><td>4&times;10<sup>3</sup> + 0&times;10<sup>2</sup> + 5&times;10<sup>1</sup> + 1&times;10<sup>0</sup></td><td>4000 + 0 + 50 + 1 = 4051</td></tr></table>
+</section>
+
+<section>
+<h2>3. Binary (base 2)</h2>
+<p>Each binary digit is a <strong>bit</strong>: 0 or 1. Computers use binary because a wire has two states: off = 0, on = 1.</p>
+<p><strong>Counting:</strong> when the symbols run out, start a new column. Decimal does this after 9. Binary does it after 1.</p><table class="tt"><tr><th>Decimal</th><th>Binary</th><th>Weights used</th></tr><tr><td>0</td><td>0</td><td>none</td></tr><tr><td>1</td><td>1</td><td>1</td></tr><tr><td>2</td><td>10</td><td>2</td></tr><tr><td>3</td><td>11</td><td>2 + 1</td></tr><tr><td>4</td><td>100</td><td>4</td></tr><tr><td>5</td><td>101</td><td>4 + 1</td></tr><tr><td>6</td><td>110</td><td>4 + 2</td></tr><tr><td>7</td><td>111</td><td>4 + 2 + 1</td></tr><tr><td>8</td><td>1000</td><td>8</td></tr><tr><td>9</td><td>1001</td><td>8 + 1</td></tr><tr><td>10</td><td>1010</td><td>8 + 2</td></tr></table><p>The weights are powers of 2. For three bits: (abc)<sub>2</sub> = a&times;2<sup>2</sup> + b&times;2<sup>1</sup> + c&times;2<sup>0</sup>.</p>
+<ul><li>(100)<sub>2</sub> has three digits but is still base 2. Its value is 4, not one hundred.</li><li>(102)<sub>2</sub> is <strong>invalid</strong>, because 2 is not a binary symbol.</li></ul>
+</section>
+
+<section>
+<h2>4. Binary to decimal</h2>
+<p><strong>Steps:</strong> (1) write the weights 1, 2, 4, 8, 16, ... from the right, (2) multiply each bit by its weight, (3) add.</p><h3>Example: (01101)<sub>2</sub></h3><table class="tt"><tr><th>Position from right</th><th>Bit</th><th>Weight</th><th>Product</th></tr><tr><td>1</td><td>1</td><td>2<sup>0</sup> = 1</td><td>1 &times; 1 = 1</td></tr><tr><td>2</td><td>0</td><td>2<sup>1</sup> = 2</td><td>0 &times; 2 = 0</td></tr><tr><td>3</td><td>1</td><td>2<sup>2</sup> = 4</td><td>1 &times; 4 = 4</td></tr><tr><td>4</td><td>1</td><td>2<sup>3</sup> = 8</td><td>1 &times; 8 = 8</td></tr><tr><td>5</td><td>0</td><td>2<sup>4</sup> = 16</td><td>0 &times; 16 = 0</td></tr></table><p>Sum: 1 + 0 + 4 + 8 + 0 = <strong>13</strong>, so (01101)<sub>2</sub> = (13)<sub>10</sub>.</p><p><strong>Shortcut:</strong> add only the weights under a 1: 8 + 4 + 1 = 13. A leading 0 adds nothing, just as 013 is 13.</p>
+</section>
+
+<section>
+<h2>5. Try this: (11010)<sub>2</sub></h2>
+<p>Convert (11010)<sub>2</sub> to decimal. Try it before opening.</p><details><summary>Show all the steps</summary><table class="tt"><tr><th>Position from right</th><th>Bit</th><th>Weight</th><th>Product</th></tr><tr><td>1</td><td>0</td><td>2<sup>0</sup> = 1</td><td>0 &times; 1 = 0</td></tr><tr><td>2</td><td>1</td><td>2<sup>1</sup> = 2</td><td>1 &times; 2 = 2</td></tr><tr><td>3</td><td>0</td><td>2<sup>2</sup> = 4</td><td>0 &times; 4 = 0</td></tr><tr><td>4</td><td>1</td><td>2<sup>3</sup> = 8</td><td>1 &times; 8 = 8</td></tr><tr><td>5</td><td>1</td><td>2<sup>4</sup> = 16</td><td>1 &times; 16 = 16</td></tr></table><p>Sum: 0 + 2 + 0 + 8 + 16 = <strong>26</strong>, so (11010)<sub>2</sub> = (26)<sub>10</sub>.</p><p>Check: 16 + 8 + 2 = 26.</p></details>
+</section>
+
+<section>
+<h2>6. Decimal to binary, method 1: divide by 2</h2>
+<ol><li>Divide the number by 2. Note the quotient and remainder.</li><li>Divide the quotient by 2 again.</li><li>Stop when the quotient is 0.</li><li>Read the remainders from <strong>bottom to top</strong>.</li></ol><h3>Example: 23</h3><table class="tt"><tr><th>Step</th><th>Division</th><th>Quotient</th><th>Remainder</th></tr><tr><td>1</td><td>23 &divide; 2</td><td>11</td><td>1</td></tr><tr><td>2</td><td>11 &divide; 2</td><td>5</td><td>1</td></tr><tr><td>3</td><td>5 &divide; 2</td><td>2</td><td>1</td></tr><tr><td>4</td><td>2 &divide; 2</td><td>1</td><td>0</td></tr><tr><td>5</td><td>1 &divide; 2</td><td>0</td><td>1</td></tr></table><p>Read the remainders <strong>bottom to top</strong>: (23)<sub>10</sub> = <strong>(10111)<sub>2</sub></strong>.</p><p><strong>Why bottom to top?</strong> The first remainder tells whether the number is odd or even. That is the ones bit, so it goes on the <strong>right</strong>.</p><p><strong>Check:</strong> 16 + 4 + 2 + 1 = 23.</p><p><strong>GATE trap:</strong> reading top to bottom gives (11101)<sub>2</sub> = 29, which is wrong.</p><h3>Example: 45</h3><table class="tt"><tr><th>Step</th><th>Division</th><th>Quotient</th><th>Remainder</th></tr><tr><td>1</td><td>45 &divide; 2</td><td>22</td><td>1</td></tr><tr><td>2</td><td>22 &divide; 2</td><td>11</td><td>0</td></tr><tr><td>3</td><td>11 &divide; 2</td><td>5</td><td>1</td></tr><tr><td>4</td><td>5 &divide; 2</td><td>2</td><td>1</td></tr><tr><td>5</td><td>2 &divide; 2</td><td>1</td><td>0</td></tr><tr><td>6</td><td>1 &divide; 2</td><td>0</td><td>1</td></tr></table><p>Read the remainders <strong>bottom to top</strong>: (45)<sub>10</sub> = <strong>(101101)<sub>2</sub></strong>.</p><p>Check: 32 + 8 + 4 + 1 = 45. This is the number from the introduction.</p>
+</section>
+
+<section>
+<h2>7. Decimal fractions to binary</h2>
+<p>For a fraction, <strong>multiply by 2</strong>, take the whole-number part as the bit, and keep the fraction part. Stop when the fraction is 0. Read the bits <strong>top to bottom</strong>.</p><h3>Example: 0.625</h3><table class="tt"><tr><th>Step</th><th>Multiply</th><th>Bit</th><th>Fraction left</th></tr><tr><td>1</td><td>0.625 &times; 2 = 1.25</td><td>1</td><td>0.25</td></tr><tr><td>2</td><td>0.25 &times; 2 = 0.5</td><td>0</td><td>0.5</td></tr><tr><td>3</td><td>0.5 &times; 2 = 1.0</td><td>1</td><td>0</td></tr></table><p>(0.625)<sub>10</sub> = <strong>(0.101)<sub>2</sub></strong>. Check: 1/2 + 0/4 + 1/8 = 0.625.</p><p>Some fractions never reach 0, for example 0.1. Their binary form repeats forever.</p>
+</section>
+
+<section>
+<h2>8. Decimal to binary, method 2: subtract powers of 2</h2>
+<p>This is faster for large numbers. Remember:</p><table class="tt"><tr><th>Power</th><th>2<sup>0</sup></th><th>2<sup>1</sup></th><th>2<sup>2</sup></th><th>2<sup>3</sup></th><th>2<sup>4</sup></th><th>2<sup>5</sup></th><th>2<sup>6</sup></th><th>2<sup>7</sup></th><th>2<sup>8</sup></th><th>2<sup>9</sup></th></tr><tr><td>Value</td><td>1</td><td>2</td><td>4</td><td>8</td><td>16</td><td>32</td><td>64</td><td>128</td><td>256</td><td>512</td></tr></table><ol><li>Take the largest power of 2 that fits.</li><li>Subtract it.</li><li>Repeat until 0 is left.</li><li>Write 1 at each power used and 0 elsewhere.</li></ol>
+<p><strong>32</strong> is exactly 2<sup>5</sup>: a 1 followed by five 0s, (100000)<sub>2</sub>.</p><h3>Example: 600</h3><table class="tt"><tr><th>Left</th><th>Largest power that fits</th><th>Subtraction</th></tr><tr><td>600</td><td>512 = 2<sup>9</sup></td><td>600 &minus; 512 = 88</td></tr><tr><td>88</td><td>64 = 2<sup>6</sup></td><td>88 &minus; 64 = 24</td></tr><tr><td>24</td><td>16 = 2<sup>4</sup></td><td>24 &minus; 16 = 8</td></tr><tr><td>8</td><td>8 = 2<sup>3</sup></td><td>8 &minus; 8 = 0</td></tr></table><table class="tt"><tr><th>Position</th><th>9</th><th>8</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr><tr><td>Bit</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr></table><p>(600)<sub>10</sub> = <strong>(1001011000)<sub>2</sub></strong>.</p><h3>Example: 27</h3><table class="tt"><tr><th>Left</th><th>Power</th><th>Subtraction</th></tr><tr><td>27</td><td>16</td><td>27 &minus; 16 = 11</td></tr><tr><td>11</td><td>8</td><td>11 &minus; 8 = 3</td></tr><tr><td>3</td><td>2</td><td>3 &minus; 2 = 1</td></tr><tr><td>1</td><td>1</td><td>1 &minus; 1 = 0</td></tr></table><p>27 = 16 + 8 + 2 + 1 = <strong>(11011)<sub>2</sub></strong> (no 4).</p>
+</section>
+
+<section>
+<h2>9. Recap: NOT, AND, OR</h2>
+<p>a&prime; means NOT a, a&middot;b (or ab) means a AND b, and a + b means a OR b. In Boolean algebra 1 + 1 = 1.</p><table class="tt"><tr><th>a</th><th>b</th><th>a&prime;</th><th>a&middot;b</th><th>a + b</th></tr><tr><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td></tr><tr><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td></tr><tr><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td></tr></table>
+</section>
+
+<section>
+<h2>10. NAND gate</h2>
+<p><strong>NAND is NOT of AND:</strong> a &uarr; b = (a&middot;b)&prime; = a&prime; + b&prime; (De Morgan). It is <strong>0 only when both inputs are 1</strong>.</p><figure class="fig"><svg viewBox="0 0 320 100" role="img" aria-label="NAND gate symbol" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:320px"><text x="20" y="42" text-anchor="middle">a</text><text x="20" y="72" text-anchor="middle">b</text><path d="M35,35 H102" fill="none" stroke="#000" stroke-width="2"/><path d="M35,65 H102" fill="none" stroke="#000" stroke-width="2"/><path d="M90,20 h30 a30,30 0 0 1 0,60 h-30 z" fill="#fff" stroke="#000" stroke-width="2"/><circle cx="156" cy="50" r="6" fill="#fff" stroke="#000" stroke-width="2"/><path d="M162,50 h50" fill="none" stroke="#000" stroke-width="2"/><text x="222" y="56" text-anchor="start">(a&#183;b)&#8242;</text></svg><figcaption><strong>Figure 1</strong>: NAND symbol.</figcaption></figure><p>The small circle (<strong>bubble</strong>) always means invert.</p><table class="tt"><tr><th>a</th><th>b</th><th>a&middot;b</th><th>(a&middot;b)&prime;</th><th>a&prime; + b&prime;</th></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr></table><p>The last two columns match, which proves De Morgan's law here. For a = b = 1: (1&middot;1)&prime; = 1&prime; = 0.</p><h3>NAND is a universal gate</h3><p>NOT, AND and OR can all be built from NAND alone, so any logic circuit can.</p><table class="tt"><tr><th>Gate</th><th>Using only NAND</th><th>Why it works</th></tr><tr><td>NOT a</td><td>a &uarr; a</td><td>(a&middot;a)&prime; = a&prime;</td></tr><tr><td>a AND b</td><td>(a &uarr; b) &uarr; (a &uarr; b)</td><td>NOT of NAND = AND</td></tr><tr><td>a OR b</td><td>(a &uarr; a) &uarr; (b &uarr; b)</td><td>(a&prime;&middot;b&prime;)&prime; = a + b</td></tr></table>
+</section>
+
+<section>
+<h2>11. NOR gate</h2>
+<p><strong>NOR is NOT of OR:</strong> a &darr; b = (a + b)&prime; = a&prime;&middot;b&prime;. It is <strong>1 only when both inputs are 0</strong>.</p><figure class="fig"><svg viewBox="0 0 320 100" role="img" aria-label="NOR gate symbol" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:320px"><text x="20" y="42" text-anchor="middle">a</text><text x="20" y="72" text-anchor="middle">b</text><path d="M35,35 H102" fill="none" stroke="#000" stroke-width="2"/><path d="M35,65 H102" fill="none" stroke="#000" stroke-width="2"/><path d="M90,20 q45,0 70,30 q-25,30 -70,30 q18,-30 0,-60 z" fill="#fff" stroke="#000" stroke-width="2"/><circle cx="166" cy="50" r="6" fill="#fff" stroke="#000" stroke-width="2"/><path d="M172,50 h50" fill="none" stroke="#000" stroke-width="2"/><text x="232" y="56" text-anchor="start">(a + b)&#8242;</text></svg><figcaption><strong>Figure 2</strong>: NOR symbol.</figcaption></figure><table class="tt"><tr><th>a</th><th>b</th><th>a + b</th><th>(a + b)&prime;</th><th>a&prime;&middot;b&prime;</th></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr></table><p>For a = b = 1: (1 + 1)&prime; = 1&prime; = 0.</p><h3>NOR is also universal</h3><table class="tt"><tr><th>Gate</th><th>Using only NOR</th><th>Why it works</th></tr><tr><td>NOT a</td><td>a &darr; a</td><td>(a + a)&prime; = a&prime;</td></tr><tr><td>a OR b</td><td>(a &darr; b) &darr; (a &darr; b)</td><td>NOT of NOR = OR</td></tr><tr><td>a AND b</td><td>(a &darr; a) &darr; (b &darr; b)</td><td>(a&prime; + b&prime;)&prime; = a&middot;b</td></tr></table><h3>De Morgan trap</h3><p>(a&middot;b)&prime; &ne; a&prime;&middot;b&prime;. When the bar breaks, the operator flips: (a&middot;b)&prime; = a&prime; + b&prime; and (a + b)&prime; = a&prime;&middot;b&prime;. Check a = 1, b = 0: (1&middot;0)&prime; = 1, but 1&prime;&middot;0&prime; = 0.</p>
+</section>
+
+<section>
+<h2>12. XOR (exclusive OR) gate</h2>
+<p>Output is <strong>1 when the inputs are different</strong> (exactly one input is 1).</p><p><strong>a &oplus; b = a&middot;b&prime; + a&prime;&middot;b</strong>: "a is 1 and b is 0, or a is 0 and b is 1".</p><figure class="fig"><svg viewBox="0 0 320 100" role="img" aria-label="XOR gate symbol" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:320px"><text x="20" y="42" text-anchor="middle">a</text><text x="20" y="72" text-anchor="middle">b</text><path d="M35,35 H102" fill="none" stroke="#000" stroke-width="2"/><path d="M35,65 H102" fill="none" stroke="#000" stroke-width="2"/><path d="M90,20 q45,0 70,30 q-25,30 -70,30 q18,-30 0,-60 z" fill="#fff" stroke="#000" stroke-width="2"/><path d="M80,20 q18,30 0,60" fill="none" stroke="#000" stroke-width="2"/><path d="M160,50 h50" fill="none" stroke="#000" stroke-width="2"/><text x="220" y="56" text-anchor="start">a &#8853; b</text></svg><figcaption><strong>Figure 3</strong>: XOR symbol.</figcaption></figure><table class="tt"><tr><th>a</th><th>b</th><th>a&middot;b&prime;</th><th>a&prime;&middot;b</th><th>a &oplus; b</th></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td></tr><tr><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr></table><h3>Build it from basic gates</h3><ol><li>Invert b, and AND it with a to get a&middot;b&prime;.</li><li>Invert a, and AND it with b to get a&prime;&middot;b.</li><li>OR the two results.</li></ol><figure class="fig"><svg viewBox="0 0 540 200" role="img" aria-label="XOR built from two NOT, two AND and one OR gate" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:540px"><text x="20" y="36" text-anchor="middle">a</text><text x="20" y="176" text-anchor="middle">b</text><path d="M35,30 H160" fill="none" stroke="#000" stroke-width="2"/><path d="M35,170 H160" fill="none" stroke="#000" stroke-width="2"/><path d="M60,30 V150 H90" fill="none" stroke="#000" stroke-width="2"/><path d="M75,170 V70 H90" fill="none" stroke="#000" stroke-width="2"/><circle cx="60" cy="30" r="4"/><circle cx="75" cy="170" r="4"/><path d="M90,58 L112,70 L90,82 z" fill="#fff" stroke="#000" stroke-width="2"/><circle cx="118" cy="70" r="6" fill="#fff" stroke="#000" stroke-width="2"/><path d="M124,70 H160" fill="none" stroke="#000" stroke-width="2"/><path d="M90,138 L112,150 L90,162 z" fill="#fff" stroke="#000" stroke-width="2"/><circle cx="118" cy="150" r="6" fill="#fff" stroke="#000" stroke-width="2"/><path d="M124,150 H160" fill="none" stroke="#000" stroke-width="2"/><path d="M160,20 h30 a30,30 0 0 1 0,60 h-30 z" fill="#fff" stroke="#000" stroke-width="2"/><path d="M160,120 h30 a30,30 0 0 1 0,60 h-30 z" fill="#fff" stroke="#000" stroke-width="2"/><text x="245" y="40" text-anchor="start">a&#183;b&#8242;</text><text x="245" y="175" text-anchor="start">a&#8242;&#183;b</text><path d="M220,50 H300 V85 H352" fill="none" stroke="#000" stroke-width="2"/><path d="M220,150 H300 V115 H352" fill="none" stroke="#000" stroke-width="2"/><path d="M340,70 q45,0 70,30 q-25,30 -70,30 q18,-30 0,-60 z" fill="#fff" stroke="#000" stroke-width="2"/><path d="M410,100 H450" fill="none" stroke="#000" stroke-width="2"/><text x="455" y="106" text-anchor="start">a &#8853; b</text></svg><figcaption><strong>Figure 4</strong>: XOR from NOT, AND and OR.</figcaption></figure><p><strong>Real example:</strong> a staircase light with a switch at the bottom and top. Flipping one switch changes the light. Flipping both returns it to where it was.</p><p><strong>Traps:</strong> it is a&middot;b&prime; + a&prime;&middot;b, not a&middot;b + a&prime;&middot;b&prime;. XOR is <strong>associative</strong>: (a &oplus; b) &oplus; c = a &oplus; (b &oplus; c).</p>
+</section>
+
+<section>
+<h2>13. EX-NOR (equality) gate</h2>
+<p>EX-NOR is the complement of XOR. Output is <strong>1 when the inputs are the same</strong>.</p><p><strong>a &#8857; b = (a &oplus; b)&prime; = a&middot;b + a&prime;&middot;b&prime;</strong>: "both are 1, or both are 0".</p><figure class="fig"><svg viewBox="0 0 320 100" role="img" aria-label="EX-NOR gate symbol" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:320px"><text x="20" y="42" text-anchor="middle">a</text><text x="20" y="72" text-anchor="middle">b</text><path d="M35,35 H102" fill="none" stroke="#000" stroke-width="2"/><path d="M35,65 H102" fill="none" stroke="#000" stroke-width="2"/><path d="M90,20 q45,0 70,30 q-25,30 -70,30 q18,-30 0,-60 z" fill="#fff" stroke="#000" stroke-width="2"/><path d="M80,20 q18,30 0,60" fill="none" stroke="#000" stroke-width="2"/><circle cx="166" cy="50" r="6" fill="#fff" stroke="#000" stroke-width="2"/><path d="M172,50 h50" fill="none" stroke="#000" stroke-width="2"/><text x="232" y="56" text-anchor="start">a &#8857; b</text></svg><figcaption><strong>Figure 5</strong>: EX-NOR symbol.</figcaption></figure><table class="tt"><tr><th>a</th><th>b</th><th>a &oplus; b</th><th>a&middot;b</th><th>a&prime;&middot;b&prime;</th><th>a &#8857; b</th></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td></tr></table><p><strong>a = 0, b = 1:</strong> 0&middot;1 + 0&prime;&middot;1&prime; = 0 + 1&middot;0 = 0.</p><p><strong>Use:</strong> a comparator checks two numbers bit by bit with EX-NOR gates, then ANDs the results. All 1s means the numbers are equal.</p><h3>Trap with three inputs</h3><p>With two inputs, EX-NOR is 1 when an even number of inputs (0 or 2) are 1. But (a &#8857; b) &#8857; c = a &oplus; b &oplus; c, which is XOR. Proof: (X&prime; &oplus; c)&prime; where X = a &oplus; b; inverting one input of XOR inverts the output, so the two inversions cancel and give X &oplus; c.</p>
+</section>
+
+<section>
+<h2>14. GATE-style question</h2>
+<p>F = (a XOR b) XOR (a XNOR b) is:<br>(A) a XOR b &nbsp; (B) 0 for all inputs &nbsp; (C) 1 for all inputs &nbsp; (D) a XNOR b</p><details><summary>Show all the steps</summary><ol><li>Let X = a &oplus; b.</li><li>Then a XNOR b = X&prime;.</li><li>So F = X &oplus; X&prime;.</li><li>X and X&prime; are always different.</li><li>XOR of different inputs is 1, so F = 1.</li></ol><table class="tt"><tr><th>a</th><th>b</th><th>a XOR b</th><th>a XNOR b</th><th>F</th></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td></tr><tr><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td></tr><tr><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td></tr></table><p><strong>Answer: (C).</strong></p></details>
+</section>
+
+<section>
+<h2>Summary</h2>
+<ul><li>Base = number of symbols. Each position has a weight that is a power of the base.</li><li>Binary &rarr; decimal: bits &times; weights, then add.</li><li>Decimal &rarr; binary: divide by 2 and read bottom to top, or subtract powers of 2. Fractions: multiply by 2 and read top to bottom.</li><li>NAND = (ab)&prime;, NOR = (a + b)&prime;. Both are universal.</li><li>XOR is 1 if inputs differ. EX-NOR is 1 if they match.</li></ul><p><strong>Reading:</strong> M. Morris Mano, <em>Digital Design</em>, chapters 1 and 2.<br><strong>Next lecture:</strong> Boolean algebra laws and simplification.</p>
+</section>
+
+<section>
+<h2>Homework</h2>
+<ol><li>Convert (10110)<sub>2</sub> to decimal.</li><li>Convert 37 to binary.</li><li>Convert 0.375 to binary.</li></ol><details><summary>Check your answers, step by step</summary><h3>1</h3><table class="tt"><tr><th>Position from right</th><th>Bit</th><th>Weight</th><th>Product</th></tr><tr><td>1</td><td>0</td><td>2<sup>0</sup> = 1</td><td>0 &times; 1 = 0</td></tr><tr><td>2</td><td>1</td><td>2<sup>1</sup> = 2</td><td>1 &times; 2 = 2</td></tr><tr><td>3</td><td>1</td><td>2<sup>2</sup> = 4</td><td>1 &times; 4 = 4</td></tr><tr><td>4</td><td>0</td><td>2<sup>3</sup> = 8</td><td>0 &times; 8 = 0</td></tr><tr><td>5</td><td>1</td><td>2<sup>4</sup> = 16</td><td>1 &times; 16 = 16</td></tr></table><p>Sum: 0 + 2 + 4 + 0 + 16 = <strong>22</strong>, so (10110)<sub>2</sub> = (22)<sub>10</sub>.</p><h3>2</h3><table class="tt"><tr><th>Step</th><th>Division</th><th>Quotient</th><th>Remainder</th></tr><tr><td>1</td><td>37 &divide; 2</td><td>18</td><td>1</td></tr><tr><td>2</td><td>18 &divide; 2</td><td>9</td><td>0</td></tr><tr><td>3</td><td>9 &divide; 2</td><td>4</td><td>1</td></tr><tr><td>4</td><td>4 &divide; 2</td><td>2</td><td>0</td></tr><tr><td>5</td><td>2 &divide; 2</td><td>1</td><td>0</td></tr><tr><td>6</td><td>1 &divide; 2</td><td>0</td><td>1</td></tr></table><p>Read the remainders <strong>bottom to top</strong>: (37)<sub>10</sub> = <strong>(100101)<sub>2</sub></strong>.</p><h3>3</h3><p>0.375&times;2 = 0.75 (bit 0); 0.75&times;2 = 1.5 (bit 1); 0.5&times;2 = 1.0 (bit 1). So 0.375 = <strong>(0.011)<sub>2</sub></strong>.</p></details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "The base of a positional number system is:", options: ["The number of different symbols it uses", "The largest symbol it uses", "The number of digits in a number"], answer: 1 },
+    { q: "How is three written in unary?", options: ["111", "11", "3"], answer: 1 },
+    { q: "In 22706, the digit 7 has weight:", options: ["100", "10", "1000"], answer: 1 },
+    { q: "A bit is:", options: ["A binary digit, 0 or 1", "Any decimal digit", "A group of 8 wires"], answer: 1 },
+    { q: "Which is not a valid binary number?", options: ["102", "100", "111"], answer: 1 },
+    { q: "(100)₂ equals:", options: ["4", "100", "3"], answer: 1 },
+    { q: "(01101)₂ equals:", options: ["13", "11", "22"], answer: 1 },
+    { q: "(11010)₂ equals:", options: ["26", "22", "11"], answer: 1 },
+    { q: "(23)₁₀ in binary is:", options: ["10111", "11101", "10011"], answer: 1 },
+    { q: "In successive division by 2, the first remainder is the:", options: ["Rightmost bit", "Leftmost bit", "Base"], answer: 1 },
+    { q: "(45)₁₀ in binary is:", options: ["101101", "110101", "101011"], answer: 1 },
+    { q: "(0.625)₁₀ in binary is:", options: ["0.101", "0.110", "0.011"], answer: 1 },
+    { q: "(600)₁₀ in binary is:", options: ["1001011000", "1001101000", "1010011000"], answer: 1 },
+    { q: "NAND is 0 only when:", options: ["Both inputs are 1", "Both inputs are 0", "The inputs differ"], answer: 1 },
+    { q: "NOR is 1 only when:", options: ["Both inputs are 0", "Both inputs are 1", "The inputs differ"], answer: 1 },
+    { q: "(a·b)′ equals:", options: ["a′ + b′", "a′·b′", "a + b"], answer: 1 },
+    { q: "Which gates are universal?", options: ["NAND and NOR", "XOR and EX-NOR", "AND and OR"], answer: 1 },
+    { q: "a XOR b equals:", options: ["a·b′ + a′·b", "a·b + a′·b′", "a + b"], answer: 1 },
+    { q: "EX-NOR is 1 when the inputs are:", options: ["The same", "Different", "Both 1 only"], answer: 1 },
+    { q: "(a XNOR b) XNOR c equals:", options: ["a XOR b XOR c", "(a XOR b XOR c)′", "a·b·c"], answer: 1 },
+    { q: "(a XOR b) XOR (a XNOR b) is:", options: ["1 for all inputs", "0 for all inputs", "a XOR b"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+<script>
+  // Used only when quiz.js is not available, so the page still works on its own.
+  window.addEventListener("load", function () {
+    const box = document.getElementById("quiz");
+    if (box.children.length) return;
+    questions.forEach(function (item, i) {
+      const set = document.createElement("fieldset");
+      const legend = document.createElement("legend");
+      legend.textContent = (i + 1) + ". " + item.q;
+      set.appendChild(legend);
+      const out = document.createElement("p");
+      out.setAttribute("aria-live", "polite");
+      item.options.map(function (text, k) { return { text: text, ok: k === item.answer - 1 }; })
+        .sort(function () { return Math.random() - 0.5; })
+        .forEach(function (o) {
+          const label = document.createElement("label");
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "q" + i;
+          radio.onchange = function () {
+            out.textContent = o.ok ? "Correct. " + (item.why || "") : "Not correct. Try again.";
+          };
+          label.style.display = "block";
+          label.style.margin = ".6em 0";
+          label.appendChild(radio);
+          label.appendChild(document.createTextNode(" " + o.text));
+          set.appendChild(label);
+        });
+      set.appendChild(out);
+      set.style.margin = "0 0 1.2em";
+      box.appendChild(set);
+    });
+  });
+</script>
+</body>
+</html>
