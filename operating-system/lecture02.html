@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operating Systems - Lecture 2</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; max-width: 100%; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .6em; text-align: left; vertical-align: top; }
+    table.tt th { font-weight: bold; }
+    pre { overflow-x: auto; }
+  </style>
+  <style>
+    body pre { border: 1px solid #000; border-radius: 0; background: #fff; color: #0b0b3b; padding: 1em .9em; margin: 1em 0; font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: .95em; line-height: 1.6; overflow-x: auto; }
+    body pre code { background: none; color: inherit; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Operating Systems</a></p>
+<h1>Operating Systems Lecture 2: Processes, PCB and fork()</h1>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+<h2>Introduction</h2>
+<p>Open a browser with three tabs, then open Task Manager. You see many <code>chrome.exe</code> entries: <strong>one program, many running copies</strong>. Each running copy is a <strong>process</strong>.</p><p>This lecture answers: What is a process? Where does the OS keep information about it? How is a new process created? Why can one address hold two values?</p>
+</section>
+
+<section>
+<h2>1. From program to executable</h2>
+<ol><li>You write the program.</li><li>The compiler tool chain turns it into machine code (an executable file).</li><li>You ask the OS to run it.</li><li>The OS loads it into memory (RAM).</li><li>The OS sets the registers, such as the program counter (PC), and the CPU starts.</li></ol><p>Step 2 is itself a pipeline:</p><table class="tt"><tr><th>Stage</th><th>Input &rarr; output</th><th>Job</th></tr><tr><td>Preprocessor</td><td>hello.c &rarr; hello.i</td><td>handles #include and #define</td></tr><tr><td>Compiler</td><td>hello.i &rarr; hello.s</td><td>produces assembly</td></tr><tr><td>Assembler</td><td>hello.s &rarr; hello.o</td><td>produces machine code (relocatable object)</td></tr><tr><td>Linker</td><td>hello.o + libraries &rarr; hello</td><td>joins library code such as printf</td></tr></table><p><strong>GATE trap:</strong> the compiler only makes the file on disk. Loading it into RAM and giving it the CPU is the job of the OS.</p>
+</section>
+
+<section>
+<h2>2. Running ./a.out</h2>
+<ol><li>You type <code>./a.out</code> in the terminal.</li><li>The terminal is running a <strong>shell</strong> (bash, zsh).</li><li>The shell cannot load a program by itself, so it makes a <strong>system call</strong>: a request by a program to the OS for a service.</li><li>The OS loads <code>a.out</code> into RAM.</li><li>The CPU executes it.</li></ol><figure class="fig"><svg viewBox="0 0 600 100" role="img" aria-label="Shell makes a system call to the kernel, which loads a.out into RAM for the CPU" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:600px"><rect x="5" y="25" width="110" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="60.0" y="56.0" text-anchor="middle">shell</text><rect x="180" y="25" width="110" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="235.0" y="56.0" text-anchor="middle">kernel</text><rect x="355" y="25" width="110" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="410.0" y="46.0" text-anchor="middle">RAM</text><text x="410.0" y="68.0" text-anchor="middle">a.out</text><rect x="520" y="25" width="75" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="557.5" y="56.0" text-anchor="middle">CPU</text><path d="M115,50 H177" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M290,50 H352" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M465,50 H517" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><text x="146" y="18" text-anchor="middle">syscall</text><text x="322" y="18" text-anchor="middle">load</text><text x="492" y="18" text-anchor="middle">run</text></svg><figcaption><strong>Figure 1</strong>: Running a program.</figcaption></figure><p><strong>Is the OS running all the time?</strong> No. Most of the time the CPU runs your program. The core of the OS, the <strong>kernel</strong>, stays in main memory (the boot process loads it there). Kernel code runs when a program makes a system call, when hardware sends an <strong>interrupt</strong> (such as a timer), or when a program causes an error.</p>
+</section>
+
+<section>
+<h2>3. What is a process?</h2>
+<p>A <strong>process is a program under execution</strong>.</p><table class="tt"><tr><th>Program</th><th>Process</th></tr><tr><td>a.out on disk</td><td>a.out loaded and running</td></tr><tr><td>Passive: bytes in a file</td><td>Active: has a current state</td></tr><tr><td>One file</td><td>Can give many processes</td></tr></table><ul><li>A process <strong>contests for resources</strong>: CPU time, memory, files and devices. The OS decides who gets what.</li><li>To pause and later resume a process, the OS must remember the next instruction, the register values, the open files and so on. This complete state is called its <strong>context</strong>.</li></ul>
+</section>
+
+<section>
+<h2>4. Process Control Block (PCB)</h2>
+<p>The OS keeps a process's context in a structure called the <strong>PCB</strong>: one per process. In Linux it is the struct <code>task_struct</code>.</p><figure class="fig"><svg viewBox="0 0 280 286" role="img" aria-label="Fields of a process control block" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:280px"><rect x="20" y="10" width="240" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="35.0" text-anchor="middle">Pointer</text><rect x="20" y="48" width="240" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="73.0" text-anchor="middle">Process state</text><rect x="20" y="86" width="240" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="111.0" text-anchor="middle">Process number (PID)</text><rect x="20" y="124" width="240" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="149.0" text-anchor="middle">Program counter</text><rect x="20" y="162" width="240" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="187.0" text-anchor="middle">Registers</text><rect x="20" y="200" width="240" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="225.0" text-anchor="middle">Memory limits</text><rect x="20" y="238" width="240" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="263.0" text-anchor="middle">List of open files</text></svg><figcaption><strong>Figure 2</strong>: A simplified PCB.</figcaption></figure><table class="tt"><tr><th>Field</th><th>What it holds</th></tr><tr><td>Pointer</td><td>links PCBs into lists, such as the ready list</td></tr><tr><td>Process state</td><td>for example running, ready or waiting</td></tr><tr><td>PID</td><td>the process number</td></tr><tr><td>Program counter</td><td>address of the next instruction</td></tr><tr><td>Registers</td><td>saved register values</td></tr><tr><td>Memory limits</td><td>which memory belongs to the process</td></tr><tr><td>Open files</td><td>the files the process has open</td></tr></table><h3>Switching from process A to process B</h3><ol><li>Save A's context into A's PCB.</li><li>Restore B's context from B's PCB.</li><li>Run B.</li><li>Later, restore A from its PCB. A continues where it stopped.</li></ol><p>Like a chef who notes the step on a clipboard before answering the phone.</p><p><strong>Traps:</strong> PCBs of active processes stay in main memory, in kernel space, not on disk. A PCB is <strong>not</strong> the process; it is the record about the process.</p>
+</section>
+
+<section>
+<h2>5. Creating a process: fork and exec</h2>
+<p>To run a program as a new process on Unix or Linux:</p><table class="tt"><tr><th>Need</th><th>System call</th><th>Effect</th></tr><tr><td>1. A new process</td><td><code>fork()</code></td><td>copies the calling process</td></tr><tr><td>2. The new program in it</td><td><code>exec()</code></td><td>replaces the copy's code and data with the new program; the PID stays the same</td></tr></table><h3>Example: <code>python3 my_script.py</code></h3><ol><li>The shell calls <code>fork</code>. Now there are two shells: parent and child.</li><li>The child calls <code>exec</code> with python3.</li><li>Python replaces the child's shell code and runs your script.</li><li>The parent shell waits.</li><li>Python ends, and the parent shows the prompt again.</li></ol><figure class="fig"><svg viewBox="0 0 600 160" role="img" aria-label="The shell forks a child, which execs python3 while the parent waits" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:600px"><rect x="5" y="55" width="110" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="60.0" y="86.0" text-anchor="middle">shell</text><rect x="220" y="5" width="140" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="290.0" y="26.0" text-anchor="middle">parent shell</text><text x="290.0" y="48.0" text-anchor="middle">waits</text><rect x="220" y="100" width="140" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="290.0" y="131.0" text-anchor="middle">child shell</text><rect x="450" y="100" width="140" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="520.0" y="131.0" text-anchor="middle">python3</text><path d="M115,70 L217,32" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M115,90 L217,125" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M360,125 H447" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><text x="150" y="38" text-anchor="middle">fork</text><text x="405" y="115" text-anchor="middle">exec</text></svg><figcaption><strong>Figure 3</strong>: fork then exec.</figcaption></figure><p>Programs that start other programs on Unix, such as a Python subprocess, rely on the same create-then-exec idea. Windows uses a single call, <code>CreateProcess</code>.</p>
+</section>
+
+<section>
+<h2>6. fork(): an exact copy</h2>
+<p><code>fork()</code> creates a replica of the calling process: same code, variables, values and <strong>position in the code</strong>.</p><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+
+int main() {
+    fork();
+    printf("hello\n");
+    return 0;
+}</pre><ol><li>Before <code>fork</code>: one process, the parent.</li><li><code>fork</code> runs: now there are two processes.</li><li>Neither starts again from the top of <code>main</code>. <strong>Both continue from after fork</strong>.</li><li>Both execute <code>printf</code>.</li></ol><p>Output:</p><pre>hello
+hello</pre><p>Which one prints first depends on the <strong>CPU scheduler</strong>, and can change from run to run.</p>
+</section>
+
+<section>
+<h2>7. What fork copies</h2>
+<table class="tt"><tr><th>Part (top to bottom)</th><th>Holds</th></tr><tr><td>Stack (grows down)</td><td>local variables, function calls</td></tr><tr><td>Heap (grows up)</td><td>memory from malloc</td></tr><tr><td>Data</td><td>global and static variables</td></tr><tr><td>Code (text)</td><td>machine instructions</td></tr></table><figure class="fig"><svg viewBox="0 0 600 255" role="img" aria-label="Parent and child have the same memory layout" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:600px"><rect x="40" y="10" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="37.0" text-anchor="middle">Stack &#8595;</text><rect x="40" y="52" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="79.0" text-anchor="middle">free</text><rect x="40" y="94" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="121.0" text-anchor="middle">Heap &#8593;</text><rect x="40" y="136" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="163.0" text-anchor="middle">Data</text><rect x="40" y="178" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="205.0" text-anchor="middle">Code (text)</text><text x="140" y="245" text-anchor="middle">parent</text><rect x="360" y="10" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="460.0" y="37.0" text-anchor="middle">Stack &#8595;</text><rect x="360" y="52" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="460.0" y="79.0" text-anchor="middle">free</text><rect x="360" y="94" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="460.0" y="121.0" text-anchor="middle">Heap &#8593;</text><rect x="360" y="136" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="460.0" y="163.0" text-anchor="middle">Data</text><rect x="360" y="178" width="200" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="460.0" y="205.0" text-anchor="middle">Code (text)</text><text x="460" y="245" text-anchor="middle">child</text><path d="M240,115 H357" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><text x="300" y="105" text-anchor="middle">fork</text></svg><figcaption><strong>Figure 4</strong>: The child gets the same layout and values.</figcaption></figure><h3>Is copying all the memory slow?</h3><p>Modern systems use <strong>copy-on-write</strong>:</p><ol><li>After fork, parent and child share the same physical pages, marked read-only.</li><li>One of them writes to a page.</li><li>The OS makes a private copy of only that page.</li><li>The writer changes its own copy.</li></ol><p>So it behaves like a full copy, but copying happens only when needed.</p>
+</section>
+
+<section>
+<h2>8. fork() return values</h2>
+<p>Both processes run the same code, so the <strong>return value</strong> tells them apart.</p><table class="tt"><tr><th>Where</th><th>fork() returns</th></tr><tr><td>In the child</td><td>0</td></tr><tr><td>In the parent</td><td>the child's PID (&gt; 0)</td></tr><tr><td>In the parent, if fork fails</td><td>&minus;1 (no child is created)</td></tr></table><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+
+int main() {
+    pid_t pid = fork();
+    if (pid == 0)
+        printf("I am the newly created clone.\n");
+    else if (pid &gt; 0)
+        printf("I am the original, my clone's ID is: %d\n", pid);
+    return 0;
+}</pre><p>Suppose the child's PID is 4022.</p><table class="tt"><tr><th>Process</th><th>pid</th><th>pid == 0?</th><th>pid &gt; 0?</th><th>Prints</th></tr><tr><td>Parent</td><td>4022</td><td>No</td><td>Yes</td><td>I am the original, my clone's ID is: 4022</td></tr><tr><td>Child</td><td>0</td><td>Yes</td><td>not checked</td><td>I am the newly created clone.</td></tr></table><p>Both lines appear. Their order depends on the scheduler.</p>
+</section>
+
+<section>
+<h2>9. Logical and physical addresses</h2>
+<ul><li>A <strong>logical (virtual) address</strong> is the address your program sees.</li><li>A <strong>physical address</strong> is the real location in RAM.</li><li>All logical addresses of a process form its <strong>address space</strong>.</li><li>The <strong>MMU</strong> (hardware), using tables set up by the OS, maps logical to physical.</li></ul><h3>Three rules</h3><ol><li><code>printf("%p", ...)</code> prints the <strong>logical</strong> address.</li><li>"Address of a variable" means its logical address.</li><li>Two processes can use the <strong>same logical address</strong> for different physical locations.</li></ol><p>For private variables that have been written after fork, the physical locations are <strong>different</strong>. Processes <strong>can</strong> share physical memory: through shared memory, or copy-on-write pages that nobody has written yet. Inside one process, two separate variables that exist at the same time have different logical addresses (members of a union are the exception).</p><p>Analogy: "Apartment 4B" in Mumbai and "Apartment 4B" in Delhi: same number, different places.</p>
+</section>
+
+<section>
+<h2>10. Demo: same address, different values</h2>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+
+int main() {
+    int val = 100;
+    pid_t pid = fork();
+    if (pid == 0) {
+        val = val * 2;
+        printf("Child: %d %p\n", val, (void *)&amp;val);
+    } else if (pid &gt; 0) {
+        val = val + 50;
+        printf("Parent: %d %p\n", val, (void *)&amp;val);
+    }
+    return 0;
+}</pre><p>Sample output (the address differs between runs and machines):</p><pre>Parent: 150 0x7ffee3b4a9cc
+Child: 200 0x7ffee3b4a9cc</pre><table class="tt"><tr><th>Step</th><th>Parent val</th><th>Child val</th></tr><tr><td>Before fork</td><td>100</td><td>(no child yet)</td></tr><tr><td>After fork</td><td>100</td><td>100</td></tr><tr><td>After the arithmetic</td><td>100 + 50 = 150</td><td>100 &times; 2 = 200</td></tr></table><h3>Why is the logical address the same?</h3><p><code>fork</code> copies the parent's <strong>address space</strong> with the same layout, so <code>val</code> has the same logical address in both. Each process has its own <strong>page table</strong>, which translates that address to a physical frame.</p><figure class="fig"><svg viewBox="0 0 600 330" role="img" aria-label="Right after fork both page tables point to one frame holding 100; after both write, they point to two frames holding 150 and 200" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:600px"><text x="5" y="20" text-anchor="start">1. Right after fork (copy-on-write)</text><rect x="5" y="35" width="210" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="110.0" y="57.0" text-anchor="middle">Parent: val</text><text x="110.0" y="79.0" text-anchor="middle">0x7ffee3b4a9cc</text><rect x="5" y="100" width="210" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="110.0" y="122.0" text-anchor="middle">Child: val</text><text x="110.0" y="144.0" text-anchor="middle">0x7ffee3b4a9cc</text><rect x="400" y="67" width="195" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="497.5" y="89.0" text-anchor="middle">Frame A: 100</text><text x="497.5" y="111.0" text-anchor="middle">shared, read-only</text><path d="M215,61 L397,85" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M215,126 L397,102" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><text x="305" y="60" text-anchor="middle">page table</text><text x="305" y="135" text-anchor="middle">page table</text><text x="5" y="190" text-anchor="start">2. After both have written</text><rect x="5" y="205" width="210" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="110.0" y="227.0" text-anchor="middle">Parent: val + 50</text><text x="110.0" y="249.0" text-anchor="middle">0x7ffee3b4a9cc</text><rect x="5" y="270" width="210" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="110.0" y="292.0" text-anchor="middle">Child: val * 2</text><text x="110.0" y="314.0" text-anchor="middle">0x7ffee3b4a9cc</text><rect x="400" y="205" width="195" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="497.5" y="237.0" text-anchor="middle">One frame: 150</text><rect x="400" y="270" width="195" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="497.5" y="302.0" text-anchor="middle">Other frame: 200</text><path d="M215,231 H397" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M215,296 H397" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><text x="305" y="222" text-anchor="middle">page table</text><text x="305" y="287" text-anchor="middle">page table</text></svg><figcaption><strong>Figure 5</strong>: The logical address stays the same. Only the frame it points to changes.</figcaption></figure><ol><li>After <code>fork</code>, both page tables point to the same frame, marked read-only. Nothing is copied yet.</li><li>One process writes to <code>val</code>. The hardware traps to the OS, which copies that page into a new frame and updates the writer's page table.</li><li>When the other process writes, it is the only user of the original frame, so the OS just makes it writable again.</li><li>The parent reads 150 and the child reads 200 at the same logical address. Either one may write first.</li></ol><p><strong>Trap:</strong> the same printed address does <strong>not</strong> mean shared memory. After fork, memory is private unless you ask for sharing (for example with <code>shmget</code> or <code>mmap</code>).</p>
+</section>
+
+<section>
+<h2>11. GATE-style question</h2>
+<pre>int main() {
+    fork();
+    fork();
+    fork();
+    printf("hi\n");
+    return 0;
+}</pre><p>How many times is "hi" printed, and how many child processes are created?<br>(A) 8 and 8 &nbsp; (B) 8 and 7 &nbsp; (C) 6 and 6 &nbsp; (D) 3 and 3</p><details><summary>Show all the steps</summary><table class="tt"><tr><th>After</th><th>Processes</th><th>Calculation</th></tr><tr><td>start</td><td>1</td><td></td></tr><tr><td>fork 1</td><td>2</td><td>1 &times; 2</td></tr><tr><td>fork 2</td><td>4</td><td>2 &times; 2</td></tr><tr><td>fork 3</td><td>8</td><td>4 &times; 2</td></tr></table><figure class="fig"><svg viewBox="0 0 600 285" role="img" aria-label="Process tree for three forks: one parent and seven descendants" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:600px"><rect x="270" y="5" width="60" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="300.0" y="29.0" text-anchor="middle">P</text><rect x="60" y="80" width="60" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="90.0" y="104.0" text-anchor="middle">C1</text><rect x="270" y="80" width="60" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="300.0" y="104.0" text-anchor="middle">C2</text><rect x="480" y="80" width="60" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="510.0" y="104.0" text-anchor="middle">C3</text><rect x="20" y="160" width="60" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="50.0" y="184.0" text-anchor="middle">C4</text><rect x="130" y="160" width="60" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="160.0" y="184.0" text-anchor="middle">C5</text><rect x="270" y="160" width="60" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="300.0" y="184.0" text-anchor="middle">C6</text><rect x="20" y="240" width="60" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="50.0" y="264.0" text-anchor="middle">C7</text><path d="M270,35 L100,78" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M300,41 V78" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M330,35 L500,78" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M80,116 L55,158" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M105,116 L150,158" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M300,116 V158" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><path d="M50,196 V238" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/><text x="160" y="50" text-anchor="middle">1</text><text x="312" y="65" text-anchor="middle">2</text><text x="440" y="50" text-anchor="middle">3</text><text x="52" y="135" text-anchor="middle">2</text><text x="143" y="135" text-anchor="middle">3</text><text x="312" y="140" text-anchor="middle">3</text><text x="62" y="220" text-anchor="middle">3</text></svg><figcaption><strong>Figure 6</strong>: P is the original. Edge numbers show which fork created the child.</figcaption></figure><p>All 8 processes reach <code>printf</code>, so "hi" is printed 8 times. New processes: 8 &minus; 1 = 7. <strong>Answer: (B).</strong></p></details><p><strong>Rule:</strong> n forks in a row give 2<sup>n</sup> processes and 2<sup>n</sup> &minus; 1 new ones (assuming every fork succeeds). If a fork is inside an <code>if</code> or a loop, count process by process.</p>
+</section>
+
+<section>
+<h2>Summary</h2>
+<ul><li>A process is a program under execution. Its context is kept in its PCB, in kernel memory.</li><li>fork copies the process; exec loads a new program.</li><li>Both continue after fork. The child gets 0, the parent gets the child's PID, failure gives &minus;1.</li><li>n forks in a row: 2<sup>n</sup> processes, 2<sup>n</sup> &minus; 1 children.</li><li>Printed addresses are logical.</li></ul><p><strong>Reading:</strong> Galvin, <em>Operating System Concepts</em>, chapter 3.<br><strong>Next:</strong> process states and context switching.</p>
+</section>
+
+<section>
+<h2>Homework</h2>
+<ol><li>Four <code>fork()</code> calls in a row, then <code>printf("hi\n")</code>. How many lines, and how many children?</li><li>How many times is "x" printed?<pre>if (fork() == 0)
+    fork();
+printf("x\n");</pre></li><li><code>int v = 10;</code> then fork. The child does <code>v = v + 5</code>, the parent does <code>v = v - 3</code>. What does each print?</li></ol><details><summary>Check your answers, step by step</summary><p><strong>1.</strong> 2<sup>4</sup> = 16 lines; 16 &minus; 1 = 15 new processes.</p><p><strong>2.</strong> The first fork gives parent P and child C. In P, fork returned non-zero, so P skips the second fork. In C it returned 0, so C forks and gets child G. P, C and G each print once: <strong>3</strong>.</p><p><strong>3.</strong> Child: 10 + 5 = <strong>15</strong>. Parent: 10 &minus; 3 = <strong>7</strong>.</p></details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "A process is:", options: ["A program under execution", "A file on disk", "The compiler"], answer: 1, why: "A program becomes a process when it is loaded and running." },
+    { q: "Which step is the OS's job?", options: ["Loading the executable into RAM", "Writing the source code", "Turning C into assembly"], answer: 1, why: "The compiler tools only make the file; the OS loads it." },
+    { q: "Which tool turns hello.s into hello.o?", options: ["Assembler", "Linker", "Preprocessor"], answer: 1, why: "The assembler turns assembly into a machine-code object file." },
+    { q: "A program asks the OS for a service using:", options: ["A system call", "A comment", "A header file"], answer: 1, why: "A system call is a request from a program to the OS." },
+    { q: "The complete state of a running program is its:", options: ["Context", "Source code", "Linker"], answer: 1, why: "The context is everything needed to pause and resume the process." },
+    { q: "In Linux the PCB is called:", options: ["task_struct", "pcb_t", "proc.c"], answer: 1, why: "task_struct is the Linux structure for each process." },
+    { q: "PCBs of active processes are kept:", options: ["In main memory, in kernel space", "Only on disk", "In the source file"], answer: 1, why: "The kernel keeps them in its own part of RAM." },
+    { q: "Which field holds the next instruction's address?", options: ["Program counter", "PID", "Memory limits"], answer: 1, why: "The program counter holds the address of the next instruction." },
+    { q: "Which call creates a new process?", options: ["fork", "exec", "printf"], answer: 1, why: "fork creates a copy of the calling process." },
+    { q: "What does exec do?", options: ["Loads a new program into the current process", "Creates a second process", "Ends the OS"], answer: 1, why: "exec replaces the program inside the same process; the PID stays the same." },
+    { q: "After fork(), the child starts:", options: ["After the fork call", "At the top of main", "At the last line"], answer: 1, why: "Parent and child both continue from the point of the fork call." },
+    { q: "In the child, fork returns:", options: ["0", "The parent's PID", "-1"], answer: 1, why: "0 tells the code that it is running in the child." },
+    { q: "In the parent, a successful fork returns:", options: ["The child's PID", "0", "1 always"], answer: 1, why: "The parent needs the child's PID to refer to it." },
+    { q: "If fork fails, it returns:", options: ["-1", "0", "The parent's PID"], answer: 1, why: "-1 signals an error, and no child is created." },
+    { q: "Copy-on-write copies a page when:", options: ["One process writes to it", "fork is called", "The program is compiled"], answer: 1, why: "Parent and child share pages until one of them writes." },
+    { q: "The stack usually grows:", options: ["Downward", "Upward", "Not at all"], answer: 1, why: "The stack grows down and the heap grows up." },
+    { q: "printf with %p shows:", options: ["A logical address", "A physical address", "A disk address"], answer: 1, why: "Programs see only logical addresses." },
+    { q: "Same printed address in parent and child means:", options: ["Nothing about sharing; it is a logical address", "They always share the variable", "fork failed"], answer: 1, why: "Each process maps the address through its own page table." },
+    { q: "Three fork() calls in a row give how many processes?", options: ["8", "6", "3"], answer: 1, why: "Each fork doubles the count: 1, 2, 4, 8." },
+    { q: "n forks in a row create how many new processes?", options: ["2ⁿ − 1", "2ⁿ", "n"], answer: 1, why: "There are 2ⁿ processes in total, and one of them is the original." }
+  ];
+</script>
+<style>
+  #quiz fieldset { margin: 0 0 1.2em; }
+  #quiz label { display: block; margin: .6em 0; }
+  #quiz .result { border-top: 1px solid currentColor; padding-top: .5em; }
+  #quiz button, #score { font-size: 1.05em; margin-right: 1em; }
+  #quiz button { padding: .4em 1em; }
+</style>
+<script>
+(function () {
+  const box = document.getElementById("quiz");
+  function build() {
+    box.textContent = "";
+    const rows = questions.map(function (item, i) {
+      const set = document.createElement("fieldset");
+      const legend = document.createElement("legend");
+      legend.textContent = (i + 1) + ". " + item.q;
+      set.appendChild(legend);
+      item.options.map(function (text, k) { return { text: text, ok: k === item.answer - 1 }; })
+        .sort(function () { return Math.random() - 0.5; })
+        .forEach(function (o) {
+          const label = document.createElement("label");
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "q" + i;
+          radio.autocomplete = "off";
+          radio.value = o.ok ? "1" : "0";
+          label.appendChild(radio);
+          label.appendChild(document.createTextNode(" " + o.text));
+          set.appendChild(label);
+        });
+      box.appendChild(set);
+      return { set: set, item: item };
+    });
+    const check = document.createElement("button");
+    check.type = "button";
+    check.textContent = "Check score";
+    const again = document.createElement("button");
+    again.type = "button";
+    again.textContent = "Try again";
+    const score = document.createElement("strong");
+    score.id = "score";
+    score.setAttribute("aria-live", "polite");
+    check.onclick = function () {
+      let right = 0;
+      rows.forEach(function (r) {
+        const picked = r.set.querySelector("input:checked");
+        const ok = picked !== null && picked.value === "1";
+        if (ok) right++;
+        r.set.querySelectorAll("input").forEach(function (x) { x.disabled = true; });
+        const res = document.createElement("div");
+        res.className = "result";
+        const head = document.createElement("p");
+        head.textContent = picked === null ? "\u2717 Not answered" : ok ? "\u2713 Your answer is correct" : "\u2717 Your answer is wrong";
+        const ans = document.createElement("p");
+        ans.textContent = "Correct answer: " + r.item.options[r.item.answer - 1];
+        const why = document.createElement("p");
+        why.textContent = "Explanation: " + r.item.why;
+        res.append(head, ans, why);
+        r.set.appendChild(res);
+      });
+      score.textContent = "Score: " + right + " / " + rows.length;
+      check.disabled = true;
+    };
+    again.onclick = function () {
+      build();
+      box.scrollIntoView();
+    };
+    box.append(check, again, score);
+  }
+  build();
+})();
+</script>
+</body>
+</html>
