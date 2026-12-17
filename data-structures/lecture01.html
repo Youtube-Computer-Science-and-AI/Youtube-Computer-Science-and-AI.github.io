@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Structures - Linked Lists</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .8em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Data Structures</a></p>
+<h1>Lecture 1: Linked Lists - Nodes, Pointers and Memory</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Think about your music app. When one song ends, it plays the next one, then the next. Each song only needs to know which song comes after it.</p>
+  <p>That simple idea - each item pointing to the next - is a <strong>linked list</strong>, and it is what we will build today.</p>
+  <p>We will see: what a data structure is, how a linked list works, how to write a node in C, what happens in memory, and how to read data through a pointer.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 200" role="img" aria-label="A playlist: Song 1 points to Song 2, which points to Song 3, and so on" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="40" y="60" width="180" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="95" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">Song 1</text>
+
+      <line x1="220" y1="95" x2="335" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="340" y="60" width="180" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="430" y="95" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">Song 2</text>
+
+      <line x1="520" y1="95" x2="635" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="640" y="60" width="180" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="730" y="95" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">Song 3</text>
+
+      <line x1="820" y1="95" x2="870" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="880" y="100" font-size="20" fill="#000">…</text>
+
+      <text x="450" y="170" text-anchor="middle" font-size="14" fill="#000">each item points to the next → a linked list</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - A playlist is a linked list: each song only knows which song comes next.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>1. What is a data structure?</h2>
+  <p>A <strong>data structure</strong> is a way of organising data - a <strong>container</strong> for data. The container you pick depends on how you need to use the data.</p>
+  <ul>
+    <li><strong>Stack</strong> - like a pile of plates. You take the top one first.</li>
+    <li><strong>Queue</strong> - like a ticket line. First come, first served.</li>
+    <li><strong>Tree</strong> - like a company's org chart, with the CEO at the top.</li>
+    <li><strong>Array</strong> - items kept side by side in memory.</li>
+    <li>There are also <strong>linked lists, graphs and hashing</strong>.</li>
+  </ul>
+  <p>Today, our focus is the <strong>linked list</strong>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 260" role="img" aria-label="Four data structures: stack, queue, tree, array" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <!-- Stack -->
+      <text x="120" y="26" text-anchor="middle" font-size="14" fill="#000">Stack (pile of plates)</text>
+      <rect x="60" y="150" width="120" height="22" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <rect x="60" y="128" width="120" height="22" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <rect x="60" y="106" width="120" height="22" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <rect x="60" y="84" width="120" height="22" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="196" text-anchor="middle" font-size="12" fill="#000">top first</text>
+
+      <!-- Queue -->
+      <text x="330" y="26" text-anchor="middle" font-size="14" fill="#000">Queue (ticket line)</text>
+      <rect x="260" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="300" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <rect x="340" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <rect x="380" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="280" y="196" text-anchor="middle" font-size="12" fill="#000">first in, first out</text>
+
+      <!-- Tree -->
+      <text x="560" y="26" text-anchor="middle" font-size="14" fill="#000">Tree (org chart)</text>
+      <rect x="520" y="55" width="80" height="32" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="560" y="76" text-anchor="middle" font-size="12" fill="#000">CEO</text>
+      <rect x="470" y="120" width="70" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="505" y="141" text-anchor="middle" font-size="11" fill="#000">Mgr A</text>
+      <rect x="580" y="120" width="70" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="615" y="141" text-anchor="middle" font-size="11" fill="#000">Mgr B</text>
+      <line x1="540" y1="87" x2="505" y2="118" stroke="#000" stroke-width="1.5"/>
+      <line x1="580" y1="87" x2="615" y2="118" stroke="#000" stroke-width="1.5"/>
+      <text x="560" y="196" text-anchor="middle" font-size="12" fill="#000">parent → children</text>
+
+      <!-- Array -->
+      <text x="810" y="26" text-anchor="middle" font-size="14" fill="#000">Array (side by side)</text>
+      <rect x="700" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="740" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <rect x="780" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <rect x="820" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <rect x="860" y="105" width="40" height="60" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="810" y="196" text-anchor="middle" font-size="12" fill="#000">contiguous memory</text>
+
+      <text x="480" y="242" text-anchor="middle" font-size="14" fill="#000">a data structure = a container for data</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Common data structures. Today's focus: the linked list.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. The linked list</h2>
+  <p>A <strong>linked list</strong> is a list of linked data. It is made of <strong>nodes</strong>. Each node has two parts:</p>
+  <ul>
+    <li><strong>data</strong> - the value</li>
+    <li><strong>next</strong> - a pointer to the next node</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 420 100" role="img" aria-label="A node has two parts: data and next" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="60" y="34" font-size="14" fill="#000">A node</text>
+      <rect x="60" y="50" width="120" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="180" y="50" width="120" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="70" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">data</text>
+      <text x="240" y="70" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">next</text>
+      <text x="340" y="74" font-size="13" fill="#000">← pointer</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Each node has two parts: the data and the next pointer.</figcaption>
+  </figure>
+
+  <p>Let us build a train. A pointer called <strong>head</strong> points to the first node (the engine). Each node's <code>next</code> points to the one after it. The last node's <code>next</code> is <strong>NULL</strong>, meaning "points to nothing".</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 260" role="img" aria-label="Linked list drawn as a train: head points to Engine, then Passengers, then Cargo, then NULL" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <!-- head -->
+      <rect x="20" y="90" width="80" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="60" y="112" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">head</text>
+      <line x1="100" y1="112" x2="150" y2="112" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <!-- Node 1: Engine -->
+      <rect x="155" y="80" width="110" height="64" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="215" y="80" width="50" height="64" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="185" y="112" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Engine</text>
+      <text x="240" y="112" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">•</text>
+
+      <line x1="265" y1="112" x2="320" y2="112" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <!-- Node 2: Passengers -->
+      <rect x="325" y="80" width="130" height="64" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="405" y="80" width="50" height="64" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="365" y="112" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Passengers</text>
+      <text x="430" y="112" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">•</text>
+
+      <line x1="455" y1="112" x2="510" y2="112" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <!-- Node 3: Cargo -->
+      <rect x="515" y="80" width="100" height="64" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="565" y="80" width="50" height="64" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="540" y="112" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">Cargo</text>
+      <text x="590" y="112" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">•</text>
+
+      <line x1="615" y1="112" x2="670" y2="112" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="680" y="90" width="80" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="720" y="112" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">NULL</text>
+
+      <text x="480" y="185" text-anchor="middle" font-size="14" fill="#000">to reach Cargo:  head → Engine → Passengers → Cargo  =  traversing the list</text>
+      <text x="480" y="215" text-anchor="middle" font-size="13" fill="#000">the last node's next is NULL (points to nothing)</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - A linked list drawn as a train: head points to the engine, each node's next points to the following one, the last points to NULL.</figcaption>
+  </figure>
+
+  <p><strong>Traversing</strong> means walking the list from <code>head</code> following each <code>next</code>, until you reach the node you want. You cannot jump to the middle directly - you must start at <code>head</code> and follow the links.</p>
+</section>
+
+<section>
+  <h2>3. Nodes are scattered in memory</h2>
+  <p>Why do we need pointers at all? In an <strong>array</strong>, items sit side by side, so the next item is always right after the current one. But <strong>linked-list nodes can be anywhere in memory</strong>.</p>
+  <p>Say:</p>
+  <ul>
+    <li>Engine is at address <strong>1000</strong>.</li>
+    <li>Passengers is at address <strong>3400</strong>.</li>
+    <li>Cargo is at address <strong>2200</strong>.</li>
+  </ul>
+  <p>They are not in order at all. So each node stores the <strong>address of the next one</strong>:</p>
+  <ul>
+    <li>Engine's <code>next</code> = 3400</li>
+    <li>Passengers' <code>next</code> = 2200</li>
+    <li>Cargo's <code>next</code> = NULL</li>
+    <li><code>head</code> = 1000</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 340" role="img" aria-label="Nodes scattered at addresses 1000, 3400 and 2200, linked by pointers" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <!-- head -->
+      <rect x="30" y="140" width="90" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="75" y="166" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">head = 1000</text>
+
+      <line x1="120" y1="165" x2="180" y2="165" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <!-- Node 1 at 1000 -->
+      <rect x="185" y="120" width="120" height="80" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="245" y="120" width="60" height="80" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="215" y="160" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Engine</text>
+      <text x="275" y="160" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">3400</text>
+      <text x="245" y="100" text-anchor="middle" font-size="13" fill="#000">addr 1000</text>
+
+      <!-- Node 2 at 3400 (top right) -->
+      <rect x="620" y="40" width="180" height="80" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="740" y="40" width="60" height="80" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="680" y="80" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Passengers</text>
+      <text x="770" y="80" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">2200</text>
+      <text x="710" y="20" text-anchor="middle" font-size="13" fill="#000">addr 3400</text>
+
+      <!-- Node 3 at 2200 (bottom middle) -->
+      <rect x="380" y="210" width="140" height="80" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="460" y="210" width="60" height="80" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="420" y="250" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Cargo</text>
+      <text x="490" y="250" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">NULL</text>
+      <text x="450" y="310" text-anchor="middle" font-size="13" fill="#000">addr 2200</text>
+
+      <!-- Arrows between them (drawn last so they sit on top) -->
+      <path d="M305,160 C 380,160 480,60 615,80" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="460" y="120" text-anchor="middle" font-size="13" fill="#000">next = 3400</text>
+
+      <path d="M740,120 C 690,180 560,250 520,250" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="620" y="200" text-anchor="middle" font-size="13" fill="#000">next = 2200</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - Nodes can live anywhere in memory. Each node stores the address of the next. <code>head</code> stores 1000 to remember where the list starts.</figcaption>
+  </figure>
+
+  <p><strong>Why head matters:</strong> lose <code>head</code> and you lose the whole list, because nothing else tells you where it starts.</p>
+  <p><strong>Trap:</strong> NULL is <em>not</em> a node with 0 in it. It is a special value that means "no node at all".</p>
+</section>
+
+<section>
+  <h2>4. A node in C</h2>
+  <p>We use a <strong>struct</strong>, which groups different variables into one new type (like a blueprint).</p>
+  <pre>struct node {
+    int data;            // the value
+    struct node *next;   // next node
+};</pre>
+  <p><code>struct node</code> has two members:</p>
+  <ul>
+    <li><code>int data</code> - holds the value.</li>
+    <li><code>struct node *next</code> - a pointer to another <code>struct node</code>.</li>
+  </ul>
+  <p>A struct that contains a pointer to its own type is called a <strong>self-referential structure</strong>. That is the heart of a linked list.</p>
+  <p><strong>GATE detail:</strong> inside the struct, you must write <code>struct node *</code>, not just <code>node *</code>, because the name <code>node</code> alone is not yet a type (unless you use <code>typedef</code>).</p>
+  <p>The data part can hold anything. For a list of students, store a name and a GPA, and still keep one <code>next</code> pointer:</p>
+  <pre>struct student_node {
+    char name[50];
+    float gpa;
+    struct student_node *next;
+};</pre>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="A struct node in C and its memory layout: int data and struct node pointer next" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="40" y="30" font-size="14" fill="#000">A node in C</text>
+
+      <rect x="40" y="50" width="380" height="140" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="60" y="80" font-size="15" font-family="monospace" fill="#000">struct node {</text>
+      <text x="80" y="110" font-size="15" font-family="monospace" fill="#000">int data;</text>
+      <text x="80" y="140" font-size="15" font-family="monospace" fill="#000">struct node *next;</text>
+      <text x="60" y="170" font-size="15" font-family="monospace" fill="#000">};</text>
+
+      <line x1="430" y1="120" x2="510" y2="120" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="520" y="70" width="180" height="100" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="700" y="70" width="160" height="100" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="610" y="120" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">data (int)</text>
+      <text x="780" y="120" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">next (pointer)</text>
+
+      <text x="450" y="220" text-anchor="middle" font-size="14" fill="#000">self-referential structure: a struct that points to its own type</text>
+      <text x="450" y="245" text-anchor="middle" font-size="13" fill="#000">inside the struct, write  struct node *next;  (unless you use typedef)</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> - A node in C: <code>int data</code> plus a pointer <code>struct node *next</code>. This is a self-referential structure.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>5. struct node vs struct node * - the most common confusion</h2>
+  <p>Two lines that look similar do very different things:</p>
+  <ul>
+    <li><code>struct node x;</code> - creates a whole node called <code>x</code>, with space for both <code>data</code> and <code>next</code>. It is like <em>owning the house itself</em>.</li>
+    <li><code>struct node *p;</code> - does <strong>not</strong> create a node at all. It creates one small box that can hold the address of a node. It is like a <em>slip of paper with a house address written on it</em>. Right now, that slip is blank.</li>
+  </ul>
+  <p><strong>Remember:</strong> declaring a pointer gives you a place to store an address - <em>not</em> the thing it points to.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 340" role="img" aria-label="struct node x creates a whole node; struct node pointer p only holds an address" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <!-- Left side: struct node x -->
+      <text x="60" y="34" font-size="15" font-family="monospace" fill="#000">struct node x;</text>
+      <text x="60" y="60" font-size="13" fill="#000">creates the whole node (owns the house)</text>
+
+      <rect x="60" y="80" width="160" height="90" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="220" y="80" width="120" height="90" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="140" y="125" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">data</text>
+      <text x="280" y="125" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">next</text>
+      <text x="220" y="200" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">x</text>
+
+      <!-- Right side: struct node *p -->
+      <text x="560" y="34" font-size="15" font-family="monospace" fill="#000">struct node *p;</text>
+      <text x="560" y="60" font-size="13" fill="#000">creates ONLY a box that can hold an address (the slip)</text>
+
+      <rect x="560" y="80" width="200" height="90" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="660" y="125" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">? (blank)</text>
+      <text x="660" y="200" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">p</text>
+      <text x="660" y="230" text-anchor="middle" font-size="13" fill="#000">points nowhere useful yet</text>
+
+      <text x="480" y="300" text-anchor="middle" font-size="14" fill="#000">pointer = a place for an address, NOT the node itself</text>
+      <text x="480" y="326" text-anchor="middle" font-size="13" fill="#000">two very different declarations - do not mix them up</text>
+    </svg>
+    <figcaption><strong>Figure 7</strong> - <code>struct node x</code> creates the node itself; <code>struct node *p</code> only creates a box that can hold an address.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>6. malloc and sizeof</h2>
+  <p>How do we create a new node while the program runs? With <strong>malloc</strong> - memory allocation. It asks for a block of memory from the <strong>heap</strong> and returns the address of that block.</p>
+  <pre>int *p = malloc(sizeof(int));</pre>
+  <p><code>sizeof(int)</code> is 4 bytes, so <code>malloc</code> gives a 4-byte block, and <code>p</code> holds its address.</p>
+
+  <h3>Worked example - sizeof a struct</h3>
+  <p>Suppose <code>struct Point</code> has <code>int x</code> and <code>int y</code>. Its size is the sum of its members:</p>
+  <details><summary>Show the step-by-step calculation</summary>
+  <pre>sizeof(struct Point) = sizeof(int) + sizeof(int)
+                     = 4 + 4
+                     = 8 bytes
+
+So malloc(sizeof(struct Point)) returns an 8-byte block,
+and ptr stores where that block starts.</pre>
+  </details>
+
+  <h3>struct node on a 64-bit machine</h3>
+  <p><code>struct node</code> has <code>int data</code> (4 bytes) plus a pointer (8 bytes). That is 12 bytes - but the compiler <strong>pads it to 16</strong>, so the pointer starts at a multiple of 8. You can check this on your own machine:</p>
+  <pre>$ ./size
+sizeof(struct node) = 16</pre>
+  <p><strong>Always check:</strong> if <code>malloc</code> runs out of memory, it returns <code>NULL</code>.</p>
+  <pre>if (ptr == NULL) { /* out of memory */ }</pre>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 280" role="img" aria-label="malloc returns the address of a block on the heap, and sizeof tells it how big" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="60" y="30" font-size="15" fill="#000">malloc asks the heap for a block, and returns its address</text>
+
+      <rect x="60" y="55" width="220" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="170" y="85" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">ptr</text>
+
+      <line x1="280" y1="85" x2="480" y2="85" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="380" y="72" text-anchor="middle" font-size="13" fill="#000">an address</text>
+
+      <rect x="490" y="55" width="360" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="670" y="85" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">the block on the heap</text>
+
+      <text x="450" y="150" text-anchor="middle" font-size="14" fill="#000">sizeof tells malloc how many bytes to give</text>
+
+      <rect x="60" y="180" width="380" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="250" y="208" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">sizeof(int) = 4 bytes</text>
+
+      <rect x="470" y="180" width="380" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="660" y="208" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">sizeof(struct node) = 16 bytes (padded from 12)</text>
+
+      <text x="450" y="262" text-anchor="middle" font-size="13" fill="#000">always check:  if (ptr == NULL) { /* out of memory */ }</text>
+    </svg>
+    <figcaption><strong>Figure 8</strong> - <code>malloc(sizeof(...))</code> returns the address of a new block from the heap; if memory runs out, it returns NULL.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>7. Accessing data: dot vs arrow</h2>
+  <p>How do we read or change data inside a node?</p>
+  <ul>
+    <li>If you have the <strong>node itself</strong> → use a <strong>dot</strong>: <code>x.data</code></li>
+    <li>If you only have a <strong>pointer to the node</strong> → use the <strong>arrow</strong>: <code>p-&gt;data</code></li>
+  </ul>
+  <p>The arrow is a shortcut for:</p>
+  <pre>p-&gt;data   ≡   (*p).data</pre>
+  <p>Read it as: "go to the address in <code>p</code>, then take its <code>data</code>."</p>
+  <p><strong>Why the brackets?</strong> Because <code>.</code> has higher priority than <code>*</code>. Writing <code>*p.data</code> means <code>*(p.data)</code> - wrong, since <code>p</code> is just an address and has no <code>data</code> member.</p>
+
+  <h3>Worked trace</h3>
+  <p>Let <code>B</code> be a node at address 5000. Set <code>q = &amp;B</code>, then <code>q-&gt;data = 99</code>.</p>
+  <details><summary>Show the step-by-step trace</summary>
+  <pre>Step 1 - B is at address 5000
+Step 2 - q = &B  ⇒  q = 5000
+Step 3 - q->data = 99  ⇒  go to address 5000 = node B, set its data to 99
+Step 4 - B.data = 99</pre>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Dot is used with a node; arrow is used with a pointer; q points to B and sets B's data to 99" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <rect x="40" y="30" width="380" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="60" y="58" font-size="14" fill="#000">object → dot (.)</text>
+      <text x="60" y="85" font-size="14" font-family="monospace" fill="#000">x.data</text>
+
+      <rect x="480" y="30" width="380" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="500" y="58" font-size="14" fill="#000">pointer → arrow (-&gt;)</text>
+      <text x="500" y="85" font-size="14" font-family="monospace" fill="#000">p-&gt;data   ≡   (*p).data</text>
+
+      <text x="450" y="135" text-anchor="middle" font-size="13" fill="#000">*p.data  means  *(p.data) - WRONG, because p is just an address</text>
+
+      <rect x="60" y="170" width="180" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="150" y="200" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">q = 5000</text>
+
+      <line x1="240" y1="200" x2="420" y2="200" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="430" y="170" width="140" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+      <rect x="570" y="170" width="140" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="500" y="200" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">99</text>
+      <text x="640" y="200" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">next</text>
+
+      <text x="500" y="255" text-anchor="middle" font-size="13" fill="#000">node B at address 5000</text>
+      <text x="450" y="285" text-anchor="middle" font-size="14" fill="#000">q-&gt;data = 99  ⇒  B.data becomes 99</text>
+    </svg>
+    <figcaption><strong>Figure 9</strong> - Object → dot; pointer → arrow. The arrow means "go to the address, then read or write the field".</figcaption>
+  </figure>
+
+  <p><strong>Remember:</strong> object, dot. Pointer, arrow.</p>
+</section>
+
+<section>
+  <h2>8. Try this - exam-style question</h2>
+  <p>What is printed by the following C code?</p>
+  <pre>struct node A, B;  struct node *q;
+A.data = 7;  B.data = 3;
+q = &amp;A;  q-&gt;data = q-&gt;data + B.data;
+q = &amp;B;  (*q).data = 10;
+printf("%d %d", A.data, B.data);</pre>
+  <p>(A) 7 3 &nbsp;&nbsp; (B) 10 3 &nbsp;&nbsp; (C) 10 10 &nbsp;&nbsp; (D) 7 10</p>
+  <details><summary>Show the step-by-step trace</summary>
+  <pre>Step 1 - A.data = 7,  B.data = 3
+
+Step 2 - q = &A  ⇒  q points to A
+
+Step 3 - q->data = q->data + B.data
+               = 7 + 3
+               = 10   ⇒   A.data becomes 10
+
+Step 4 - q = &B  ⇒  q points to B
+
+Step 5 - (*q).data = 10   ⇒   B.data becomes 10
+
+Step 6 - printf prints A.data and B.data  ⇒  10 10</pre>
+  <p>&rarr; <strong>Answer: (C) 10 10.</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>9. Pause and try</h2>
+
+  <h3>Question 1</h3>
+  <p>What is the difference between <code>struct node x;</code> and <code>struct node *p;</code>?</p>
+  <details><summary>Show the answer</summary>
+  <p><code>struct node x;</code> creates a whole node (both <code>data</code> and <code>next</code> exist in memory).</p>
+  <p><code>struct node *p;</code> creates only a variable that can hold the <em>address</em> of a node. No node is created.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>Why must a node's <code>next</code> member be declared as <code>struct node *next;</code> instead of <code>node *next;</code>?</p>
+  <details><summary>Show the answer</summary>
+  <p>Because inside the struct definition, the name <code>node</code> is not yet a complete type - only <code>struct node</code> is. Unless you use <code>typedef</code>, you must write <code>struct node *next;</code>.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>If <code>p</code> is a pointer to a node, what is <code>p-&gt;data</code> the same as?</p>
+  <details><summary>Show the answer</summary>
+  <p><code>(*p).data</code>. First dereference <code>p</code> to get the node, then take its <code>data</code>.</p>
+  </details>
+
+  <h3>Question 4</h3>
+  <p>Why does the compiler pad <code>struct node</code> to 16 bytes when its members add to 12?</p>
+  <details><summary>Show the answer</summary>
+  <p>So the 8-byte pointer starts at a multiple of 8 - that makes memory accesses aligned and faster. The compiler inserts 4 bytes of padding after the <code>int</code>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>A <strong>data structure</strong> is a container for data.</li>
+    <li>A <strong>linked list</strong> is a chain of nodes, each with <code>data</code> and a pointer to the next, starting from <code>head</code> and ending at <code>NULL</code>.</li>
+    <li>In C, a node is a <strong>self-referential struct</strong>.</li>
+    <li><code>struct node x</code> creates a node; <code>struct node *p</code> only holds an address.</li>
+    <li><code>malloc(sizeof(...))</code> returns a new block from the heap; check for <code>NULL</code>.</li>
+    <li>Access: node → <code>x.data</code>; pointer → <code>p-&gt;data</code> (same as <code>(*p).data</code>).</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Draw the memory picture for a 3-node list with data 4, 9 and 2, at addresses of your choice.<br>
+     (b) Find <code>sizeof</code> of a struct with a <code>char</code>, an <code>int</code> and a pointer, on your own machine, and explain the padding.</p>
+  <details><summary>Check your answers</summary>
+  <p><strong>(a)</strong> For example:</p>
+  <ul>
+    <li><code>head = 2000</code></li>
+    <li>Node 1 at 2000: <code>data = 4, next = 4000</code></li>
+    <li>Node 2 at 4000: <code>data = 9, next = 3000</code></li>
+    <li>Node 3 at 3000: <code>data = 2, next = NULL</code></li>
+  </ul>
+  <p>The key point is that the addresses do not need to be consecutive - each node's <code>next</code> stores the address of the following one.</p>
+  <p><strong>(b)</strong> On a typical 64-bit machine:</p>
+  <ul>
+    <li><code>char</code>: 1 byte</li>
+    <li>3 bytes of padding (so the <code>int</code> starts at a multiple of 4)</li>
+    <li><code>int</code>: 4 bytes</li>
+    <li>pointer: 8 bytes</li>
+    <li>total: <strong>16 bytes</strong></li>
+  </ul>
+  <p>The padding keeps each member aligned to its natural boundary, which makes CPU access faster.</p>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "A data structure is:",
+      options: ["A way of organising data - a container for data", "A programming language", "A type of CPU"], answer: 1 },
+    { q: "Which of these is like a pile of plates?",
+      options: ["A stack", "A queue", "A tree"], answer: 1 },
+    { q: "Which of these is like a ticket line?",
+      options: ["A queue", "A stack", "An array"], answer: 1 },
+    { q: "Which of these is like a company's org chart?",
+      options: ["A tree", "A stack", "A queue"], answer: 1 },
+    { q: "A node in a linked list has:",
+      options: ["Data and a pointer to the next node", "Only data", "Only a pointer"], answer: 1 },
+    { q: "The pointer that points to the first node is called:",
+      options: ["head", "tail", "next"], answer: 1 },
+    { q: "The last node's next pointer is:",
+      options: ["NULL", "head", "0"], answer: 1,
+      why: "NULL means 'points to nothing'. It is not a node with 0 in it." },
+    { q: "Walking a list from head, following each next, is called:",
+      options: ["Traversing the list", "Sorting the list", "Deleting the list"], answer: 1 },
+    { q: "In an array, the items are:",
+      options: ["Side by side in memory", "Scattered anywhere in memory", "Stored only on disk"], answer: 1 },
+    { q: "Linked-list nodes in memory:",
+      options: ["Can be anywhere - they are scattered", "Are always side by side", "Must be at the start of RAM"], answer: 1 },
+    { q: "If head = 1000 and the engine is at 1000, engine's next = 3400, and Passengers is at 3400, then:",
+      options: ["Passengers is reached by following the next pointer 3400", "Passengers is next to the engine in memory", "Passengers cannot be reached"], answer: 1 },
+    { q: "Losing the head pointer means:",
+      options: ["You lose the whole list", "Only the first node is lost", "The list sorts itself"], answer: 1 },
+    { q: "NULL in a linked list is:",
+      options: ["A special value meaning 'no node'", "A node holding the value 0", "The same as head"], answer: 1 },
+    { q: "A node in C is written as:",
+      options: ["A struct with data and a pointer to the same struct type", "A plain int", "An array"], answer: 1 },
+    { q: "A struct that contains a pointer to its own type is called:",
+      options: ["A self-referential structure", "A union", "An array of structs"], answer: 1 },
+    { q: "Inside the struct definition, the next pointer must be written as:",
+      options: ["struct node *next;", "node *next;", "int *next;"], answer: 1,
+      why: "The name 'node' alone is not yet a type - unless you use typedef." },
+    { q: "struct node x; creates:",
+      options: ["A whole node, with space for data and next", "Only a variable that can hold an address", "A pointer"], answer: 1 },
+    { q: "struct node *p; creates:",
+      options: ["Only a variable that can hold an address", "A whole node", "Two nodes"], answer: 1,
+      why: "Declaring a pointer gives you a place to store an address - not the node itself." },
+    { q: "malloc stands for:",
+      options: ["Memory allocation", "Machine allocation", "Multiple allocation"], answer: 1 },
+    { q: "malloc asks for memory from:",
+      options: ["The heap", "The stack", "The CPU registers"], answer: 1 },
+    { q: "sizeof(int) is typically:",
+      options: ["4 bytes", "8 bytes", "1 byte"], answer: 1 },
+    { q: "sizeof(struct Point) where struct Point has two ints is:",
+      options: ["8 bytes", "4 bytes", "16 bytes"], answer: 1,
+      why: "4 + 4 = 8." },
+    { q: "sizeof(struct node) on a 64-bit machine is typically:",
+      options: ["16 bytes (padded from 12)", "12 bytes exactly", "4 bytes"], answer: 1,
+      why: "4 (int) + 8 (pointer) = 12, padded to 16 so the pointer starts at a multiple of 8." },
+    { q: "If malloc runs out of memory, it returns:",
+      options: ["NULL", "0", "-1"], answer: 1 },
+    { q: "To access a member of a node when you have the node itself, use:",
+      options: ["A dot: x.data", "An arrow: x->data", "Square brackets: x[data]"], answer: 1 },
+    { q: "To access a member of a node when you have a pointer to it, use:",
+      options: ["An arrow: p->data", "A dot: p.data", "Star: *p"], answer: 1 },
+    { q: "p->data is the same as:",
+      options: ["(*p).data", "*(p.data)", "&p.data"], answer: 1 },
+    { q: "Why do we need brackets in (*p).data?",
+      options: ["Because . has higher priority than *", "Because * is always written in brackets", "Because p must be dereferenced twice"], answer: 1 },
+    { q: "Writing *p.data means:",
+      options: ["*(p.data) - wrong, because p is just an address", "(*p).data", "The same as p->data"], answer: 1 },
+    { q: "In the trace with B at address 5000 and q = &B, then q->data = 99:",
+      options: ["B.data becomes 99", "B's address becomes 99", "q becomes 99"], answer: 1 },
+    { q: "A = 7, B = 3; q = &A; q->data = q->data + B.data; q = &B; (*q).data = 10; Then A.data and B.data are:",
+      options: ["10 and 10", "7 and 3", "10 and 3", "7 and 10"], answer: 1 },
+    { q: "The last node in a linked list is identified by:",
+      options: ["Its next pointer being NULL", "Its data being 0", "Its address being 0"], answer: 1 },
+    { q: "Which is NOT a data structure?",
+      options: ["A variable", "A stack", "A queue"], answer: 1 },
+    { q: "Which of these stores items side by side in memory?",
+      options: ["An array", "A linked list", "A tree"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
