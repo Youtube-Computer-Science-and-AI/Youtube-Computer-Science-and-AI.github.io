@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Computer Networks - Lecture 2</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Computer Networks</a></p>
+<h1>Lecture 2: IP Addressing - Headers, IP vs MAC, and Classful Addressing</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Open the terminal on your laptop and type <code>ifconfig</code> (or <code>ipconfig</code> on Windows). Somewhere in the output you will see a line like:</p>
+  <pre>inet 192.168.1.5</pre>
+  <p>That is four numbers separated by dots - your <strong>IP address</strong>. But what do these numbers mean? Who decides them? And how does a router know which network your computer belongs to?</p>
+  <p>Today we will answer these questions. We will see:</p>
+  <ul>
+    <li>Why data gets wrapped in headers</li>
+    <li>What an IP address really is</li>
+    <li>How it differs from a MAC address</li>
+    <li>How it splits into a <strong>network part</strong> and a <strong>host part</strong></li>
+    <li>The five classes of classful addressing</li>
+  </ul>
+  <p>At the end, you will be able to find the class and the network ID of any address in seconds.</p>
+</section>
+
+<section>
+  <h2>1. Layers and headers</h2>
+  <p>Data passes down through several layers, and each layer adds its own <strong>header</strong> in front of it. A header is extra information - <em>metadata</em> - that the same layer on the other side reads.</p>
+  <p>Suppose you open a video on YouTube. Your browser's request is the data:</p>
+  <ul>
+    <li>The <strong>application layer</strong> (HTTP) adds its header, which says what you are asking for.</li>
+    <li>The <strong>transport layer</strong> (TCP) adds a header with <strong>port numbers</strong> (such as port 443 for HTTPS) and <strong>sequence numbers</strong>.</li>
+    <li>The <strong>network layer</strong> (IP) adds the <strong>source and destination IP addresses</strong>.</li>
+    <li>The <strong>link layer</strong> (Ethernet or Wi-Fi) adds the <strong>MAC addresses</strong>.</li>
+  </ul>
+  <p>This wrapping is called <strong>encapsulation</strong>. Why do we bother? Because the receiver unwraps the message layer by layer, and each header tells that layer exactly what to do. It also makes problems easy to trace, because the information for every layer is right there.</p>
+  <p><strong>Trap:</strong> IP is a <em>protocol</em>, not a layer. It works <em>at</em> the network layer.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 340" role="img" aria-label="Encapsulation: each layer adds its header in front of the data" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Encapsulation: each layer adds its header in front of the data</text>
+
+      <text x="60" y="76" font-size="13" fill="#000">Data</text>
+      <rect x="640" y="55" width="240" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="760" y="76" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">data</text>
+
+      <text x="60" y="126" font-size="13" fill="#000">Application (HTTP)</text>
+      <rect x="540" y="105" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="590" y="126" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">HTTP</text>
+      <rect x="640" y="105" width="240" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="760" y="126" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">data</text>
+
+      <text x="60" y="176" font-size="13" fill="#000">Transport (TCP)</text>
+      <rect x="440" y="155" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="490" y="176" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">TCP</text>
+      <rect x="540" y="155" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="590" y="176" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">HTTP</text>
+      <rect x="640" y="155" width="240" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="760" y="176" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">data</text>
+
+      <text x="60" y="226" font-size="13" fill="#000">Network (IP)</text>
+      <rect x="340" y="205" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="390" y="226" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">IP</text>
+      <rect x="440" y="205" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="490" y="226" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">TCP</text>
+      <rect x="540" y="205" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="590" y="226" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">HTTP</text>
+      <rect x="640" y="205" width="240" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="760" y="226" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">data</text>
+
+      <text x="60" y="276" font-size="13" fill="#000">Link (Ethernet / Wi-Fi)</text>
+      <rect x="240" y="255" width="100" height="40" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="290" y="276" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Eth</text>
+      <rect x="340" y="255" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="390" y="276" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">IP</text>
+      <rect x="440" y="255" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="490" y="276" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">TCP</text>
+      <rect x="540" y="255" width="100" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="590" y="276" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">HTTP</text>
+      <rect x="640" y="255" width="240" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="760" y="276" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">data</text>
+
+      <text x="480" y="330" text-anchor="middle" font-size="13" fill="#000">IP = a protocol (it works at the network layer) - not the layer itself</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - Encapsulation: each layer prepends its own header. The receiver unwraps them layer by layer.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. What is an IP address?</h2>
+  <p>Every device connected to the Internet gets an address that is unique on its network. That is its <strong>IP address</strong> (internetwork address).</p>
+  <p>In IPv4, the address is a <strong>32-bit number</strong>. We split it into four groups of 8 bits, called <strong>octets</strong> (one byte each), and write each octet in decimal with dots between them.</p>
+  <p>Let us convert one address:</p>
+  <ul>
+    <li>First octet: <code>1000 0000</code> → weights 128, 64, 32, 16, 8, 4, 2, 1 → only the 128 bit is on → <strong>128</strong></li>
+    <li>Second octet: <code>0000 1011</code> → 8 + 2 + 1 = <strong>11</strong></li>
+    <li>Third octet: <code>0000 0011</code> → 2 + 1 = <strong>3</strong></li>
+    <li>Fourth octet: <code>0001 1111</code> → 16 + 8 + 4 + 2 + 1 = <strong>31</strong></li>
+  </ul>
+  <p>So the address is <strong>128.11.3.31</strong>.</p>
+  <p>Each octet ranges from <strong>0 to 255</strong>, because 8 bits hold 2<sup>8</sup> = 256 values.</p>
+  <p>IPv6 - the newer version - uses <strong>128 bits</strong> instead of 32.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="128.11.3.31: four octets, each 8 bits converted to decimal" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="15" fill="#000">IPv4 = 32 bits = 4 octets, written in dotted decimal</text>
+
+      <g font-family="monospace" font-size="15" fill="#000" text-anchor="middle">
+        <rect x="40" y="55" width="220" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="150" y="76" dominant-baseline="central">1000 0000</text>
+        <rect x="270" y="55" width="220" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="380" y="76" dominant-baseline="central">0000 1011</text>
+        <rect x="500" y="55" width="220" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="610" y="76" dominant-baseline="central">0000 0011</text>
+        <rect x="730" y="55" width="220" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="840" y="76" dominant-baseline="central">0001 1111</text>
+
+        <text x="150" y="115" text-anchor="middle" font-size="13" fill="#000">128</text>
+        <text x="380" y="115" text-anchor="middle" font-size="13" fill="#000">8 + 2 + 1 = 11</text>
+        <text x="610" y="115" text-anchor="middle" font-size="13" fill="#000">2 + 1 = 3</text>
+        <text x="840" y="115" text-anchor="middle" font-size="13" fill="#000">16 + 8 + 4 + 2 + 1 = 31</text>
+
+        <text x="150" y="165" text-anchor="middle" font-size="20" fill="#000">128</text>
+        <text x="380" y="165" text-anchor="middle" font-size="20" fill="#000">11</text>
+        <text x="610" y="165" text-anchor="middle" font-size="20" fill="#000">3</text>
+        <text x="840" y="165" text-anchor="middle" font-size="20" fill="#000">31</text>
+      </g>
+
+      <rect x="255" y="200" width="450" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="480" y="228" text-anchor="middle" dominant-baseline="central" font-size="22" font-family="monospace" fill="#000">128.11.3.31</text>
+
+      <text x="480" y="282" text-anchor="middle" font-size="13" fill="#000">each octet: 0 … 255 (2⁸ = 256 values)   ·   IPv6 uses 128 bits</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Converting the 32-bit address to dotted decimal: 128.11.3.31.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. Try this: binary to dotted decimal</h2>
+  <p>Convert the IPv4 address <code>11000000 . 10101000 . 00000001 . 00000001</code> to dotted-decimal notation.</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Octet 1:  1100 0000  =  128 + 64            = 192
+Octet 2:  1010 1000  =  128 + 32 + 8        = 168
+Octet 3:  0000 0001  =  1                   = 1
+Octet 4:  0000 0001  =  1                   = 1
+
+→  192.168.1.1</pre>
+  <p><strong>Why it matters:</strong> 192.168.1.1 is the most common address for a home Wi-Fi router.</p>
+  </details>
+</section>
+
+<section>
+  <h2>4. IP address vs MAC address</h2>
+  <p>Your device has two kinds of address. Look at the terminal output:</p>
+  <pre>$ ifconfig en0
+en0: flags=8863&lt;UP,BROADCAST,SMART,RUNNING&gt; mtu 1500
+        ether 3c:22:fb:12:ab:cd
+        inet 192.168.1.5 netmask 0xffffff00 broadcast 192.168.1.255
+
+$ route -n get default | grep gateway
+    gateway: 192.168.1.1</pre>
+  <ul>
+    <li>The line starting with <code>ether</code> shows the <strong>MAC address</strong> - a string of hex pairs.</li>
+    <li>The line starting with <code>inet</code> shows the <strong>IP address</strong> - <code>192.168.1.5</code>.</li>
+    <li>The gateway is your router - <code>192.168.1.1</code>.</li>
+  </ul>
+  <ul>
+    <li>The <strong>MAC address</strong> is the <strong>physical</strong> address. It is burned into the network card by the manufacturer.</li>
+    <li>The <strong>IP address</strong> is a <strong>logical</strong> address. It is given to your connection, usually by the router.</li>
+  </ul>
+  <p>When you carry your laptop from home to a coffee shop, the <strong>MAC address stays the same</strong>, but the <strong>IP address changes</strong>.</p>
+  <p><strong>Analogy:</strong> the MAC address is like your Aadhaar number - it stays with you. The IP address is like your current postal address - it changes when you move.</p>
+  <p><strong>Precise note:</strong> modern phones and laptops can show a randomised MAC address on Wi-Fi for privacy, but the <em>built-in</em> MAC address of the card does not change.</p>
+  <p>Two devices on the same network <strong>cannot</strong> have the same IP address. That situation is an <strong>IP conflict</strong>, and one of the two devices stops working.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="MAC address is physical and permanent, IP address is logical and changes with the network" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="15" fill="#000">Two kinds of address on every device</text>
+
+      <rect x="30" y="50" width="440" height="230" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="250" y="82" text-anchor="middle" font-size="17" fill="#000">MAC address</text>
+      <text x="250" y="115" text-anchor="middle" font-size="14" fill="#000">physical address</text>
+      <text x="250" y="145" text-anchor="middle" font-size="13" fill="#000">burned into the network card</text>
+      <text x="250" y="175" text-anchor="middle" font-size="13" fill="#000">stays the same everywhere</text>
+      <rect x="90" y="195" width="320" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="250" y="216" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">3c:22:fb:12:ab:cd</text>
+      <text x="250" y="262" text-anchor="middle" font-size="13" fill="#000">like your Aadhaar number</text>
+
+      <rect x="490" y="50" width="440" height="230" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="710" y="82" text-anchor="middle" font-size="17" fill="#000">IP address</text>
+      <text x="710" y="115" text-anchor="middle" font-size="14" fill="#000">logical address</text>
+      <text x="710" y="145" text-anchor="middle" font-size="13" fill="#000">given to your connection</text>
+      <text x="710" y="175" text-anchor="middle" font-size="13" fill="#000">changes when you change network</text>
+      <rect x="550" y="195" width="320" height="42" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="710" y="216" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">192.168.1.5</text>
+      <text x="710" y="262" text-anchor="middle" font-size="13" fill="#000">like your postal address</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - MAC: physical, permanent. IP: logical, changes with the network.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>5. Network ID and host ID</h2>
+  <p>An IP address has two parts:</p>
+  <ul>
+    <li>The first <strong>n bits</strong> are the <strong>prefix</strong>, which is the <strong>network ID</strong> - they say <em>which network</em> the address belongs to.</li>
+    <li>The remaining <strong>32 − n bits</strong> are the <strong>suffix</strong>, which is the <strong>host ID</strong> - they say <em>which device</em> inside that network it is.</li>
+  </ul>
+  <p>It is like a phone number: the first digits give the city, the rest give the house.</p>
+  <p>Routers on the Internet mostly look only at the <strong>network part</strong>, so they can send the packet toward the right network.</p>
+  <p>How big is <code>n</code>? There are two schemes:</p>
+  <ul>
+    <li><strong>Classful addressing</strong> - <code>n</code> is fixed by the class of the address: 8, 16 or 24.</li>
+    <li><strong>Classless addressing (CIDR)</strong> - <code>n</code> can be anything, written after a slash, like <code>/20</code>.</li>
+  </ul>
+  <p>Today we cover classful addressing. CIDR comes next.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 220" role="img" aria-label="An IP address splits into an n-bit network ID prefix and a (32 minus n)-bit host ID suffix" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="15" fill="#000">An IP address = network ID (prefix) + host ID (suffix)</text>
+
+      <rect x="80" y="70" width="380" height="70" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="270" y="98" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">network ID (prefix)</text>
+      <text x="270" y="122" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">n bits</text>
+
+      <rect x="460" y="70" width="420" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="670" y="98" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">host ID (suffix)</text>
+      <text x="670" y="122" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">32 − n bits</text>
+
+      <line x1="80" y1="165" x2="880" y2="165" stroke="#000" stroke-width="1.5"/>
+      <line x1="80" y1="160" x2="80" y2="170" stroke="#000" stroke-width="1.5"/>
+      <line x1="880" y1="160" x2="880" y2="170" stroke="#000" stroke-width="1.5"/>
+      <text x="480" y="160" text-anchor="middle" font-size="12" fill="#000">32 bits total</text>
+
+      <text x="480" y="205" text-anchor="middle" font-size="13" fill="#000">routers mostly look only at the network part · classful: n = 8, 16 or 24 · CIDR: any n, written /n</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - An IP address is split into a network ID (prefix) and a host ID (suffix).</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>6. Five classes by the first bits</h2>
+  <p>Classful addressing splits all 2<sup>32</sup> addresses into five classes, using the first few bits:</p>
+
+  <table class="tt">
+    <tr><th>Class</th><th>Leading bits</th><th>First octet</th><th>Share</th></tr>
+    <tr><td>A</td><td class="mono">0 _ _ _ _ _ _ _</td><td>0 – 127</td><td>1/2</td></tr>
+    <tr><td>B</td><td class="mono">1 0 _ _ _ _ _ _</td><td>128 – 191</td><td>1/4</td></tr>
+    <tr><td>C</td><td class="mono">1 1 0 _ _ _ _ _</td><td>192 – 223</td><td>1/8</td></tr>
+    <tr><td>D</td><td class="mono">1 1 1 0 _ _ _ _</td><td>224 – 239</td><td>1/16</td></tr>
+    <tr><td>E</td><td class="mono">1 1 1 1 _ _ _ _</td><td>240 – 255</td><td>1/16</td></tr>
+  </table>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 220" role="img" aria-label="The 0 to 255 first-octet space split into classes A, B, C, D and E" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="15" fill="#000">The first-octet space, 0 to 255</text>
+
+      <rect x="80" y="60" width="400" height="70" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="280" y="88" text-anchor="middle" dominant-baseline="central" font-size="17" fill="#000">A</text>
+      <text x="280" y="112" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">0 – 127  (1/2)</text>
+
+      <rect x="480" y="60" width="200" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="580" y="88" text-anchor="middle" dominant-baseline="central" font-size="17" fill="#000">B</text>
+      <text x="580" y="112" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#000">128 – 191 (1/4)</text>
+
+      <rect x="680" y="60" width="100" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="730" y="88" text-anchor="middle" dominant-baseline="central" font-size="17" fill="#000">C</text>
+      <text x="730" y="112" text-anchor="middle" dominant-baseline="central" font-size="10" fill="#000">192 – 223</text>
+
+      <rect x="780" y="60" width="50" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="805" y="88" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">D</text>
+      <text x="805" y="112" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#000">224-239</text>
+
+      <rect x="830" y="60" width="50" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="855" y="88" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">E</text>
+      <text x="855" y="112" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#000">240-255</text>
+
+      <text x="80" y="160" font-size="12" fill="#000">0</text>
+      <text x="480" y="160" text-anchor="middle" font-size="12" fill="#000">128</text>
+      <text x="680" y="160" text-anchor="middle" font-size="12" fill="#000">192</text>
+      <text x="780" y="160" text-anchor="middle" font-size="12" fill="#000">224</text>
+      <text x="830" y="160" text-anchor="middle" font-size="12" fill="#000">240</text>
+      <text x="880" y="160" text-anchor="middle" font-size="12" fill="#000">255</text>
+
+      <text x="480" y="200" text-anchor="middle" font-size="13" fill="#000">remember:  0,  10,  110,  1110,  1111</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - The first-octet space 0–255, split into the five classes.</figcaption>
+  </figure>
+
+  <p><strong>GATE tip:</strong> do not just memorise the decimal ranges. Remember the leading bits instead - <code>0</code>, <code>10</code>, <code>110</code>, <code>1110</code>, <code>1111</code>. If the question gives the address in binary, you can name the class from the first few bits instantly.</p>
+</section>
+
+<section>
+  <h2>7. Class A</h2>
+  <ul>
+    <li>First bit is <strong>0</strong>.</li>
+    <li>Smallest first octet: <code>0000 0000</code> = <strong>0</strong>. Largest: <code>0111 1111</code> = <strong>127</strong>.</li>
+    <li>Range: <strong>0.0.0.0 – 127.255.255.255</strong>.</li>
+    <li>Network part: 8 bits. Host part: 24 bits. Mask: <strong>255.0.0.0</strong> (<code>/8</code>).</li>
+    <li>Networks: 2<sup>7</sup> = <strong>128</strong>. But network 0 is reserved and network 127 is the <strong>loopback</strong> (e.g. 127.0.0.1 - your own computer), so there are <strong>126 usable</strong> networks.</li>
+    <li>Addresses per network: 2<sup>24</sup> = <strong>16,777,216</strong>.</li>
+    <li>Usable hosts: 2<sup>24</sup> − 2 = <strong>16,777,214</strong>.</li>
+  </ul>
+  <p>That is why class A was meant for giants - the big internet service providers.</p>
+</section>
+
+<section>
+  <h2>8. Class B</h2>
+  <ul>
+    <li>First bits are <strong>10</strong>.</li>
+    <li>Smallest first octet: <code>1000 0000</code> = <strong>128</strong>. Largest: <code>1011 1111</code> = 128 + 63 = <strong>191</strong>.</li>
+    <li>Range: <strong>128.0.0.0 – 191.255.255.255</strong>.</li>
+    <li>Network part: 16 bits. Host part: 16 bits. Mask: <strong>255.255.0.0</strong> (<code>/16</code>).</li>
+    <li>Networks: 2<sup>14</sup> = <strong>16,384</strong>.</li>
+    <li>Addresses per network: 2<sup>16</sup> = <strong>65,536</strong>.</li>
+    <li>Usable hosts: 2<sup>16</sup> − 2 = <strong>65,534</strong>.</li>
+  </ul>
+  <p>Class B was meant for medium-sized networks, the kind that were once given to universities.</p>
+</section>
+
+<section>
+  <h2>9. Class C</h2>
+  <ul>
+    <li>First bits are <strong>110</strong>.</li>
+    <li>Smallest first octet: <code>1100 0000</code> = <strong>192</strong>. Largest: <code>1101 1111</code> = 192 + 31 = <strong>223</strong>.</li>
+    <li>Range: <strong>192.0.0.0 – 223.255.255.255</strong>.</li>
+    <li>Network part: 24 bits. Host part: 8 bits. Mask: <strong>255.255.255.0</strong> (<code>/24</code>).</li>
+    <li>Networks: 2<sup>21</sup> = <strong>2,097,152</strong>.</li>
+    <li>Addresses per network: 2<sup>8</sup> = <strong>256</strong>.</li>
+    <li>Usable hosts: 2<sup>8</sup> − 2 = <strong>254</strong>.</li>
+  </ul>
+  <p>Your home network - <code>192.168.1.x</code> with mask 255.255.255.0 - looks exactly like this.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="32-bit address split into network and host bits for classes A, B and C" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="15" fill="#000">Network bits vs host bits (32-bit address)</text>
+
+      <text x="40" y="95" font-size="14" fill="#000">A</text>
+      <rect x="80" y="70" width="200" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="180" y="95" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">8 bits net</text>
+      <rect x="280" y="70" width="600" height="50" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="580" y="95" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">24 bits host</text>
+      <text x="900" y="95" font-size="13" fill="#000">/8</text>
+
+      <text x="40" y="170" font-size="14" fill="#000">B</text>
+      <rect x="80" y="145" width="400" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="280" y="170" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">16 bits net</text>
+      <rect x="480" y="145" width="400" height="50" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="680" y="170" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">16 bits host</text>
+      <text x="900" y="170" font-size="13" fill="#000">/16</text>
+
+      <text x="40" y="245" font-size="14" fill="#000">C</text>
+      <rect x="80" y="220" width="600" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="380" y="245" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">24 bits net</text>
+      <rect x="680" y="220" width="200" height="50" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="780" y="245" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">8 bits host</text>
+      <text x="900" y="245" font-size="13" fill="#000">/24</text>
+
+      <text x="480" y="295" text-anchor="middle" font-size="13" fill="#000">usable hosts = 2^(host bits) − 2  (drop network address and broadcast)</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> - Network and host bits for classes A, B and C, and the default masks.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>10. Classes D and E</h2>
+  <p><strong>Class D</strong> starts with <code>1110</code>. First octet <strong>224 – 239</strong>, range <strong>224.0.0.0 – 239.255.255.255</strong>.</p>
+  <ul>
+    <li>It is not split into a network part and a host part.</li>
+    <li>It is used for <strong>multicast</strong> - one sender, a whole group of receivers.</li>
+    <li>It is actively used: the routing protocol OSPF sends its updates to <strong>224.0.0.5</strong>.</li>
+  </ul>
+  <p><strong>Class E</strong> starts with <code>1111</code>. First octet <strong>240 – 255</strong>, range <strong>240.0.0.0 – 255.255.255.255</strong>.</p>
+  <ul>
+    <li>It is <strong>reserved</strong> for experiments and future use, and not given to normal hosts.</li>
+  </ul>
+  <p><strong>Correction to keep in mind:</strong> class D is <em>not</em> just reserved - it is multicast. Class E is the truly reserved one.</p>
+
+  <h3>Full picture</h3>
+  <table class="tt">
+    <tr><th>Class</th><th>Bits</th><th>First octet</th><th>Range</th><th>Use</th></tr>
+    <tr><td>A</td><td class="mono">0</td><td>0 – 127</td><td>0.0.0.0 – 127.255.255.255</td><td>unicast, /8</td></tr>
+    <tr><td>B</td><td class="mono">10</td><td>128 – 191</td><td>128.0.0.0 – 191.255.255.255</td><td>unicast, /16</td></tr>
+    <tr><td>C</td><td class="mono">110</td><td>192 – 223</td><td>192.0.0.0 – 223.255.255.255</td><td>unicast, /24</td></tr>
+    <tr><td>D</td><td class="mono">1110</td><td>224 – 239</td><td>224.0.0.0 – 239.255.255.255</td><td>multicast</td></tr>
+    <tr><td>E</td><td class="mono">1111</td><td>240 – 255</td><td>240.0.0.0 – 255.255.255.255</td><td>reserved</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>11. Finding the class and network ID</h2>
+  <p><strong>Rule:</strong> the network ID keeps the network bits and sets every host bit to <strong>0</strong>.</p>
+  <p>Two examples:</p>
+  <ul>
+    <li><strong>193.14.56.22</strong> - first octet 193 lies between 192 and 223 → <strong>class C</strong>. Class C keeps 3 octets, so the host part <code>22</code> becomes 0. Network ID = <strong>193.14.56.0</strong>.</li>
+    <li><strong>23.56.7.91</strong> - first octet 23 lies between 0 and 127 → <strong>class A</strong>. Class A keeps 1 octet, so <code>56.7.91</code> becomes <code>0.0.0</code>. Network ID = <strong>23.0.0.0</strong>.</li>
+  </ul>
+  <p><strong>Remember exactly:</strong> A → keep 1 octet, B → keep 2, C → keep 3.</p>
+</section>
+
+<section>
+  <h2>12. Try these</h2>
+  <p>Find the class and the network ID of:</p>
+  <ol type="i">
+    <li>150.22.33.44</li>
+    <li>200.10.20.30</li>
+    <li>180.5.10.2</li>
+    <li>10.0.0.1</li>
+  </ol>
+  <details><summary>Show the step-by-step answers</summary>
+  <pre>(i)   150.22.33.44
+      150 ∈ 128–191  →  class B  →  keep 2 octets  →  network ID 150.22.0.0
+
+(ii)  200.10.20.30
+      200 ∈ 192–223  →  class C  →  keep 3 octets  →  network ID 200.10.20.0
+
+(iii) 180.5.10.2
+      180 ∈ 128–191  →  class B  →  keep 2 octets  →  network ID 180.5.0.0
+
+(iv)  10.0.0.1
+      10 ∈ 0–127     →  class A  →  keep 1 octet   →  network ID 10.0.0.0</pre>
+  <p><strong>Same two steps every time:</strong> the first octet gives the class; the class tells us how many octets to keep.</p>
+  </details>
+</section>
+
+<section>
+  <h2>13. GATE-style question</h2>
+  <p>A host has the IPv4 address <code>11000001 00001110 00111000 00010110</code> (classful addressing). Its network ID and the maximum number of usable hosts in its network are:</p>
+  <p>(A) 193.14.0.0, 65534 &nbsp;&nbsp; (B) 193.14.56.0, 256<br>
+     (C) 193.14.56.0, 254 &nbsp;&nbsp; (D) 193.0.0.0, 254</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - class from the first bits
+   starts 110  →  class C  →  keep 3 octets
+
+Step 2 - convert each octet
+   1100 0001 = 128 + 64 + 1        = 193
+   0000 1110 = 8 + 4 + 2           = 14
+   0011 1000 = 32 + 16 + 8         = 56
+   0001 0110 = 16 + 4 + 2          = 22
+   address = 193.14.56.22
+
+Step 3 - network ID
+   class C keeps 3 octets  →  193.14.56.0
+
+Step 4 - usable hosts
+   class C has 8 host bits  →  2⁸ − 2 = 254</pre>
+  <p>&rarr; <strong>Answer: (C) 193.14.56.0, 254.</strong></p>
+  <p><strong>Trap:</strong> option (B) 256 is the number of addresses, not the number of <em>usable hosts</em>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>14. Pause and try</h2>
+
+  <h3>Question 1</h3>
+  <p>What does a header contain, and who reads it?</p>
+  <details><summary>Show the answer</summary>
+  <p>A header is <strong>metadata</strong> added by one layer. It is read by the <strong>same layer on the receiving machine</strong>.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>Which layer adds port numbers? Which layer adds IP addresses? Which layer adds MAC addresses?</p>
+  <details><summary>Show the answer</summary>
+  <ul>
+    <li>Transport layer (TCP) → port numbers, sequence numbers</li>
+    <li>Network layer (IP) → source and destination IP addresses</li>
+    <li>Link layer (Ethernet / Wi-Fi) → MAC addresses</li>
+  </ul>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>Why does a laptop's IP address change when it moves from home to a coffee shop, but its MAC address does not?</p>
+  <details><summary>Show the answer</summary>
+  <p>The <strong>MAC</strong> is burned into the network card by the manufacturer - it is the device's physical identity. The <strong>IP</strong> is a logical address given to the <em>connection</em>, usually by the router - so it changes with the network.</p>
+  </details>
+
+  <h3>Question 4</h3>
+  <p>What is the difference between class A's network portion and class C's?</p>
+  <details><summary>Show the answer</summary>
+  <p>Class A: 8 network bits, 24 host bits (mask 255.0.0.0, /8).</p>
+  <p>Class C: 24 network bits, 8 host bits (mask 255.255.255.0, /24).</p>
+  </details>
+
+  <h3>Question 5</h3>
+  <p>Why is the number of usable hosts <code>2<sup>h</sup> − 2</code> and not just <code>2<sup>h</sup></code>?</p>
+  <details><summary>Show the answer</summary>
+  <p>Two addresses in every network are reserved: the <strong>all-zeros host</strong> (the network address) and the <strong>all-ones host</strong> (the broadcast address). So we subtract 2.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>Each layer adds a <strong>header</strong>; the receiver unwraps them in order (encapsulation).</li>
+    <li>IPv4 = <strong>32 bits</strong> = 4 octets, written in dotted decimal. Each octet ranges 0–255.</li>
+    <li><strong>IP</strong> is logical (per connection); <strong>MAC</strong> is physical (on the NIC).</li>
+    <li>An address = <strong>network ID + host ID</strong>.</li>
+    <li>Classful leading bits: A <code>0</code>, B <code>10</code>, C <code>110</code>, D <code>1110</code> (multicast), E <code>1111</code> (reserved).</li>
+    <li>Network ID: <strong>set all host bits to 0</strong>. A keeps 1 octet, B keeps 2, C keeps 3.</li>
+    <li>Usable hosts = 2<sup>h</sup> − 2.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Convert <code>10101100 00010000 00000001 00001010</code> to dotted decimal, find its class, and its network ID.<br>
+     (b) List the usable host count for class A, B and C.<br>
+     (c) Explain why class D is not "reserved" - what is it actually used for?</p>
+  <details><summary>Check your answers</summary>
+  <p>(a) <code>1010 1100</code> = 128+32+8+4 = <strong>172</strong>; <code>0001 0000</code> = <strong>16</strong>; <code>0000 0001</code> = <strong>1</strong>; <code>0000 1010</code> = 8+2 = <strong>10</strong>. So the address is <strong>172.16.1.10</strong>. First octet 172 ∈ 128–191 → <strong>class B</strong> → network ID = <strong>172.16.0.0</strong>.</p>
+  <p>(b) A: 2<sup>24</sup> − 2 = <strong>16,777,214</strong>; B: 2<sup>16</sup> − 2 = <strong>65,534</strong>; C: 2<sup>8</sup> − 2 = <strong>254</strong>.</p>
+  <p>(c) Class D (first octet 224–239) is used for <strong>multicast</strong> - one sender to a group of receivers. Example: OSPF uses <code>224.0.0.5</code>. Class E (240–255) is the truly reserved range.</p>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "A header added by a layer is read by:",
+      options: ["The same layer on the receiving machine", "The physical cable", "The router only"], answer: 1 },
+    { q: "The process of wrapping data in headers at each layer is called:",
+      options: ["Encapsulation", "Broadcasting", "Routing"], answer: 1 },
+    { q: "Which layer adds port numbers such as 443?",
+      options: ["Transport (TCP)", "Network (IP)", "Link (Ethernet)"], answer: 1 },
+    { q: "Which layer adds the source and destination IP addresses?",
+      options: ["Network (IP)", "Transport (TCP)", "Application (HTTP)"], answer: 1 },
+    { q: "Which layer adds the MAC addresses?",
+      options: ["Link (Ethernet / Wi-Fi)", "Network (IP)", "Transport (TCP)"], answer: 1 },
+    { q: "IP is:",
+      options: ["A protocol that works at the network layer", "The network layer itself", "A physical address"], answer: 1 },
+    { q: "An IPv4 address is:",
+      options: ["32 bits", "16 bits", "64 bits"], answer: 1 },
+    { q: "An octet is:",
+      options: ["8 bits", "4 bits", "16 bits"], answer: 1 },
+    { q: "An IPv4 address is written as:",
+      options: ["Four octets in dotted decimal", "A single decimal number", "Eight hex digits"], answer: 1 },
+    { q: "Each octet ranges from:",
+      options: ["0 to 255", "0 to 127", "0 to 1023"], answer: 1 },
+    { q: "2⁸ equals:",
+      options: ["256", "128", "512"], answer: 1 },
+    { q: "IPv6 uses how many bits?",
+      options: ["128", "32", "64"], answer: 1 },
+    { q: "1000 0000 in decimal is:",
+      options: ["128", "64", "255"], answer: 1 },
+    { q: "0000 1011 in decimal is:",
+      options: ["11", "13", "3"], answer: 1 },
+    { q: "0001 1111 in decimal is:",
+      options: ["31", "15", "63"], answer: 1 },
+    { q: "1000 0000 . 0000 1011 . 0000 0011 . 0001 1111 is:",
+      options: ["128.11.3.31", "128.11.31.3", "128.3.11.31"], answer: 1 },
+    { q: "1100 0000 . 1010 1000 . 0000 0001 . 0000 0001 is:",
+      options: ["192.168.1.1", "192.168.0.1", "192.168.1.0"], answer: 1 },
+    { q: "1100 0000 in decimal is:",
+      options: ["192", "128", "224"], answer: 1 },
+    { q: "1010 1000 in decimal is:",
+      options: ["168", "128", "184"], answer: 1 },
+    { q: "192.168.1.1 is commonly:",
+      options: ["A home Wi-Fi router", "A multicast address", "A loopback address"], answer: 1 },
+    { q: "The MAC address is:",
+      options: ["Physical, burned into the network card", "Logical, given by the router", "The same as the IP address"], answer: 1 },
+    { q: "The IP address is:",
+      options: ["Logical, given to the connection", "Physical, burned into the card", "Permanent and never changes"], answer: 1 },
+    { q: "When you carry your laptop from home to a coffee shop:",
+      options: ["The MAC stays the same, the IP changes", "Both change", "The IP stays the same, the MAC changes"], answer: 1 },
+    { q: "The analogy for MAC vs IP is:",
+      options: ["MAC ≈ Aadhaar number (stays), IP ≈ postal address (changes)", "MAC ≈ postal address, IP ≈ Aadhaar number", "Both are like Aadhaar numbers"], answer: 1 },
+    { q: "Two devices on the same network with the same IP address cause:",
+      options: ["An IP conflict - one device stops working", "Nothing at all", "A broadcast storm"], answer: 1 },
+    { q: "An IP address is made of:",
+      options: ["A network ID and a host ID", "A MAC ID and a port ID", "A class and a mask"], answer: 1 },
+    { q: "The network part of an IP address is called:",
+      options: ["The prefix", "The suffix", "The mask"], answer: 1 },
+    { q: "The host part of an IP address is called:",
+      options: ["The suffix", "The prefix", "The class"], answer: 1 },
+    { q: "In classful addressing, the number of network bits n is:",
+      options: ["Fixed by the class: 8, 16 or 24", "Always 32", "Chosen freely for each address"], answer: 1 },
+    { q: "In classless (CIDR) addressing, n is:",
+      options: ["Any value, written after a slash like /20", "Always 8", "Always 24"], answer: 1 },
+    { q: "Which class starts with the bit 0?",
+      options: ["Class A", "Class B", "Class C"], answer: 1 },
+    { q: "Which class starts with the bits 10?",
+      options: ["Class B", "Class A", "Class D"], answer: 1 },
+    { q: "Which class starts with the bits 110?",
+      options: ["Class C", "Class B", "Class E"], answer: 1 },
+    { q: "Which class starts with the bits 1110?",
+      options: ["Class D", "Class C", "Class E"], answer: 1 },
+    { q: "Which class starts with the bits 1111?",
+      options: ["Class E", "Class D", "Class A"], answer: 1 },
+    { q: "Class A range is:",
+      options: ["0.0.0.0 – 127.255.255.255", "128.0.0.0 – 191.255.255.255", "192.0.0.0 – 223.255.255.255"], answer: 1 },
+    { q: "Class B range is:",
+      options: ["128.0.0.0 – 191.255.255.255", "0.0.0.0 – 127.255.255.255", "192.0.0.0 – 223.255.255.255"], answer: 1 },
+    { q: "Class C range is:",
+      options: ["192.0.0.0 – 223.255.255.255", "128.0.0.0 – 191.255.255.255", "224.0.0.0 – 239.255.255.255"], answer: 1 },
+    { q: "Class D range is:",
+      options: ["224.0.0.0 – 239.255.255.255", "192.0.0.0 – 223.255.255.255", "240.0.0.0 – 255.255.255.255"], answer: 1 },
+    { q: "Class E range is:",
+      options: ["240.0.0.0 – 255.255.255.255", "224.0.0.0 – 239.255.255.255", "192.0.0.0 – 223.255.255.255"], answer: 1 },
+    { q: "Class A's default mask is:",
+      options: ["255.0.0.0 (/8)", "255.255.0.0 (/16)", "255.255.255.0 (/24)"], answer: 1 },
+    { q: "Class B's default mask is:",
+      options: ["255.255.0.0 (/16)", "255.0.0.0 (/8)", "255.255.255.0 (/24)"], answer: 1 },
+    { q: "Class C's default mask is:",
+      options: ["255.255.255.0 (/24)", "255.255.0.0 (/16)", "255.0.0.0 (/8)"], answer: 1 },
+    { q: "How many class A networks are there in total?",
+      options: ["2⁷ = 128", "2⁸ = 256", "2¹⁶ = 65536"], answer: 1 },
+    { q: "Why are there only 126 usable class A networks?",
+      options: ["Network 0 is reserved and network 127 is loopback", "Because of the mask", "Because class A is too large"], answer: 1 },
+    { q: "The loopback address belongs to:",
+      options: ["Class A, network 127 (e.g. 127.0.0.1)", "Class B, network 128", "Class C, network 192"], answer: 1 },
+    { q: "Class A usable hosts per network is:",
+      options: ["2²⁴ − 2 = 16,777,214", "2²⁴ = 16,777,216", "2²⁴ − 1"], answer: 1 },
+    { q: "Class B usable hosts per network is:",
+      options: ["2¹⁶ − 2 = 65,534", "2¹⁶ = 65,536", "2¹⁶ − 1"], answer: 1 },
+    { q: "Class C usable hosts per network is:",
+      options: ["2⁸ − 2 = 254", "2⁸ = 256", "2⁸ − 1"], answer: 1 },
+    { q: "Why do we subtract 2 from the number of addresses to get usable hosts?",
+      options: ["One address is the network address and one is the broadcast address", "Because of the mask length", "Because two addresses are reserved for routers"], answer: 1 },
+    { q: "Class D is used for:",
+      options: ["Multicast", "Unicast", "Broadcast only"], answer: 1 },
+    { q: "Class E is:",
+      options: ["Reserved / experimental", "Used for multicast", "Used for unicast"], answer: 1 },
+    { q: "Which multicast address does OSPF use?",
+      options: ["224.0.0.5", "127.0.0.1", "255.255.255.255"], answer: 1 },
+    { q: "To find the network ID, you:",
+      options: ["Keep the network bits and set all host bits to 0", "Keep the host bits and set network bits to 0", "Set all bits to 1"], answer: 1 },
+    { q: "For class A, how many octets do you keep for the network ID?",
+      options: ["1", "2", "3"], answer: 1 },
+    { q: "For class B, how many octets do you keep for the network ID?",
+      options: ["2", "1", "3"], answer: 1 },
+    { q: "For class C, how many octets do you keep for the network ID?",
+      options: ["3", "2", "1"], answer: 1 },
+    { q: "193.14.56.22 belongs to:",
+      options: ["Class C, network ID 193.14.56.0", "Class B, network ID 193.14.0.0", "Class A, network ID 193.0.0.0"], answer: 1 },
+    { q: "23.56.7.91 belongs to:",
+      options: ["Class A, network ID 23.0.0.0", "Class B, network ID 23.56.0.0", "Class C, network ID 23.56.7.0"], answer: 1 },
+    { q: "150.22.33.44 belongs to:",
+      options: ["Class B, network ID 150.22.0.0", "Class C, network ID 150.22.33.0", "Class A, network ID 150.0.0.0"], answer: 1 },
+    { q: "200.10.20.30 belongs to:",
+    options: ["Class C, network ID 200.10.20.0", "Class B, network ID 200.10.0.0", "Class A, network ID 200.0.0.0"], answer: 1 },
+    { q: "180.5.10.2 belongs to:",
+      options: ["Class B, network ID 180.5.0.0", "Class C, network ID 180.5.10.0", "Class A, network ID 180.0.0.0"], answer: 1 },
+    { q: "10.0.0.1 belongs to:",
+      options: ["Class A, network ID 10.0.0.0", "Class B, network ID 10.0.0.0", "Class C, network ID 10.0.0.0"], answer: 1 },
+    { q: "GATE: 11000001 00001110 00111000 00010110 is:",
+      options: ["Class C - 193.14.56.0, 254 usable hosts", "Class B - 193.14.0.0, 65534 usable hosts", "Class C - 193.14.56.0, 256 usable hosts"], answer: 1,
+      why: "Starts 110 → class C. Each octet converts to 193.14.56.22. Network ID 193.14.56.0. Usable hosts = 2⁸ − 2 = 254." },
+    { q: "GATE trap: 256 in option (B) is:",
+      options: ["The number of addresses, not usable hosts", "The number of usable hosts", "The network ID"], answer: 1 },
+    { q: "10101100 00010000 00000001 00001010 is:",
+      options: ["172.16.1.10, class B, network ID 172.16.0.0", "172.16.1.10, class C, network ID 172.16.1.0", "172.16.1.10, class A, network ID 172.0.0.0"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
