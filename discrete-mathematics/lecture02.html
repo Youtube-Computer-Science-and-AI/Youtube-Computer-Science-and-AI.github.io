@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discrete Mathematics - Lecture 2</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; max-width: 100%; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .6em; text-align: left; vertical-align: top; }
+    table.tt th { font-weight: bold; }
+    pre { overflow-x: auto; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; Discrete Mathematics</a></p>
+<h1>Discrete Mathematics Lecture 2: Logical Connectives and Truth Tables</h1>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+<h2>Introduction</h2>
+<p>A bank app lets you in if the password is correct <strong>and</strong> the OTP is correct. That small word "and" is a <strong>logical connective</strong>.</p><p>In this lecture: the 8 standard connectives, their truth tables, English translations, necessary and sufficient conditions, precedence, and truth tables of bigger formulas.</p>
+</section>
+
+<section>
+<h2>1. The 8 connectives</h2>
+<p>A <strong>proposition</strong> is a statement that is either true or false. A <strong>connective</strong> (operator) joins propositions into a <strong>compound proposition</strong>.</p><table class="tt"><tr><th>No.</th><th>Name</th><th>Written</th><th>Inputs</th></tr><tr><td>1</td><td>NOT (negation)</td><td>&not;p</td><td>1</td></tr><tr><td>2</td><td>AND (conjunction)</td><td>p &and; q</td><td>2</td></tr><tr><td>3</td><td>OR (disjunction)</td><td>p &or; q</td><td>2</td></tr><tr><td>4</td><td>Exclusive OR (XOR)</td><td>p &oplus; q</td><td>2</td></tr><tr><td>5</td><td>Implication</td><td>p &rarr; q</td><td>2</td></tr><tr><td>6</td><td>Bi-implication</td><td>p &harr; q</td><td>2</td></tr><tr><td>7</td><td>NAND</td><td>p &uarr; q</td><td>2</td></tr><tr><td>8</td><td>NOR</td><td>p &darr; q</td><td>2</td></tr></table><p>T means true and F means false in all tables below.</p>
+</section>
+
+<section>
+<h2>2. NOT</h2>
+<p>NOT flips the truth value. It is also written !p, p&prime; or ~p. In English: "it is not the case that p" or "it is false that p".</p><table class="tt"><tr><th>p</th><th>&not;p</th></tr><tr><td>T</td><td>F</td></tr><tr><td>F</td><td>T</td></tr></table>
+</section>
+
+<section>
+<h2>3. AND</h2>
+<p>p &and; q is true <strong>only when both are true</strong>. Example: a bank locker that needs two keys.</p><table class="tt"><tr><th>p</th><th>q</th><th>p &and; q</th></tr><tr><td>T</td><td>T</td><td>T</td></tr><tr><td>T</td><td>F</td><td>F</td></tr><tr><td>F</td><td>T</td><td>F</td></tr><tr><td>F</td><td>F</td><td>F</td></tr></table><p>In English, <em>and, but, yet, though, even though, moreover, nevertheless</em> all translate to &and;. With R = "it is raining" and W = "it is warm", "It is raining but it is warm" is R &and; W. "But" adds surprise, not new logic.</p>
+</section>
+
+<section>
+<h2>4. OR (inclusive)</h2>
+<p>p &or; q is true when <strong>at least one</strong> is true, including both. Example: entry with a student ID or a driving licence; having both is fine.</p><table class="tt"><tr><th>p</th><th>q</th><th>p &or; q</th></tr><tr><td>T</td><td>T</td><td>T</td></tr><tr><td>T</td><td>F</td><td>T</td></tr><tr><td>F</td><td>T</td><td>T</td></tr><tr><td>F</td><td>F</td><td>F</td></tr></table><p><strong>GATE trap:</strong> T &or; T = <strong>T</strong>. In logic, "or" is inclusive unless the question says exclusive.</p>
+</section>
+
+<section>
+<h2>5. Exclusive OR (XOR)</h2>
+<p>p &oplus; q is true when <strong>exactly one</strong> is true. Example: soup or salad with a meal, pick one.</p><table class="tt"><tr><th>p</th><th>q</th><th>p &or; q</th><th>p &and; q</th><th>&not;(p &and; q)</th><th>(p &or; q) &and; &not;(p &and; q) = p &oplus; q</th></tr><tr><td>T</td><td>T</td><td>T</td><td>T</td><td>F</td><td>F</td></tr><tr><td>T</td><td>F</td><td>T</td><td>F</td><td>T</td><td>T</td></tr><tr><td>F</td><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td></tr><tr><td>F</td><td>F</td><td>F</td><td>F</td><td>T</td><td>F</td></tr></table><p>OR and XOR differ only in the first row. Another form:</p><table class="tt"><tr><th>p</th><th>q</th><th>p &and; &not;q</th><th>&not;p &and; q</th><th>(p &and; &not;q) &or; (&not;p &and; q)</th></tr><tr><td>T</td><td>T</td><td>F</td><td>F</td><td>F</td></tr><tr><td>T</td><td>F</td><td>T</td><td>F</td><td>T</td></tr><tr><td>F</td><td>T</td><td>F</td><td>T</td><td>T</td></tr><tr><td>F</td><td>F</td><td>F</td><td>F</td><td>F</td></tr></table>
+</section>
+
+<section>
+<h2>6. English translations</h2>
+<p>m = "The movie is boring." n = "We are going to the park."</p><table class="tt"><tr><th>Formula</th><th>English</th></tr><tr><td>&not;m</td><td>The movie is not boring.</td></tr><tr><td>m &and; n</td><td>The movie is boring and we are going to the park.</td></tr><tr><td>m &or; n</td><td>The movie is boring or we are going to the park (or both).</td></tr><tr><td>m &oplus; n</td><td>Either the movie is boring or we are going to the park, but not both.</td></tr></table><ul><li>Plain English "or" is ambiguous. In exams, "but not both" signals &oplus;.</li><li>m &and; n says only that both are true. It does not say one causes the other.</li></ul>
+</section>
+
+<section>
+<h2>7. NAND and NOR</h2>
+<p><strong>NAND</strong> is NOT of AND: p &uarr; q &equiv; &not;(p &and; q) &equiv; &not;p &or; &not;q. It is false only when both are true.</p><table class="tt"><tr><th>p</th><th>q</th><th>p &and; q</th><th>p &uarr; q = &not;(p &and; q)</th><th>&not;p &or; &not;q</th></tr><tr><td>T</td><td>T</td><td>T</td><td>F</td><td>F</td></tr><tr><td>T</td><td>F</td><td>F</td><td>T</td><td>T</td></tr><tr><td>F</td><td>T</td><td>F</td><td>T</td><td>T</td></tr><tr><td>F</td><td>F</td><td>F</td><td>T</td><td>T</td></tr></table><p><strong>NOR</strong> is NOT of OR: p &darr; q &equiv; &not;(p &or; q) &equiv; &not;p &and; &not;q. It is true only when both are false.</p><table class="tt"><tr><th>p</th><th>q</th><th>p &or; q</th><th>p &darr; q = &not;(p &or; q)</th><th>&not;p &and; &not;q</th></tr><tr><td>T</td><td>T</td><td>T</td><td>F</td><td>F</td></tr><tr><td>T</td><td>F</td><td>T</td><td>F</td><td>F</td></tr><tr><td>F</td><td>T</td><td>T</td><td>F</td><td>F</td></tr><tr><td>F</td><td>F</td><td>F</td><td>T</td><td>T</td></tr></table><p>The matching last two columns prove De Morgan's laws.</p><p>NAND and NOR are <strong>universal</strong>: any formula can be built from NAND alone, or from NOR alone.</p><table class="tt"><tr><th>To get</th><th>NAND only</th><th>NOR only</th></tr><tr><td>&not;p</td><td>p &uarr; p</td><td>p &darr; p</td></tr><tr><td>p &and; q</td><td>(p &uarr; q) &uarr; (p &uarr; q)</td><td>(p &darr; p) &darr; (q &darr; q)</td></tr><tr><td>p &or; q</td><td>(p &uarr; p) &uarr; (q &uarr; q)</td><td>(p &darr; q) &darr; (p &darr; q)</td></tr></table><h3>Two traps</h3><ul><li>&not;(p &and; q) is <strong>not</strong> &not;p &and; &not;q. The &and; flips to &or;.</li><li>NAND is <strong>not associative</strong>:<br>(T &uarr; T) &uarr; F = F &uarr; F = <strong>T</strong><br>T &uarr; (T &uarr; F) = T &uarr; T = <strong>F</strong><br>So always keep the brackets.</li></ul>
+</section>
+
+<section>
+<h2>8. Implication p &rarr; q</h2>
+<p>Read "if p, then q". p is the <strong>hypothesis</strong> (antecedent) and q is the <strong>conclusion</strong> (consequent).</p><p>Think of a promise: "If it rains, I will bring an umbrella."</p><table class="tt"><tr><th>p: it rains</th><th>q: I bring it</th><th>Promise</th><th>p &rarr; q</th></tr><tr><td>T</td><td>T</td><td>kept</td><td>T</td></tr><tr><td>T</td><td>F</td><td>broken</td><td>F</td></tr><tr><td>F</td><td>T</td><td>not tested</td><td>T</td></tr><tr><td>F</td><td>F</td><td>not tested</td><td>T</td></tr></table><p>When p is false, p &rarr; q is true. This is <strong>vacuous truth</strong>. The only false row is p = T, q = F.</p><p><strong>p &rarr; q &equiv; &not;p &or; q</strong></p><table class="tt"><tr><th>p</th><th>q</th><th>p &rarr; q</th><th>&not;p</th><th>&not;p &or; q</th></tr><tr><td>T</td><td>T</td><td>T</td><td>F</td><td>T</td></tr><tr><td>T</td><td>F</td><td>F</td><td>F</td><td>F</td></tr><tr><td>F</td><td>T</td><td>T</td><td>T</td><td>T</td></tr><tr><td>F</td><td>F</td><td>T</td><td>T</td><td>T</td></tr></table>
+</section>
+
+<section>
+<h2>9. Converse, inverse, contrapositive</h2>
+<table class="tt"><tr><th>Name</th><th>Formula</th><th>"If a shape is a square, it is a rectangle"</th><th>True?</th></tr><tr><td>Original</td><td>p &rarr; q</td><td>If it is a square, it is a rectangle.</td><td>True</td></tr><tr><td>Converse</td><td>q &rarr; p</td><td>If it is a rectangle, it is a square.</td><td>False (a 2 &times; 5 rectangle)</td></tr><tr><td>Inverse</td><td>&not;p &rarr; &not;q</td><td>If it is not a square, it is not a rectangle.</td><td>False (same 2 &times; 5 rectangle)</td></tr><tr><td>Contrapositive</td><td>&not;q &rarr; &not;p</td><td>If it is not a rectangle, it is not a square.</td><td>True</td></tr></table><table class="tt"><tr><th>p</th><th>q</th><th>p &rarr; q</th><th>q &rarr; p</th><th>&not;p &rarr; &not;q</th><th>&not;q &rarr; &not;p</th></tr><tr><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td></tr><tr><td>T</td><td>F</td><td>F</td><td>T</td><td>T</td><td>F</td></tr><tr><td>F</td><td>T</td><td>T</td><td>F</td><td>F</td><td>T</td></tr><tr><td>F</td><td>F</td><td>T</td><td>T</td><td>T</td><td>T</td></tr></table><figure class="fig"><svg viewBox="0 0 600 240" role="img" aria-label="Original, converse, inverse and contrapositive" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:600px"><rect x="30" y="30" width="180" height="50" fill="#fff" stroke="#000" stroke-width="2"/><rect x="390" y="30" width="180" height="50" fill="#fff" stroke="#000" stroke-width="2"/><rect x="30" y="170" width="180" height="50" fill="#fff" stroke="#000" stroke-width="2"/><rect x="390" y="170" width="180" height="50" fill="#fff" stroke="#000" stroke-width="2"/><text x="120" y="61" text-anchor="middle">p &#8594; q</text><text x="480" y="61" text-anchor="middle">q &#8594; p</text><text x="120" y="201" text-anchor="middle">&#172;p &#8594; &#172;q</text><text x="480" y="201" text-anchor="middle">&#172;q &#8594; &#172;p</text><text x="300" y="45" text-anchor="middle">converse</text><path d="M210,55 H390" fill="none" stroke="#000" stroke-width="2"/><text x="45" y="130" text-anchor="start">inverse</text><path d="M120,80 V170" fill="none" stroke="#000" stroke-width="2"/><path d="M210,80 L390,170" fill="none" stroke="#000" stroke-width="2"/><text x="435" y="120" text-anchor="middle">contrapositive (equivalent)</text><text x="120" y="20" text-anchor="middle">original</text></svg><figcaption><strong>Figure 1</strong>: Only the contrapositive is equivalent to the original.</figcaption></figure><p><strong>GATE trap:</strong> converse and inverse are equivalent to each other, but <strong>not</strong> to the original.</p>
+</section>
+
+<section>
+<h2>10. Necessary and sufficient</h2>
+<table class="tt"><tr><th>Phrase</th><th>Meaning</th><th>Formula</th></tr><tr><td>p is <strong>sufficient</strong> for q</td><td>p alone guarantees q</td><td>p &rarr; q</td></tr><tr><td>p is <strong>necessary</strong> for q</td><td>without p, q cannot happen</td><td>&not;p &rarr; &not;q &equiv; q &rarr; p</td></tr></table><figure class="fig"><svg viewBox="0 0 600 220" role="img" aria-label="The set of squares lies inside the set of rectangles" font-family="system-ui, sans-serif" font-size="18" fill="#000" style="max-width:600px"><ellipse cx="300" cy="110" rx="250" ry="95" fill="none" stroke="#000" stroke-width="2"/><ellipse cx="300" cy="135" rx="110" ry="50" fill="none" stroke="#000" stroke-width="2"/><text x="300" y="50" text-anchor="middle">rectangles (necessary)</text><text x="300" y="141" text-anchor="middle">squares (sufficient)</text></svg><figcaption><strong>Figure 2</strong>: Being a square is enough to be a rectangle. Being a rectangle is required to be a square.</figcaption></figure><table class="tt"><tr><th>Sentence</th><th>Formula</th></tr><tr><td>Being a square is sufficient for being a rectangle</td><td>square &rarr; rectangle</td></tr><tr><td>Being a mammal is necessary for being a dog</td><td>dog &rarr; mammal</td></tr><tr><td>Being a natural number is sufficient for being an integer</td><td>natural &rarr; integer</td></tr><tr><td>Being an integer is necessary for being a natural number</td><td>natural &rarr; integer (same statement)</td></tr></table><p><strong>Rule:</strong> sufficient &rarr; necessary.</p>
+</section>
+
+<section>
+<h2>11. "If" and "only if"</h2>
+<table class="tt"><tr><th>Phrase</th><th>Formula</th><th>Why</th></tr><tr><td>p if q</td><td>q &rarr; p</td><td>"if" marks the hypothesis</td></tr><tr><td>p only if q</td><td>p &rarr; q</td><td>p can happen only when q holds</td></tr></table><p>"You can get a driving licence only if you pass the test" is licence &rarr; pass. Passing does not guarantee a licence: you may never apply.</p><table class="tt"><tr><th>Sentence</th><th>Formula</th></tr><tr><td>I eat ice cream if it is hot</td><td>hot &rarr; ice cream</td></tr><tr><td>I eat ice cream only if it is hot</td><td>ice cream &rarr; hot</td></tr></table><p>"If" and "only if" point the arrow in opposite directions.</p>
+</section>
+
+<section>
+<h2>12. Bi-implication p &harr; q</h2>
+<p>"p if and only if q" (p iff q) is true when p and q have the <strong>same</strong> value. It is the arrow in both directions.</p><table class="tt"><tr><th>p</th><th>q</th><th>p &rarr; q</th><th>q &rarr; p</th><th>(p &rarr; q) &and; (q &rarr; p) = p &harr; q</th><th>p &oplus; q</th></tr><tr><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td><td>F</td></tr><tr><td>T</td><td>F</td><td>F</td><td>T</td><td>F</td><td>T</td></tr><tr><td>F</td><td>T</td><td>T</td><td>F</td><td>F</td><td>T</td></tr><tr><td>F</td><td>F</td><td>T</td><td>T</td><td>T</td><td>F</td></tr></table><p>So p &harr; q &equiv; &not;(p &oplus; q). Example: a shape is a triangle if and only if it has exactly three sides (as a closed straight-sided figure).</p>
+</section>
+
+<section>
+<h2>13. Precedence</h2>
+<p>Evaluate in this order:</p><p><strong>( ) &gt; &not; &gt; &and; &gt; &or; &gt; &rarr; &gt; &harr;</strong></p><h3>Example: p &or; q &rarr; r &and; s with p = T, q = F, r = T, s = F</h3><table class="tt"><tr><th>Step</th><th>Operator</th><th>Calculation</th></tr><tr><td>1</td><td>&and;</td><td>r &and; s = T &and; F = F</td></tr><tr><td>2</td><td>&or;</td><td>p &or; q = T &or; F = T</td></tr><tr><td>3</td><td>&rarr;</td><td>T &rarr; F = <strong>F</strong></td></tr></table><p>It is not simply left to right: p &or; q &and; r means p &or; (q &and; r).</p><p>Books do not agree on where &oplus;, &uarr; and &darr; come, so use brackets with them.</p>
+</section>
+
+<section>
+<h2>14. Truth table: p &and; (p &rarr; q)</h2>
+<p>A truth table lists the value of a formula for every input. With n variables there are <strong>2<sup>n</sup> rows</strong>: 2 variables give 4, 3 give 8. Work from the innermost part outward.</p><table class="tt"><tr><th>p</th><th>q</th><th>p &rarr; q</th><th>p &and; (p &rarr; q)</th><th>p &and; q</th></tr><tr><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td></tr><tr><td>T</td><td>F</td><td>F</td><td>F</td><td>F</td></tr><tr><td>F</td><td>T</td><td>T</td><td>F</td><td>F</td></tr><tr><td>F</td><td>F</td><td>T</td><td>F</td><td>F</td></tr></table><p>So p &and; (p &rarr; q) &equiv; p &and; q. By algebra:</p><ol><li>p &and; (p &rarr; q) = p &and; (&not;p &or; q)</li><li>= (p &and; &not;p) &or; (p &and; q) &nbsp; (distribute)</li><li>= F &or; (p &and; q) &nbsp; (p &and; &not;p is always false)</li><li>= p &and; q</li></ol>
+</section>
+
+<section>
+<h2>15. Truth table: (p &or; q) &rarr; &not;(p &and; q)</h2>
+<p>Is this XOR? Check column by column.</p><table class="tt"><tr><th>p</th><th>q</th><th>p &or; q</th><th>p &and; q</th><th>&not;(p &and; q)</th><th>(p &or; q) &rarr; &not;(p &and; q)</th><th>p &oplus; q</th></tr><tr><td>T</td><td>T</td><td>T</td><td>T</td><td>F</td><td>F</td><td>F</td></tr><tr><td>T</td><td>F</td><td>T</td><td>F</td><td>T</td><td>T</td><td>T</td></tr><tr><td>F</td><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td><td>T</td></tr><tr><td>F</td><td>F</td><td>F</td><td>F</td><td>T</td><td>T</td><td>F</td></tr></table><p>In the last row (both false) the formula is true but XOR is false, so it is <strong>not XOR</strong>. It equals &not;(p &and; q), which is <strong>NAND</strong>. To get XOR, replace &rarr; with &and;: (p &or; q) &and; &not;(p &and; q).</p>
+</section>
+
+<section>
+<h2>16. Try this: q &and; (p &rarr; q)</h2>
+<p>Build the truth table and simplify.</p><details><summary>Show all the steps</summary><table class="tt"><tr><th>p</th><th>q</th><th>p &rarr; q</th><th>q &and; (p &rarr; q)</th></tr><tr><td>T</td><td>T</td><td>T</td><td>T</td></tr><tr><td>T</td><td>F</td><td>F</td><td>F</td></tr><tr><td>F</td><td>T</td><td>T</td><td>T</td></tr><tr><td>F</td><td>F</td><td>T</td><td>F</td></tr></table><p>The result column equals the q column, so <strong>q &and; (p &rarr; q) &equiv; q</strong>. Reason: when q is true, p &rarr; q is automatically true; when q is false, the AND is false.</p></details>
+</section>
+
+<section>
+<h2>Summary</h2>
+<ul><li>&and;: both true. &or;: at least one. &oplus;: exactly one.</li><li>&uarr; = &not;&and;, &darr; = &not;&or;.</li><li>p &rarr; q is false only for T &rarr; F. It equals &not;p &or; q and &not;q &rarr; &not;p.</li><li>sufficient &rarr; necessary. "p only if q" is p &rarr; q.</li><li>p &harr; q is true when p and q match.</li><li>( ) &gt; &not; &gt; &and; &gt; &or; &gt; &rarr; &gt; &harr;, and n variables give 2<sup>n</sup> rows.</li></ul><p><strong>Reading:</strong> Kenneth Rosen, <em>Discrete Mathematics and Its Applications</em>, chapter 1.<br><strong>Next:</strong> tautologies, contradictions and logical equivalence.</p>
+</section>
+
+<section>
+<h2>Homework</h2>
+<ol><li>Write "you pass only if you study" as a formula, then give its contrapositive.</li><li>With p = F, q = T, r = F, evaluate &not;p &and; q &rarr; r.</li><li>Build the truth table of &not;p &rarr; q and name the connective it equals.</li></ol><details><summary>Check your answers, step by step</summary><p><strong>1.</strong> pass &rarr; study. Contrapositive: &not;study &rarr; &not;pass.</p><p><strong>2.</strong> &not;p = T. Then T &and; T = T. Then T &rarr; F = <strong>F</strong>.</p><p><strong>3.</strong></p><table class="tt"><tr><th>p</th><th>q</th><th>&not;p</th><th>&not;p &rarr; q</th><th>p &or; q</th></tr><tr><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td></tr><tr><td>T</td><td>F</td><td>F</td><td>T</td><td>T</td></tr><tr><td>F</td><td>T</td><td>T</td><td>T</td><td>T</td></tr><tr><td>F</td><td>F</td><td>T</td><td>F</td><td>F</td></tr></table><p>&not;p &rarr; q &equiv; p &or; q.</p></details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "Which connective takes only one proposition?", options: ["NOT", "AND", "Implication"], answer: 1 },
+    { q: "p ∧ q is true when:", options: ["Both are true", "At least one is true", "Both are false"], answer: 1 },
+    { q: "\"It is raining but it is warm\" is:", options: ["R ∧ W", "R ∨ W", "R → W"], answer: 1 },
+    { q: "T ∨ T is:", options: ["T", "F", "Undefined"], answer: 1 },
+    { q: "p ⊕ q is true when:", options: ["Exactly one is true", "Both are true", "Both are false"], answer: 1 },
+    { q: "p ↑ q is false only when:", options: ["Both are true", "Both are false", "They differ"], answer: 1 },
+    { q: "p ↓ q is true only when:", options: ["Both are false", "Both are true", "They differ"], answer: 1 },
+    { q: "p → q is false when:", options: ["p = T, q = F", "p = F, q = T", "p = F, q = F"], answer: 1 },
+    { q: "If p is false, p → q is:", options: ["True", "False", "Unknown"], answer: 1 },
+    { q: "p → q is equivalent to:", options: ["¬p ∨ q", "p ∨ ¬q", "¬p ∧ q"], answer: 1 },
+    { q: "The contrapositive of p → q is:", options: ["¬q → ¬p", "q → p", "¬p → ¬q"], answer: 1 },
+    { q: "The converse of p → q is:", options: ["q → p", "¬q → ¬p", "¬p → ¬q"], answer: 1 },
+    { q: "p is necessary for q means:", options: ["q → p", "p → q", "p ∧ q"], answer: 1 },
+    { q: "p is sufficient for q means:", options: ["p → q", "q → p", "¬p → ¬q"], answer: 1 },
+    { q: "\"p only if q\" means:", options: ["p → q", "q → p", "p ⊕ q"], answer: 1 },
+    { q: "p ↔ q is true when:", options: ["p and q have the same value", "p and q differ", "Only when both are true"], answer: 1 },
+    { q: "Which has the highest precedence after brackets?", options: ["¬", "∧", "→"], answer: 1 },
+    { q: "p ∨ q ∧ r means:", options: ["p ∨ (q ∧ r)", "(p ∨ q) ∧ r", "r ∧ p"], answer: 1 },
+    { q: "A truth table with 3 variables has:", options: ["8 rows", "6 rows", "9 rows"], answer: 1 },
+    { q: "p ∧ (p → q) is equivalent to:", options: ["p ∧ q", "p ∨ q", "q"], answer: 1 },
+    { q: "(p ∨ q) → ¬(p ∧ q) is equivalent to:", options: ["p ↑ q", "p ⊕ q", "p ↓ q"], answer: 1 },
+    { q: "q ∧ (p → q) is equivalent to:", options: ["q", "p", "p ∧ q"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+<script>
+  // Used only when quiz.js is not available, so the page still works on its own.
+  window.addEventListener("load", function () {
+    const box = document.getElementById("quiz");
+    if (box.children.length) return;
+    questions.forEach(function (item, i) {
+      const set = document.createElement("fieldset");
+      const legend = document.createElement("legend");
+      legend.textContent = (i + 1) + ". " + item.q;
+      set.appendChild(legend);
+      const out = document.createElement("p");
+      out.setAttribute("aria-live", "polite");
+      item.options.map(function (text, k) { return { text: text, ok: k === item.answer - 1 }; })
+        .sort(function () { return Math.random() - 0.5; })
+        .forEach(function (o) {
+          const label = document.createElement("label");
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "q" + i;
+          radio.onchange = function () {
+            out.textContent = o.ok ? "Correct. " + (item.why || "") : "Not correct. Try again.";
+          };
+          label.style.display = "block";
+          label.style.margin = ".6em 0";
+          label.appendChild(radio);
+          label.appendChild(document.createTextNode(" " + o.text));
+          set.appendChild(label);
+        });
+      set.appendChild(out);
+      set.style.margin = "0 0 1.2em";
+      box.appendChild(set);
+    });
+  });
+</script>
+</body>
+</html>
