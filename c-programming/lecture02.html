@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C Programming - Lecture 2</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .8em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; C Programming</a></p>
+<h1>Lecture 2: Data Representation - Binary, Two's Complement and Sign Extension</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Look at these two lines of code:</p>
+  <pre>int x = 10;
+int y = -3;</pre>
+  <p>They look very simple, but they hide an interesting question. Computer memory is made of billions of tiny switches, and each switch can only be <strong>off</strong> or <strong>on</strong> - which we write as <strong>0</strong> or <strong>1</strong>.</p>
+  <p>There is <strong>no minus sign</strong> anywhere inside the memory. So how does the computer store the number <code>-3</code>?</p>
+  <p>Today we will see:</p>
+  <ul>
+    <li>How every kind of data becomes zeros and ones</li>
+    <li>How to convert numbers between decimal and binary</li>
+    <li><strong>Two's complement</strong> - the method every modern computer uses to store negative integers</li>
+    <li>The MSB with negative weight, and sign extension</li>
+    <li>Three real GATE questions (2019, 2000, 2002)</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. Everything in memory is 0s and 1s</h2>
+  <p>In memory, everything is stored as zeros and ones. Numbers, text, images, and even sound are all stored this way. Think of memory as a huge grid of light switches - each switch is either off (<strong>0</strong>) or on (<strong>1</strong>).</p>
+  <p>Because of this, every piece of data needs a <strong>rule</strong> that turns it into a pattern of switches:</p>
+  <ul>
+    <li>An integer like <strong>10</strong> is stored as plain binary: <code>00001010</code> (in its last byte).</li>
+    <li>A character like <strong>'A'</strong> is stored using its ASCII code, which is <strong>65</strong>: <code>01000001</code>.</li>
+    <li>Even a float like <strong>3.14</strong> is stored as bits, using the standard called <strong>IEEE 754</strong>. It becomes the 32-bit pattern <code>0100 0000 0100 1000 1111 0101 1100 0011</code>.</li>
+  </ul>
+  <p>The computer does <strong>not</strong> store a decimal point anywhere.</p>
+  <p><strong>Trap:</strong> the <em>value</em> of <code>x</code> is 10, but its <em>bit pattern</em> is <code>00001010</code>. The value and the pattern are two different things.</p>
+  <p>So the question for today is: <strong>what rule gives the bit pattern for a negative number?</strong></p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 210" role="img" aria-label="Memory is a row of switches, each off (0) or on (1)" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="430" y="28" text-anchor="middle" font-size="15" fill="#000">Memory is a grid of tiny switches: off = 0, on = 1</text>
+      <g font-size="18" font-family="monospace" fill="#000" text-anchor="middle">
+        <rect x="70" y="55" width="90" height="60" fill="#fff" stroke="#000" stroke-width="2"/><text x="115" y="85" dominant-baseline="central">0</text>
+        <rect x="160" y="55" width="90" height="60" fill="#fff" stroke="#000" stroke-width="2"/><text x="205" y="85" dominant-baseline="central">1</text>
+        <rect x="250" y="55" width="90" height="60" fill="#fff" stroke="#000" stroke-width="2"/><text x="295" y="85" dominant-baseline="central">0</text>
+        <rect x="340" y="55" width="90" height="60" fill="#fff" stroke="#000" stroke-width="2"/><text x="385" y="85" dominant-baseline="central">1</text>
+        <rect x="430" y="55" width="90" height="60" fill="#fff" stroke="#000" stroke-width="2"/><text x="475" y="85" dominant-baseline="central">1</text>
+        <rect x="520" y="55" width="90" height="60" fill="#fff" stroke="#000" stroke-width="2"/><text x="565" y="85" dominant-baseline="central">0</text>
+        <rect x="610" y="55" width="90" height="60" fill="#fff" stroke="#000" stroke-width="2"/><text x="655" y="85" dominant-baseline="central">0</text>
+        <rect x="700" y="55" width="90" height="60" fill="#fff" stroke="#000" stroke-width="2"/><text x="745" y="85" dominant-baseline="central">1</text>
+      </g>
+      <text x="430" y="160" text-anchor="middle" font-size="14" fill="#000">each switch is either off (0) or on (1)</text>
+      <text x="430" y="190" text-anchor="middle" font-size="14" fill="#000">there is no “minus” anywhere in memory</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - Memory is made of switches; each is either 0 or 1.</figcaption>
+  </figure>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 320" role="img" aria-label="int 10 becomes 00001010, char A becomes 01000001, float 3.14 becomes a 32-bit IEEE 754 pattern" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Every kind of data becomes a pattern of 0s and 1s</text>
+
+      <rect x="30" y="45" width="170" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="115" y="70" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">int 10</text>
+      <line x1="200" y1="70" x2="250" y2="70" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="255" y="45" width="300" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="405" y="70" text-anchor="middle" dominant-baseline="central" font-size="17" font-family="monospace" fill="#000">0000 1010</text>
+      <text x="570" y="74" font-size="13" fill="#000">plain binary</text>
+
+      <rect x="30" y="115" width="170" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="115" y="140" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">char 'A' = 65</text>
+      <line x1="200" y1="140" x2="250" y2="140" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="255" y="115" width="300" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="405" y="140" text-anchor="middle" dominant-baseline="central" font-size="17" font-family="monospace" fill="#000">0100 0001</text>
+      <text x="570" y="144" font-size="13" fill="#000">ASCII code</text>
+
+      <rect x="30" y="185" width="170" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="115" y="210" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">float 3.14</text>
+      <line x1="200" y1="210" x2="250" y2="210" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="255" y="185" width="480" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="495" y="210" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">0100 0000 0100 1000 1111 0101 1100 0011</text>
+      <text x="750" y="214" font-size="13" fill="#000">IEEE 754</text>
+
+      <text x="480" y="275" text-anchor="middle" font-size="14" fill="#000">the computer stores no decimal point anywhere</text>
+      <text x="480" y="303" text-anchor="middle" font-size="14" fill="#000">value ≠ bit pattern:  value of x = 10,  pattern = 0000 1010</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Three kinds of data and their bit patterns. The value and the pattern are two different things.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. Decimal to binary</h2>
+  <p>The idea is to break the number into <strong>powers of two</strong>. Think of coins worth 1, 2, 4, 8, 16, 32, and so on. Take the biggest coin that fits, then the biggest coin that fits in what is left.</p>
+  <p>Coins: <code>32   16   8   4   2   1</code></p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 290" role="img" aria-label="Coins 32 16 8 4 2 1, and 29 uses 16, 8, 4 and 1" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="470" y="26" text-anchor="middle" font-size="15" fill="#000">Decimal → binary: take the biggest coin that fits</text>
+
+      <g text-anchor="middle" font-family="monospace" font-size="16" fill="#000">
+        <rect x="90" y="50" width="110" height="50" fill="#fff" stroke="#000" stroke-width="1.5"/>
+        <text x="145" y="76" dominant-baseline="central">32</text>
+        <rect x="220" y="50" width="110" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+        <text x="275" y="76" dominant-baseline="central">16</text>
+        <rect x="350" y="50" width="110" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+        <text x="405" y="76" dominant-baseline="central">8</text>
+        <rect x="480" y="50" width="110" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+        <text x="535" y="76" dominant-baseline="central">4</text>
+        <rect x="610" y="50" width="110" height="50" fill="#fff" stroke="#000" stroke-width="1.5"/>
+        <text x="665" y="76" dominant-baseline="central">2</text>
+        <rect x="740" y="50" width="110" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+        <text x="795" y="76" dominant-baseline="central">1</text>
+      </g>
+
+      <g text-anchor="middle" font-family="monospace" font-size="15" fill="#000">
+        <text x="145" y="130">0</text>
+        <text x="275" y="130">1</text>
+        <text x="405" y="130">1</text>
+        <text x="535" y="130">1</text>
+        <text x="665" y="130">0</text>
+        <text x="795" y="130">1</text>
+      </g>
+
+      <text x="470" y="180" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">29 = 16 + 8 + 4 + 1</text>
+      <text x="470" y="212" text-anchor="middle" font-size="14" fill="#000">29 − 16 = 13,  13 − 8 = 5,  5 − 4 = 1,  1 − 1 = 0  (2 is skipped)</text>
+      <text x="470" y="252" text-anchor="middle" font-size="17" font-family="monospace" fill="#000">→ (11101)₂</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Break 29 into powers of two: 16 + 8 + 4 + 1, so 29 = (11101)₂.</figcaption>
+  </figure>
+
+  <h3>Worked examples</h3>
+  <details><summary>Show the steps for 29, 56 and 45</summary>
+  <pre>29:
+   29 − 16 = 13
+   13 −  8 =  5
+    5 −  4 =  1
+    1 −  1 =  0      (2 is skipped)
+   29 = 16 + 8 + 4 + 1 = (11101)₂
+
+56:
+   56 − 32 = 24
+   24 − 16 =  8
+    8 −  8 =  0
+   56 = 32 + 16 + 8 = (111000)₂
+
+45:
+   45 − 32 = 13
+   13 −  8 =  5
+    5 −  4 =  1
+    1 −  1 =  0
+   45 = 32 + 8 + 4 + 1 = (101101)₂</pre>
+  </details>
+</section>
+
+<section>
+  <h2>3. Binary to decimal</h2>
+  <p>Write the weights from the right: 1, 2, 4, 8, 16, 32. Then multiply each bit by its weight and add the results.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 260" role="img" aria-label="100110 with weights 32 16 8 4 2 1: the ones at 32, 4 and 2 give 38" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="470" y="26" text-anchor="middle" font-size="15" fill="#000">Binary → decimal: multiply each bit by its weight and add</text>
+
+      <g text-anchor="middle" font-family="monospace" font-size="18" fill="#000">
+        <rect x="135" y="55" width="90" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+        <text x="180" y="80" dominant-baseline="central">1</text>
+        <rect x="245" y="55" width="90" height="50" fill="#fff" stroke="#000" stroke-width="1.5"/>
+        <text x="290" y="80" dominant-baseline="central">0</text>
+        <rect x="355" y="55" width="90" height="50" fill="#fff" stroke="#000" stroke-width="1.5"/>
+        <text x="400" y="80" dominant-baseline="central">0</text>
+        <rect x="465" y="55" width="90" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+        <text x="510" y="80" dominant-baseline="central">1</text>
+        <rect x="575" y="55" width="90" height="50" fill="#fff" stroke="#000" stroke-width="3"/>
+        <text x="620" y="80" dominant-baseline="central">1</text>
+        <rect x="685" y="55" width="90" height="50" fill="#fff" stroke="#000" stroke-width="1.5"/>
+        <text x="730" y="80" dominant-baseline="central">0</text>
+      </g>
+
+      <g text-anchor="middle" font-family="monospace" font-size="15" fill="#000">
+        <text x="180" y="135">32</text>
+        <text x="290" y="135">16</text>
+        <text x="400" y="135">8</text>
+        <text x="510" y="135">4</text>
+        <text x="620" y="135">2</text>
+        <text x="730" y="135">1</text>
+      </g>
+
+      <text x="470" y="185" text-anchor="middle" font-size="14" fill="#000">the 1s sit at the weights 32, 4 and 2</text>
+      <text x="470" y="220" text-anchor="middle" font-size="16" font-family="monospace" fill="#000">32 + 4 + 2 = 38</text>
+      <text x="470" y="248" text-anchor="middle" font-size="13" fill="#000">6 bits → leftmost weight = 2⁵ = 32, not 64</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - 100110: the 1s are at weights 32, 4 and 2, so the value is 38.</figcaption>
+  </figure>
+
+  <details><summary>Show the steps for 100110 and 110010</summary>
+  <pre>100110:
+   weights:  32  16   8   4   2   1
+   bits:      1   0   0   1   1   0
+   ones at:  32, 4, 2
+   value = 32 + 4 + 2 = 38
+
+110010:
+   weights:  32  16   8   4   2   1
+   bits:      1   1   0   0   1   0
+   ones at:  32, 16, 2
+   value = 32 + 16 + 2 = 50</pre>
+  </details>
+
+  <p><strong>Correction (common mistake):</strong> you may see 100110 worked out as 64 + 32 + 4 + 2 = 102. That is <strong>wrong</strong>. A six-bit number only has weights up to 32, not 64, because the leftmost bit is 2<sup>5</sup> = 32. So the correct answer is <strong>38</strong>.</p>
+
+  <p><strong>Quick tip for GATE - learn the powers of two by heart:</strong></p>
+  <ul>
+    <li>2<sup>8</sup> = 256</li>
+    <li>2<sup>9</sup> = 512</li>
+    <li>2<sup>10</sup> = 1024</li>
+  </ul>
+</section>
+
+<section>
+  <h2>4. Two's complement: the rules</h2>
+  <p>Computers store integers using a method called <strong>two's complement</strong>.</p>
+  <ul>
+    <li>A <strong>positive</strong> number is stored as plain binary.</li>
+    <li>A <strong>negative</strong> number is stored as the <strong>two's complement of its positive value</strong>.</li>
+    <li>The leftmost bit - the <strong>MSB</strong> (most significant bit) - tells us the sign:
+      <ul>
+        <li>MSB = 0 → the number is <strong>positive</strong></li>
+        <li>MSB = 1 → the number is <strong>negative</strong></li>
+      </ul>
+    </li>
+  </ul>
+  <p><strong>How to find the two's complement - two steps:</strong></p>
+  <ol>
+    <li><strong>One's complement:</strong> flip every bit (0 ↔ 1).</li>
+    <li><strong>Add 1.</strong></li>
+  </ol>
+  <p><strong>Shortcut you will love:</strong> copy the bits from the right up to and including the first 1, then flip everything to the left of it.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 320" role="img" aria-label="Two's complement of 0100: flip to 1011, add 1 to get 1100" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="15" fill="#000">Two's complement of 0100: flip every bit, then add 1</text>
+
+      <text x="90" y="80" text-anchor="end" font-size="14" fill="#000">start</text>
+      <g text-anchor="middle" font-family="monospace" font-size="18" fill="#000">
+        <rect x="150" y="55" width="70" height="50" fill="#fff" stroke="#000" stroke-width="2"/><text x="185" y="80" dominant-baseline="central">0</text>
+        <rect x="226" y="55" width="70" height="50" fill="#fff" stroke="#000" stroke-width="2"/><text x="261" y="80" dominant-baseline="central">1</text>
+        <rect x="302" y="55" width="70" height="50" fill="#fff" stroke="#000" stroke-width="2"/><text x="337" y="80" dominant-baseline="central">0</text>
+        <rect x="378" y="55" width="70" height="50" fill="#fff" stroke="#000" stroke-width="2"/><text x="413" y="80" dominant-baseline="central">0</text>
+      </g>
+
+      <line x1="470" y1="80" x2="520" y2="80" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="495" y="70" text-anchor="middle" font-size="12" fill="#000">flip</text>
+
+      <text x="550" y="80" font-size="14" fill="#000">1 0 1 1</text>
+      <text x="660" y="80" font-size="13" fill="#000">one's complement</text>
+
+      <line x1="550" y1="115" x2="550" y2="150" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="570" y="140" font-size="13" fill="#000">+ 1</text>
+
+      <text x="550" y="185" font-size="14" fill="#000">1 1 0 0</text>
+      <text x="660" y="185" font-size="13" fill="#000">two's complement</text>
+
+      <rect x="150" y="225" width="640" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="470" y="247" text-anchor="middle" font-size="14" fill="#000">shortcut: 0100 → copy “100”, flip “0” → “1” → 1100</text>
+      <text x="470" y="270" text-anchor="middle" font-size="13" fill="#000">same answer, fewer steps</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - The two's complement of 0100 is 1100: flip every bit, then add 1.</figcaption>
+  </figure>
+
+  <details><summary>Show the step-by-step calculation</summary>
+  <pre>Start:        0100
+Flip bits:    1011      (one's complement)
+Add 1:        1100      (two's complement)
+
+Shortcut: from the right, copy up to and including the first 1:
+   0100  →  copy "100",  flip the "0" to "1"  →  1100</pre>
+  </details>
+</section>
+
+<section>
+  <h2>5. +5 and −5 in 4 bits</h2>
+  <p><strong>+5</strong> is positive, so write it as plain binary: <code>0101</code> (4 + 1). The MSB is 0 → positive. Correct.</p>
+  <p><strong>−5</strong>: start from +5 (<code>0101</code>) and take its two's complement:</p>
+  <ol>
+    <li>Flip: <code>1010</code></li>
+    <li>Add 1: <code>1011</code></li>
+  </ol>
+  <p>So −5 = <code>1011</code>. The MSB is 1 → negative.</p>
+  <p><strong>How to read 1011 back:</strong> in two's complement, the MSB has a <strong>negative weight</strong>. In 4 bits, the weights are <strong>−8, 4, 2, 1</strong>.</p>
+  <pre>1011 = (−8) + 0 + 2 + 1 = −5   ✓</pre>
+  <p><strong>Trap:</strong> never take the two's complement of −5 directly. Always start from the binary of the <em>positive</em> value, which is 5.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="1011 with weights -8, 4, 2, 1 gives -5" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="26" text-anchor="middle" font-size="15" fill="#000">In 4-bit two's complement, the MSB has a negative weight</text>
+
+      <g text-anchor="middle" font-family="monospace" font-size="18" fill="#000">
+        <rect x="200" y="55" width="80" height="50" fill="#fff" stroke="#000" stroke-width="3"/><text x="240" y="80" dominant-baseline="central">1</text>
+        <rect x="290" y="55" width="80" height="50" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="330" y="80" dominant-baseline="central">0</text>
+        <rect x="380" y="55" width="80" height="50" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="420" y="80" dominant-baseline="central">1</text>
+        <rect x="470" y="55" width="80" height="50" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="510" y="80" dominant-baseline="central">1</text>
+      </g>
+
+      <g text-anchor="middle" font-family="monospace" font-size="16" fill="#000">
+        <text x="240" y="135">−8</text>
+        <text x="330" y="135">4</text>
+        <text x="420" y="135">2</text>
+        <text x="510" y="135">1</text>
+      </g>
+
+      <text x="450" y="190" text-anchor="middle" font-size="16" font-family="monospace" fill="#000">−8 + 0 + 2 + 1 = −5</text>
+      <text x="450" y="230" text-anchor="middle" font-size="13" fill="#000">the MSB weight is −8 in 4 bits, and −128 in 8 bits</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> - Reading 1011 back: the MSB has weight −8, so 1011 = −5.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>6. Why two's complement?</h2>
+  <ol>
+    <li><strong>Subtraction becomes addition.</strong> Add +5 (<code>0101</code>) and −5 (<code>1011</code>):
+      <pre>  0101
++ 1011
+------
+1 0000</pre>
+      In 4 bits, the extra 1 on the left falls off - we are left with <code>0000</code>, which is 0. So the <strong>same adder circuit</strong> handles both addition and subtraction.</li>
+    <li><strong>Zero has only one pattern.</strong> The two's complement of <code>0000</code> is: flip → <code>1111</code>, add 1 → <code>1 0000</code>, drop the carry → <code>0000</code>. So there is no "−0".</li>
+    <li><strong>The range.</strong> With 4 bits:
+      <ul>
+        <li>smallest: <code>1000</code> = −8</li>
+        <li>largest: <code>0111</code> = +7</li>
+      </ul>
+      In general, with <strong>n bits</strong>:
+      <pre>−2ⁿ⁻¹   to   2ⁿ⁻¹ − 1</pre>
+      For 8 bits: <strong>−128 to 127</strong>.</li>
+  </ol>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 230" role="img" aria-label="Range of two's complement: 4 bits is -8 to 7, 8 bits is -128 to 127" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="15" fill="#000">Range of two's complement with n bits</text>
+
+      <text x="40" y="85" font-size="14" fill="#000">4 bits:</text>
+      <rect x="140" y="60" width="300" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="290" y="84" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">−8  …  +7</text>
+
+      <text x="40" y="155" font-size="14" fill="#000">8 bits:</text>
+      <rect x="140" y="130" width="700" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="490" y="154" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">−128  …  +127</text>
+
+      <text x="480" y="210" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">n bits:   −2ⁿ⁻¹  …  2ⁿ⁻¹ − 1</text>
+    </svg>
+    <figcaption><strong>Figure 7</strong> - The range of two's complement: 4 bits gives −8…+7, 8 bits gives −128…+127.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>7. 8-bit −9, and checking in C</h2>
+  <p><strong>+9 in 8 bits:</strong> 8 + 1 = <code>0000 1001</code>.</p>
+  <p><strong>−9 in 8 bits:</strong></p>
+  <ol>
+    <li>Flip: <code>1111 0110</code></li>
+    <li>Add 1: <code>1111 0111</code></li>
+  </ol>
+  <p><strong>Check with the negative MSB weight:</strong> in 8 bits the MSB weight is −128.</p>
+  <pre>−128 + 64 + 32 + 16 + 4 + 2 + 1 = −9   ✓</pre>
+  <p><strong>This is exactly what C does.</strong> An <code>int</code> is usually 32 bits. If you print −5 in hexadecimal, you get <code>fffffffb</code> - in binary, 28 ones followed by <code>1011</code>. That is our 4-bit −5 with ones filled in on the left.</p>
+  <p>This filling has a name: <strong>sign extension</strong>. When we widen a negative number, we copy the sign bit (1) into all the new positions. For a positive number, we fill the new positions with zeros.</p>
+  <p><strong>Trap:</strong> if we filled a negative number with zeros, it would turn into a huge positive number.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Sign extension: 6-bit 100100 becomes 16-bit 1111111111100100 by filling ten ones on the left" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="26" text-anchor="middle" font-size="15" fill="#000">Sign extension: widen a negative number by copying its sign bit</text>
+
+      <text x="40" y="82" font-size="14" fill="#000">6-bit −28:</text>
+      <g text-anchor="middle" font-family="monospace" font-size="16" fill="#000">
+        <rect x="170" y="55" width="44" height="44" fill="#fff" stroke="#000" stroke-width="2"/><text x="192" y="77" dominant-baseline="central">1</text>
+        <rect x="218" y="55" width="44" height="44" fill="#fff" stroke="#000" stroke-width="2"/><text x="240" y="77" dominant-baseline="central">0</text>
+        <rect x="266" y="55" width="44" height="44" fill="#fff" stroke="#000" stroke-width="2"/><text x="288" y="77" dominant-baseline="central">0</text>
+        <rect x="314" y="55" width="44" height="44" fill="#fff" stroke="#000" stroke-width="2"/><text x="336" y="77" dominant-baseline="central">1</text>
+        <rect x="362" y="55" width="44" height="44" fill="#fff" stroke="#000" stroke-width="2"/><text x="384" y="77" dominant-baseline="central">0</text>
+        <rect x="410" y="55" width="44" height="44" fill="#fff" stroke="#000" stroke-width="2"/><text x="432" y="77" dominant-baseline="central">0</text>
+      </g>
+
+      <line x1="500" y1="78" x2="550" y2="78" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="525" y="66" text-anchor="middle" font-size="12" fill="#000">widen</text>
+
+      <text x="40" y="180" font-size="14" fill="#000">16-bit:</text>
+      <g text-anchor="middle" font-family="monospace" font-size="13" fill="#000">
+        <rect x="170" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="192" y="172" dominant-baseline="central">1</text>
+        <rect x="218" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="240" y="172" dominant-baseline="central">1</text>
+        <rect x="266" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="288" y="172" dominant-baseline="central">1</text>
+        <rect x="314" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="336" y="172" dominant-baseline="central">1</text>
+        <rect x="362" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="384" y="172" dominant-baseline="central">1</text>
+        <rect x="410" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="432" y="172" dominant-baseline="central">1</text>
+        <rect x="458" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="480" y="172" dominant-baseline="central">1</text>
+        <rect x="506" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="528" y="172" dominant-baseline="central">1</text>
+        <rect x="554" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="576" y="172" dominant-baseline="central">1</text>
+        <rect x="602" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="624" y="172" dominant-baseline="central">1</text>
+        <rect x="650" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="3"/><text x="672" y="172" dominant-baseline="central">1</text>
+        <rect x="698" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="3"/><text x="720" y="172" dominant-baseline="central">0</text>
+        <rect x="746" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="3"/><text x="768" y="172" dominant-baseline="central">0</text>
+        <rect x="794" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="3"/><text x="816" y="172" dominant-baseline="central">1</text>
+        <rect x="842" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="3"/><text x="864" y="172" dominant-baseline="central">0</text>
+        <rect x="890" y="150" width="44" height="44" fill="#fff" stroke="#000" stroke-width="3"/><text x="912" y="172" dominant-baseline="central">0</text>
+      </g>
+
+      <text x="410" y="222" text-anchor="middle" font-size="12" fill="#000">10 ones copied in (sign extension)</text>
+      <text x="790" y="222" text-anchor="middle" font-size="12" fill="#000">original 6 bits</text>
+      <text x="480" y="270" text-anchor="middle" font-size="14" fill="#000">negative → fill with 1s;   positive → fill with 0s</text>
+    </svg>
+    <figcaption><strong>Figure 8</strong> - Sign extension: a negative number is widened by copying 1s into the new left positions.</figcaption>
+  </figure>
+
+  <pre>$ gcc neg.c &amp;&amp; ./a.out
+-5 fffffffb</pre>
+</section>
+
+<section>
+  <h2>8. GATE CSE 2019</h2>
+  <p>In 16-bit 2's complement representation, the decimal number −28 is:</p>
+  <p>(A) 1111 1111 0001 1100 &nbsp;&nbsp; (B) 1000 0000 0001 1100<br>
+     (C) 1111 1111 1110 0100 &nbsp;&nbsp; (D) 1000 0000 1110 0100</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - the number is negative, so start from +28
+   28 = 16 + 8 + 4
+   28 in 6 bits = 011100
+
+Step 2 - take the two's complement
+   flip → 100011
+   +1   → 100100        (−28 in 6 bits)
+
+Step 3 - widen to 16 bits (negative → sign extend with 1s)
+   1111 1111 1110 0100
+
+Step 4 - check with the shortcut on +28 in 16 bits
+   0000 0000 0001 1100  →  copy "100", flip the rest
+   → 1111 1111 1110 0100   (same answer)</pre>
+  <p>&rarr; <strong>Answer: (C) 1111 1111 1110 0100.</strong></p>
+  <p><strong>Trap:</strong> option (A) just puts ones in front of +28's bits - that is not −28.</p>
+  </details>
+</section>
+
+<section>
+  <h2>9. GATE CSE 2000</h2>
+  <p>The number 43 in 2's complement representation is:</p>
+  <p>(A) 01010101 &nbsp;&nbsp; (B) 11010101 &nbsp;&nbsp; (C) 00101011 &nbsp;&nbsp; (D) 10101011</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - 43 is positive
+   For a positive number, two's complement = plain binary, MSB = 0
+   → no complement at all
+
+Step 2 - break 43 into powers of two
+   43 = 32 + 8 + 2 + 1
+   → 101011
+
+Step 3 - pad with zeros on the left to make 8 bits
+   0010 1011</pre>
+  <p>&rarr; <strong>Answer: (C) 00101011.</strong></p>
+  <p><strong>Traps:</strong> (D) 1010 1011 starts with 1, so it would be negative. (B) 1101 0101 is actually −43 - that option is for students who complement everything without thinking.</p>
+  </details>
+</section>
+
+<section>
+  <h2>10. GATE CSE 2002</h2>
+  <p>The 2's complement representation of the decimal value −15 is:</p>
+  <p>(A) 1111 &nbsp;&nbsp; (B) 11111 &nbsp;&nbsp; (C) 111111 &nbsp;&nbsp; (D) 10001</p>
+  <details><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - no bit length is given, so look at the options
+   The number is negative, so start from +15
+
+Step 2 - +15 in binary
+   15 = 8 + 4 + 2 + 1
+   In 4 bits that is 1111 - but its MSB is 1, so it would look negative.
+   → put a 0 in front:  +15 in 5 bits = 01111
+
+Step 3 - take the two's complement
+   flip → 10000
+   +1   → 10001
+
+Step 4 - check
+   In 5 bits the MSB weight is −16:  −16 + 1 = −15   ✓</pre>
+  <p>&rarr; <strong>Answer: (D) 10001.</strong></p>
+  <p><strong>Why not 1111?</strong> In 4 bits, 1111 = −8 + 4 + 2 + 1 = −1. Also, 4 bits can only reach −8, so −15 does not even fit.</p>
+  <p><strong>Options (B) and (C):</strong> 11111 and 111111 are also −1 in 5 and 6 bits.</p>
+  </details>
+</section>
+
+<section>
+  <h2>11. Try this</h2>
+
+  <h3>Question 1</h3>
+  <p>Convert 37 to binary.</p>
+  <details><summary>Show the answer</summary>
+  <pre>37 = 32 + 4 + 1
+→ 100101</pre>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>Find −37 in 8 bits.</p>
+  <details><summary>Show the answer</summary>
+  <pre>+37 in 8 bits = 0010 0101
+flip          = 1101 1010
++1            = 1101 1011     (−37)
+
+Check: −128 + 64 + 16 + 8 + 2 + 1 = −37   ✓</pre>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>What is the two's complement of <code>0110</code> (4 bits)?</p>
+  <details><summary>Show the answer</summary>
+  <pre>0110 = 6
+flip → 1001
++1   → 1010     (−6)
+
+Check: −8 + 2 = −6   ✓</pre>
+  </details>
+</section>
+
+<section>
+  <h2>12. Pause and try</h2>
+
+  <h3>Question 1</h3>
+  <p>Is the value of <code>x</code> the same thing as its bit pattern?</p>
+  <details><summary>Show the answer</summary>
+  <p><strong>No.</strong> The value of <code>x</code> is 10; the pattern in memory is <code>0000 1010</code>. They are two different things.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>What is <code>100110</code> in decimal? Why is 102 wrong?</p>
+  <details><summary>Show the answer</summary>
+  <p><code>100110</code> = 32 + 4 + 2 = <strong>38</strong>.</p>
+  <p>102 comes from using weight 64 for the leftmost bit. But a 6-bit number's leftmost weight is 2<sup>5</sup> = 32, not 64.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>What is the range of an 8-bit two's complement number?</p>
+  <details><summary>Show the answer</summary>
+  <p><strong>−128 to +127</strong>, because −2<sup>8−1</sup> = −128 and 2<sup>8−1</sup> − 1 = 127.</p>
+  </details>
+
+  <h3>Question 4</h3>
+  <p>If you widen a negative number to more bits, what do you fill the new positions with? What about a positive number?</p>
+  <details><summary>Show the answer</summary>
+  <p>Negative → fill with <strong>1s</strong> (sign extension). Positive → fill with <strong>0s</strong>.</p>
+  <p>Filling a negative number with zeros would turn it into a huge positive number.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>Memory stores only <strong>0s and 1s</strong>.</li>
+    <li>Decimal → binary: break the number into <strong>powers of 2</strong>. Binary → decimal: add the weights where there is a 1.</li>
+    <li><strong>Positive</strong>: plain binary. <strong>Negative</strong>: two's complement of the positive value.</li>
+    <li>Two's complement = <strong>flip all bits, add 1</strong> (or copy up to the first 1, flip the rest).</li>
+    <li>The <strong>MSB</strong> gives the sign and has a <strong>negative weight</strong> (−2<sup>n−1</sup>).</li>
+    <li>Range with n bits: <strong>−2<sup>n−1</sup> … 2<sup>n−1</sup> − 1</strong>.</li>
+    <li>Widen a number using <strong>sign extension</strong>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Convert 37 to binary, then find −37 in 8 bits.<br>
+     (b) Convert 011010 to decimal.<br>
+     (c) Find −20 in 6 bits, and check it with the negative MSB weight.</p>
+  <details><summary>Check your answers</summary>
+  <pre>(a) 37 = 32 + 4 + 1 = 100101
+    −37 in 8 bits: 0010 0101 → flip 1101 1010 → +1 1101 1011
+
+(b) 011010 = 16 + 8 + 2 = 26
+
+(c) +20 in 6 bits = 16 + 4 = 010100
+    flip → 101011
+    +1   → 101100   (−20)
+    check: −32 + 8 + 4 = −20   ✓</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "In memory, all data is stored as:",
+      options: ["0s and 1s", "decimal digits", "ASCII text"], answer: 1 },
+    { q: "int 10 in 8 bits is:",
+      options: ["00001010", "00010010", "1010"], answer: 1 },
+    { q: "char 'A' (ASCII 65) in binary is:",
+      options: ["01000001", "00001010", "01100101"], answer: 1 },
+    { q: "float 3.14 is stored using:",
+      options: ["IEEE 754", "ASCII", "BCD"], answer: 1 },
+    { q: "The value of x and its bit pattern:",
+      options: ["Are two different things", "Are the same thing", "Are both decimal"], answer: 1 },
+    { q: "29 in binary is:",
+      options: ["11101", "11001", "10111"], answer: 1 },
+    { q: "56 in binary is:",
+      options: ["111000", "111001", "110100"], answer: 1 },
+    { q: "45 in binary is:",
+      options: ["101101", "101011", "100101"], answer: 1 },
+    { q: "100110 (binary) in decimal is:",
+      options: ["38", "102", "50"], answer: 1 },
+    { q: "Why is 102 wrong for 100110?",
+      options: ["A 6-bit number's leftmost weight is 32, not 64", "Because 100110 is odd", "Because the number is negative"], answer: 1 },
+    { q: "110010 (binary) in decimal is:",
+      options: ["50", "48", "52"], answer: 1 },
+    { q: "2⁸ equals:",
+      options: ["256", "128", "512"], answer: 1 },
+    { q: "2¹⁰ equals:",
+      options: ["1024", "512", "2048"], answer: 1 },
+    { q: "A positive number is stored as:",
+      options: ["plain binary", "its two's complement", "its one's complement"], answer: 1 },
+    { q: "A negative number is stored as:",
+      options: ["the two's complement of its positive value", "plain binary with a minus sign", "the one's complement of its negative value"], answer: 1 },
+    { q: "If the MSB is 0, the number is:",
+      options: ["positive", "negative", "zero"], answer: 1 },
+    { q: "If the MSB is 1, the number is:",
+      options: ["negative", "positive", "zero"], answer: 1 },
+    { q: "Two's complement means:",
+      options: ["flip all bits, then add 1", "flip all bits only", "add 1 only"], answer: 1 },
+    { q: "The two's complement of 0100 is:",
+      options: ["1100", "1011", "0101"], answer: 1 },
+    { q: "The shortcut for two's complement is:",
+      options: ["copy the bits from the right up to the first 1, then flip the rest", "flip all bits from the left", "add 1 from the right"], answer: 1 },
+    { q: "+5 in 4 bits is:",
+      options: ["0101", "1010", "1101"], answer: 1 },
+    { q: "−5 in 4 bits is:",
+      options: ["1011", "0101", "1101"], answer: 1 },
+    { q: "In 4-bit two's complement, the MSB has weight:",
+      options: ["−8", "8", "−4"], answer: 1 },
+    { q: "1011 in 4-bit two's complement equals:",
+      options: ["−5", "11", "−3"], answer: 1,
+      why: "−8 + 0 + 2 + 1 = −5." },
+    { q: "Adding 0101 and 1011 in 4 bits gives:",
+      options: ["0000 (the carry is dropped)", "1010", "1111"], answer: 1 },
+    { q: "Why do computers use two's complement?",
+      options: ["Subtraction can be done with the same adder as addition", "Because it uses fewer bits", "Because it avoids binary"], answer: 1 },
+    { q: "How many patterns represent zero in two's complement?",
+      options: ["One", "Two", "Three"], answer: 1 },
+    { q: "The range with n bits is:",
+      options: ["−2ⁿ⁻¹ to 2ⁿ⁻¹ − 1", "0 to 2ⁿ − 1", "−2ⁿ to 2ⁿ"], answer: 1 },
+    { q: "The 8-bit range is:",
+      options: ["−128 to 127", "−127 to 128", "0 to 255"], answer: 1 },
+    { q: "In 8 bits, the MSB weight is:",
+      options: ["−128", "−8", "128"], answer: 1 },
+    { q: "+9 in 8 bits is:",
+      options: ["00001001", "00001010", "10001001"], answer: 1 },
+    { q: "−9 in 8 bits is:",
+      options: ["11110111", "00001001", "11110110"], answer: 1 },
+    { q: "−5 in a 32-bit int, printed in hexadecimal, is:",
+      options: ["fffffffb", "fffffff5", "00000005"], answer: 1 },
+    { q: "Sign extension of a negative number fills the new bits with:",
+      options: ["1s", "0s", "alternating 1s and 0s"], answer: 1 },
+    { q: "GATE 2019: −28 in 16-bit two's complement is:",
+      options: ["1111 1111 1110 0100", "1111 1111 0001 1100", "1000 0000 1110 0100"], answer: 1 },
+    { q: "GATE 2000: 43 in 8-bit two's complement is:",
+      options: ["00101011", "11010101", "10101011"], answer: 1 },
+    { q: "GATE 2002: −15 in two's complement is:",
+      options: ["10001", "1111", "11111"], answer: 1 },
+    { q: "1111 in 4-bit two's complement equals:",
+      options: ["−1", "−8", "15"], answer: 1,
+      why: "−8 + 4 + 2 + 1 = −1." },
+    { q: "11111 in 5-bit two's complement equals:",
+      options: ["−1", "−31", "31"], answer: 1 },
+    { q: "Convert 37 to binary:",
+      options: ["100101", "101001", "100110"], answer: 1 },
+    { q: "−37 in 8 bits is:",
+      options: ["11011011", "00100101", "11011010"], answer: 1 },
+    { q: "The two's complement of 0110 (4 bits) is:",
+      options: ["1010", "1001", "0110"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
