@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 7 Inferred FDs, Equivalence, Minimal Cover &amp; Redundant Attributes</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 7: Inferred FDs, Equivalence, Minimal Cover and Redundant Attributes</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "https://www.youtube.com/watch?v=h8t1cSSudVQ";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In Lecture 6 we mastered attribute closure (<code>X<sup>+</sup></code>) and used it to find superkeys and candidate keys. In this lecture, we take that exact same tool and use it to answer the deepest questions about sets of functional dependencies:</p>
+  <ul>
+    <li><strong>Inferred (Derived) FDs</strong> - how to prove whether a hidden rule follows from your rulebook (and GATE 2005)</li>
+    <li><strong>Closure of an FD set (<code>F<sup>+</sup></code>)</strong> - the master list of every valid rule</li>
+    <li><strong>Covering &amp; Equivalence (<code>F &equiv; G</code>)</strong> - how to check whether two different-looking rulebooks mean the exact same thing</li>
+    <li><strong>Minimal Cover (Canonical Cover / Irreducible Set, <code>F<sub>m</sub></code>)</strong> - stripping a rulebook down to its leanest form</li>
+    <li><strong>Extraneous attributes on the LHS</strong> and <strong>removing redundant FDs</strong> - with full step-by-step calculations for every single rule</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. Inferred Functional Dependencies (Derived FDs)</h2>
+  <p>An <strong>inferred</strong> (or <strong>derived</strong>) functional dependency is a hidden rule that is automatically true because of the rules you already have-even if it isn't explicitly written down on your list.</p>
+  <p>Textbooks and exams use four interchangeable phrases for this exact same idea:</p>
+  <pre>Inferred  &equiv;  Implied  &equiv;  Derived  &equiv;  Follows from</pre>
+  <p><strong>Formal entailment notation:</strong></p>
+  <ul>
+    <li><code>S &vdash; f</code> or <code>S &models; f</code> &rarr; "The FD set <code>S</code> can derive (logically implies) the FD <code>f</code>."</li>
+    <li><code>S &#8877; f</code> &rarr; "The FD set <code>S</code> cannot derive the FD <code>f</code>."</li>
+  </ul>
+  <p><strong>The Golden Test for Inference:</strong> To test whether a new rule <code>X &rarr; Y</code> follows from your existing set of rules <code>S</code>, compute the attribute closure <strong><code>X<sup>+</sup></code></strong> using <code>S</code>. If every attribute in <code>Y</code> appears inside <code>X<sup>+</sup></code>, then <code>X &rarr; Y</code> can be inferred.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 180" role="img" aria-label="Golden test for inferring X implies Y: compute X+ in S and check if Y is a subset of X+" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The Golden Test: Does S &models; (X &rarr; Y)?</text>
+      <rect x="40" y="55" width="230" height="65" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="155" y="82" text-anchor="middle" font-size="13" fill="#000">1. Compute X+ using</text>
+      <text x="155" y="102" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">only rules in S</text>
+      <line x1="275" y1="88" x2="335" y2="88" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="340" y="55" width="220" height="65" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="450" y="82" text-anchor="middle" font-size="13" fill="#000">2. Is every attribute</text>
+      <text x="450" y="102" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">of Y inside X+ ?</text>
+      <line x1="565" y1="73" x2="635" y2="60" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="565" y1="103" x2="635" y2="116" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="640" y="38" width="220" height="42" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="750" y="64" text-anchor="middle" font-size="13" fill="#000">&#10003; Yes: S &models; (X &rarr; Y)</text>
+      <rect x="640" y="96" width="220" height="42" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="750" y="122" text-anchor="middle" font-size="13" fill="#000">&#10007; No: S &#8877; (X &rarr; Y)</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - To test if any FD follows from a set <code>S</code>, compute the LHS closure inside <code>S</code> and check whether the RHS is covered.</figcaption>
+  </figure>
+
+  <h3>Question 1</h3>
+  <p>Given <code>R(A, B, C)</code> with <code>FD = { A &rarr; B, B &rarr; C }</code>, can we infer that <code>A &rarr; C</code>?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Yes, we can infer <code>A &rarr; C</code>.</strong></p>
+  <ol>
+    <li>Start with <code>{A}</code>.</li>
+    <li>Apply <code>A &rarr; B</code> &rarr; add <code>B</code>. Known: <code>{A, B}</code>.</li>
+    <li>Apply <code>B &rarr; C</code> &rarr; add <code>C</code>. Known: <code>{A, B, C}</code>.</li>
+  </ol>
+  <p>Since <code>C &isin; A<sup>+</sup> = {A, B, C}</code>, the functional dependency <code>A &rarr; C</code> is inferred.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>Suppose <code>R(A, B, C, D, E, F)</code> satisfies <code>AB &rarr; C, BC &rarr; AD, D &rarr; E, CF &rarr; B</code>. Test whether <code>AB &rarr; D</code> follows from this set of FDs.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Yes, <code>AB &rarr; D</code> follows from the set.</strong></p>
+  <ol>
+    <li>Start with <code>{A, B}</code>.</li>
+    <li>Apply <code>AB &rarr; C</code> &rarr; add <code>C</code>. Known: <code>{A, B, C}</code>.</li>
+    <li>Apply <code>BC &rarr; AD</code> (since we now have both <code>B</code> and <code>C</code>) &rarr; add <code>D</code>. Known: <code>{A, B, C, D}</code>.</li>
+    <li>Apply <code>D &rarr; E</code> &rarr; add <code>E</code>. Known: <code>{A, B, C, D, E}</code>.</li>
+    <li>No rule can add <code>F</code>, so stop.</li>
+  </ol>
+  <p>Since <code>D &isin; AB<sup>+</sup> = {A, B, C, D, E}</code>, we conclude <strong><code>AB &rarr; D</code></strong> follows from the given FDs.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>Consider <code>R(A, B, C, D, E)</code> and the set of functional dependencies <code>S1 = { AB &rarr; C, AE &rarr; D, D &rarr; B }</code>. Which of the following sets <code>S2</code> of FDs does <strong>NOT</strong> follow from <code>S1</code>?</p>
+  <p>
+    (A) <code>S2 = { AD &rarr; C }</code><br>
+    (B) <code>S2 = { AD &rarr; C, AE &rarr; B }</code><br>
+    (C) <code>S2 = { ABC &rarr; D, D &rarr; B }</code><br>
+    (D) <code>S2 = { ADE &rarr; BC }</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (C) <code>S2 = { ABC &rarr; D, D &rarr; B }</code>.</strong></p>
+  <ul>
+    <li><strong>Option (A) - test <code>AD &rarr; C</code> in <code>S1</code>:</strong>
+      <br>Start: <code>{A, D}</code> &rarr; apply <code>D &rarr; B</code> gives <code>{A, B, D}</code> &rarr; apply <code>AB &rarr; C</code> gives <code>{A, B, C, D}</code>.
+      <br>Since <code>C &isin; AD<sup>+</sup></code>, <code>AD &rarr; C</code> <strong>follows</strong>.</li>
+    <li><strong>Option (B) - test <code>AD &rarr; C</code> and <code>AE &rarr; B</code> in <code>S1</code>:</strong>
+      <br>We already proved <code>AD &rarr; C</code> follows.
+      <br>For <code>AE &rarr; B</code>: Start <code>{A, E}</code> &rarr; <code>AE &rarr; D</code> gives <code>{A, D, E}</code> &rarr; <code>D &rarr; B</code> gives <code>{A, B, D, E}</code> &rarr; <code>AB &rarr; C</code> gives <code>{A, B, C, D, E}</code>.
+      <br>Since <code>B &isin; AE<sup>+</sup></code>, <strong>both follow</strong>.</li>
+    <li><strong>Option (C) - test <code>ABC &rarr; D</code> and <code>D &rarr; B</code> in <code>S1</code>:</strong>
+      <br>For <code>ABC &rarr; D</code>: Start <code>{A, B, C}</code>. Check every rule in <code>S1</code>: <code>AB &rarr; C</code> adds nothing new; <code>AE &rarr; D</code> needs <code>E</code> (missing); <code>D &rarr; B</code> needs <code>D</code> (missing).
+      <br>So <code>ABC<sup>+</sup> = {A, B, C}</code>. Because <code>D &notin; ABC<sup>+</sup></code>, <strong><code>ABC &not;&rarr; D</code></strong>! Option (C) does <strong>NOT</strong> follow.</li>
+    <li><strong>Option (D) - test <code>ADE &rarr; BC</code> in <code>S1</code>:</strong>
+      <br>Start: <code>{A, D, E}</code> &rarr; <code>D &rarr; B</code> gives <code>{A, B, D, E}</code> &rarr; <code>AB &rarr; C</code> gives <code>{A, B, C, D, E}</code>.
+      <br>Since <code>{B, C} &sube; ADE<sup>+</sup></code>, <code>ADE &rarr; BC</code> <strong>follows</strong>.</li>
+  </ul>
+  </details>
+
+  <h3>Question 4</h3>
+  <p>Given <code>F = { AG &rarr; B, B &rarr; CD, BD &rarr; E, CE &rarr; F }</code> over <code>R(A, B, C, D, E, F, G)</code>:</p>
+  <p>
+    (a) Prove that <code>F &models; AG &rarr; BDF</code>.<br>
+    (b) Compute <code>(B)*</code> (an alternate notation for <code>B<sup>+</sup></code>).<br>
+    (c) Find a candidate key of <code>R</code>.
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>(a) Prove <code>F &models; AG &rarr; BDF</code>:</strong></p>
+  <ol>
+    <li>Start with <code>{A, G}</code>.</li>
+    <li><code>AG &rarr; B</code> &rarr; adds <code>B</code>. Known: <code>{A, G, B}</code>.</li>
+    <li><code>B &rarr; CD</code> &rarr; adds <code>C, D</code>. Known: <code>{A, G, B, C, D}</code>.</li>
+    <li><code>BD &rarr; E</code> &rarr; adds <code>E</code>. Known: <code>{A, G, B, C, D, E}</code>.</li>
+    <li><code>CE &rarr; F</code> &rarr; adds <code>F</code>. Known: <code>{A, G, B, C, D, E, F}</code>.</li>
+  </ol>
+  <p>Since <code>{B, D, F} &sube; AG<sup>+</sup></code>, <strong><code>F &models; AG &rarr; BDF</code></strong> is proven.</p>
+  <p><strong>(b) Compute <code>(B)*</code> (= <code>B<sup>+</sup></code>):</strong></p>
+  <ol>
+    <li>Start with <code>{B}</code>.</li>
+    <li><code>B &rarr; CD</code> &rarr; adds <code>C, D</code>. Known: <code>{B, C, D}</code>.</li>
+    <li><code>BD &rarr; E</code> &rarr; adds <code>E</code>. Known: <code>{B, C, D, E}</code>.</li>
+    <li><code>CE &rarr; F</code> &rarr; adds <code>F</code>. Known: <code>{B, C, D, E, F}</code>.</li>
+  </ol>
+  <p>Result: <strong><code>B<sup>+</sup> = {B, C, D, E, F}</code></strong>.</p>
+  <p><strong>(c) Find a candidate key of <code>R</code>:</strong></p>
+  <p>The RHS attributes are <code>B, CD, E, F</code>. Neither <code>A</code> nor <code>G</code> ever appears on the RHS, so every candidate key must contain <code>AG</code>. Since part (a) showed <code>AG<sup>+</sup> = {A, B, C, D, E, F, G} = R</code>, <strong><code>AG</code></strong> is the unique candidate key.</p>
+  </details>
+</section>
+
+<section>
+  <h2>2. GATE 2005 and Closure of an FD Set (F<sup>+</sup>)</h2>
+
+  <h3>Question 5 - GATE 2005</h3>
+  <p>In a schema with attributes <code>A, B, C, D, E</code>, the following FDs are given:<br>
+  <code>A &rarr; B, A &rarr; C, CD &rarr; E, B &rarr; D, E &rarr; A</code></p>
+  <p>Which of the following functional dependencies is <strong>NOT</strong> implied by the above set?</p>
+  <p>
+    (A) <code>CD &rarr; AC</code><br>
+    (B) <code>BD &rarr; CD</code><br>
+    (C) <code>BC &rarr; CD</code><br>
+    (D) <code>AC &rarr; BC</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (B) <code>BD &rarr; CD</code>.</strong></p>
+  <ul>
+    <li><strong>(A) <code>CD &rarr; AC</code>:</strong> Start <code>{C, D}</code> &rarr; <code>CD &rarr; E</code> adds <code>E</code> &rarr; <code>E &rarr; A</code> adds <code>A</code> &rarr; <code>A &rarr; B</code> adds <code>B</code>.
+      <br><code>CD<sup>+</sup> = {C, D, E, A, B}</code>. Contains <code>AC</code> &rarr; <strong>implied</strong>.</li>
+    <li><strong>(B) <code>BD &rarr; CD</code>:</strong> Start <code>{B, D}</code>. Check every rule: <code>A &rarr; B</code> needs <code>A</code>; <code>A &rarr; C</code> needs <code>A</code>; <code>CD &rarr; E</code> needs <code>C</code>; <code>B &rarr; D</code> adds nothing new; <code>E &rarr; A</code> needs <code>E</code>.
+      <br><code>BD<sup>+</sup> = {B, D}</code>. Missing <code>C</code> &rarr; <strong>NOT implied!</strong></li>
+    <li><strong>(C) <code>BC &rarr; CD</code>:</strong> Start <code>{B, C}</code> &rarr; <code>B &rarr; D</code> adds <code>D</code> &rarr; <code>CD &rarr; E</code> adds <code>E</code> &rarr; <code>E &rarr; A</code> adds <code>A</code>.
+      <br><code>BC<sup>+</sup> = {B, C, D, E, A}</code>. Contains <code>CD</code> &rarr; <strong>implied</strong>.</li>
+    <li><strong>(D) <code>AC &rarr; BC</code>:</strong> Start <code>{A, C}</code> &rarr; <code>A &rarr; B</code> adds <code>B</code> &rarr; <code>B &rarr; D</code> adds <code>D</code> &rarr; <code>CD &rarr; E</code> adds <code>E</code>.
+      <br><code>AC<sup>+</sup> = {A, C, B, D, E}</code>. Contains <code>BC</code> &rarr; <strong>implied</strong>.</li>
+  </ul>
+  </details>
+
+  <h3>Closure of an FD set (F<sup>+</sup>)</h3>
+  <p>Do <strong>not</strong> confuse <code>X<sup>+</sup></code> (a set of <em>attributes</em>) with <strong><code>F<sup>+</sup></code></strong> (a set of <em>functional dependencies</em>):</p>
+  <pre>F+ = closure of FD set F = { f | F &models; f }</pre>
+  <p><code>F<sup>+</sup></code> is the master list of <strong>every single valid FD</strong> (both given and derived) that holds on the table.</p>
+
+  <h3>Two quick conceptual checks</h3>
+  <ul>
+    <li><strong>Can <code>X</code> or <code>Y</code> in <code>X &rarr; Y</code> be empty?</strong> <strong>No.</strong> Both <code>X</code> and <code>Y</code> must be non-empty sets of attributes.</li>
+    <li><strong>Are <code>A &rarr; B</code> and <code>A &rarr; AB</code> the exact same FD?</strong> Strictly speaking, <strong>no</strong>-they are written differently (their RHS sets differ). However, they are <strong>logically equivalent</strong> (<code>A &rarr; B &equiv; A &rarr; AB</code>) because each one can be inferred from the other.</li>
+  </ul>
+
+  <h3>Question 6 - Computing F<sup>+</sup></h3>
+  <p>Given <code>R(A, B, C, D)</code> and <code>F = { A &rarr; B, B &rarr; C }</code>, compute the attribute closures and write out all single-attribute RHS rules in <code>F<sup>+</sup></code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Single-attribute closures:</strong> <code>A<sup>+</sup> = {A, B, C}</code>, <code>B<sup>+</sup> = {B, C}</code>, <code>C<sup>+</sup> = {C}</code>, <code>D<sup>+</sup> = {D}</code>.</p>
+  <p>To build <code>F<sup>+</sup></code>, take every non-empty subset of <code>{A, B, C, D}</code> (there are <code>2<sup>4</sup> - 1 = 15</code> possible LHS sets) and pair it with every attribute in its closure:</p>
+  <table class="tt">
+    <tr><th>LHS</th><th>Closure</th><th>Single-attribute RHS FDs added to F<sup>+</sup></th></tr>
+    <tr><td class="mono">A</td><td class="mono">{A, B, C}</td><td class="mono">A&rarr;A, A&rarr;B, A&rarr;C</td></tr>
+    <tr><td class="mono">B</td><td class="mono">{B, C}</td><td class="mono">B&rarr;B, B&rarr;C</td></tr>
+    <tr><td class="mono">C</td><td class="mono">{C}</td><td class="mono">C&rarr;C</td></tr>
+    <tr><td class="mono">D</td><td class="mono">{D}</td><td class="mono">D&rarr;D</td></tr>
+    <tr><td class="mono">AB</td><td class="mono">{A, B, C}</td><td class="mono">AB&rarr;A, AB&rarr;B, AB&rarr;C</td></tr>
+    <tr><td class="mono">AC</td><td class="mono">{A, B, C}</td><td class="mono">AC&rarr;A, AC&rarr;B, AC&rarr;C</td></tr>
+    <tr><td class="mono">AD</td><td class="mono">{A, B, C, D}</td><td class="mono">AD&rarr;A, AD&rarr;B, AD&rarr;C, AD&rarr;D</td></tr>
+    <tr><td class="mono">BC</td><td class="mono">{B, C}</td><td class="mono">BC&rarr;B, BC&rarr;C</td></tr>
+    <tr><td class="mono">BD</td><td class="mono">{B, C, D}</td><td class="mono">BD&rarr;B, BD&rarr;C, BD&rarr;D</td></tr>
+    <tr><td class="mono">CD</td><td class="mono">{C, D}</td><td class="mono">CD&rarr;C, CD&rarr;D</td></tr>
+    <tr><td class="mono">ABC</td><td class="mono">{A, B, C}</td><td class="mono">ABC&rarr;A, ABC&rarr;B, ABC&rarr;C</td></tr>
+    <tr><td class="mono">ABD</td><td class="mono">{A, B, C, D}</td><td class="mono">ABD&rarr;A, ABD&rarr;B, ABD&rarr;C, ABD&rarr;D</td></tr>
+    <tr><td class="mono">BCD</td><td class="mono">{B, C, D}</td><td class="mono">BCD&rarr;B, BCD&rarr;C, BCD&rarr;D</td></tr>
+    <tr><td class="mono">ABCD</td><td class="mono">{A, B, C, D}</td><td class="mono">ABCD&rarr;A, ABCD&rarr;B, ABCD&rarr;C, ABCD&rarr;D</td></tr>
+  </table>
+  <p>Even with just 4 attributes and 2 rules, that is already <strong>38 single-RHS FDs</strong> (and even more if you include multi-attribute RHS subsets like <code>A &rarr; BC</code>). That is why we almost never write out <code>F<sup>+</sup></code> in full.</p>
+  </details>
+</section>
+
+<section>
+  <h2>3. Covering and Equivalence of FD Sets</h2>
+  <ul>
+    <li><strong>Covering (<code>F &rarr; G</code>):</strong> <code>F</code> covers <code>G</code> if and only if <strong>every FD in <code>G</code> can be derived using the FDs of <code>F</code></strong>.</li>
+    <li><strong>Equivalence (<code>F &equiv; G</code>):</strong> Two FD sets are equivalent if and only if <strong><code>F</code> covers <code>G</code> AND <code>G</code> covers <code>F</code></strong> (equivalently, <code>F<sup>+</sup> = G<sup>+</sup></code>).</li>
+  </ul>
+
+  <h3>Question 7 - Covering</h3>
+  <p>Given <code>F = { A &rarr; B, B &rarr; C }</code> and <code>G = { A &rarr; C, B &rarr; BC }</code>, does <code>F</code> cover <code>G</code>?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Yes, <code>F</code> covers <code>G</code>.</strong> Test every FD of <code>G</code> using only rules from <code>F</code>:</p>
+  <ol>
+    <li>For <code>A &rarr; C</code>: compute <code>A<sup>+</sup></code> in <code>F</code>. Start <code>{A}</code> &rarr; <code>A &rarr; B</code> &rarr; <code>B &rarr; C</code> &rArr; <code>A<sup>+</sup> = {A, B, C}</code>. Since <code>C &isin; A<sup>+</sup></code>, <code>A &rarr; C</code> is derived.</li>
+    <li>For <code>B &rarr; BC</code>: compute <code>B<sup>+</sup></code> in <code>F</code>. Start <code>{B}</code> &rarr; <code>B &rarr; C</code> &rArr; <code>B<sup>+</sup> = {B, C}</code>. Since <code>{B, C} &sube; B<sup>+</sup></code>, <code>B &rarr; BC</code> is derived.</li>
+  </ol>
+  <p>Every FD in <code>G</code> can be derived from <code>F</code>, so <strong><code>F</code> covers <code>G</code></strong>.</p>
+  </details>
+
+  <h3>Question 8 - Equivalence</h3>
+  <p>Are <code>F = { A &rarr; C, AC &rarr; D, E &rarr; AD, E &rarr; H }</code> and <code>G = { A &rarr; CD, E &rarr; AH }</code> equivalent?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Yes, <code>F &equiv; G</code>.</strong> Run the two-way covering check:</p>
+  <p><strong>Step 1: Does <code>F</code> cover <code>G</code>? (<code>F &rarr; G</code>)</strong></p>
+  <ol>
+    <li>Test <code>A &rarr; CD</code> in <code>F</code>:
+      <br>Start <code>{A}</code> &rarr; <code>A &rarr; C</code> gives <code>{A, C}</code> &rarr; <code>AC &rarr; D</code> gives <code>{A, C, D}</code>.
+      <br>Since <code>{C, D} &sube; A<sup>+</sup></code>, <code>A &rarr; CD</code> holds in <code>F</code>. &#10003;</li>
+    <li>Test <code>E &rarr; AH</code> in <code>F</code>:
+      <br>Start <code>{E}</code> &rarr; <code>E &rarr; AD</code> gives <code>{E, A, D}</code> &rarr; <code>E &rarr; H</code> gives <code>{E, A, D, H}</code> &rarr; <code>A &rarr; C</code> gives <code>{E, A, D, H, C}</code>.
+      <br>Since <code>{A, H} &sube; E<sup>+</sup></code>, <code>E &rarr; AH</code> holds in <code>F</code>. &#10003;</li>
+  </ol>
+  <p>So <code>F</code> covers <code>G</code>.</p>
+  <p><strong>Step 2: Does <code>G</code> cover <code>F</code>? (<code>G &rarr; F</code>)</strong></p>
+  <ol>
+    <li>Test <code>A &rarr; C</code> in <code>G</code>:
+      <br>Start <code>{A}</code> &rarr; <code>A &rarr; CD</code> gives <code>A<sup>+</sup> = {A, C, D}</code>. Contains <code>C</code>. &#10003;</li>
+    <li>Test <code>AC &rarr; D</code> in <code>G</code>:
+      <br>Start <code>{A, C}</code> &rarr; <code>A &rarr; CD</code> gives <code>AC<sup>+</sup> = {A, C, D}</code>. Contains <code>D</code>. &#10003;</li>
+    <li>Test <code>E &rarr; AD</code> and <code>E &rarr; H</code> in <code>G</code>:
+      <br>Start <code>{E}</code> &rarr; <code>E &rarr; AH</code> gives <code>{E, A, H}</code> &rarr; <code>A &rarr; CD</code> gives <code>E<sup>+</sup> = {E, A, H, C, D}</code>. Contains both <code>AD</code> and <code>H</code>. &#10003;</li>
+  </ol>
+  <p>So <code>G</code> covers <code>F</code>. Since both directions succeed, <strong><code>F &equiv; G</code></strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>4. Minimal Cover (Canonical Cover) of FDs</h2>
+  <p>These three names mean the exact same thing:</p>
+  <pre>Minimal Cover  &equiv;  Canonical Cover  &equiv;  Irreducible FD Set</pre>
+  <p>For a given FD set <code>F</code>, its <strong>minimal cover <code>F<sub>m</sub></code></strong> is an irreducible set of FDs that is equivalent to <code>F</code> (<code>F<sub>m</sub> &equiv; F</code>). If you remove <em>any</em> FD <code>&alpha;</code> from <code>F<sub>m</sub></code>, it is no longer equivalent to <code>F</code>:</p>
+  <pre>(F<sub>m</sub> - &alpha;) &not;&equiv; F</pre>
+  <p><strong>Important exam fact:</strong> The minimal cover of <code>F</code> <strong>need NOT be unique</strong>-depending on the order in which you remove redundant rules or extraneous attributes, you can get different valid minimal covers.</p>
+
+  <h3>Question 9</h3>
+  <p>Find the minimal cover of <code>F = { E &rarr; G, E &rarr; S, G &rarr; S }</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: <code>F<sub>m</sub> = { E &rarr; G, G &rarr; S }</code>.</strong></p>
+  <ul>
+    <li>Test <code>E &rarr; S</code> by hiding it and computing <code>E<sup>+</sup></code> in <code>{ E &rarr; G, G &rarr; S }</code>:
+      <br>Start <code>{E}</code> &rarr; <code>E &rarr; G</code> gives <code>{E, G}</code> &rarr; <code>G &rarr; S</code> gives <code>{E, G, S}</code>.
+      <br>Since <code>S &isin; E<sup>+</sup></code>, <strong><code>E &rarr; S</code> is redundant</strong> (extra FD). Drop it.</li>
+    <li>Test <code>G &rarr; S</code> in <code>{ E &rarr; G }</code>: <code>G<sup>+</sup> = {G}</code> (missing <code>S</code>). Keep it.</li>
+    <li>Test <code>E &rarr; G</code> in <code>{ G &rarr; S }</code>: <code>E<sup>+</sup> = {E}</code> (missing <code>G</code>). Keep it.</li>
+  </ul>
+  <p>Result: <strong><code>F<sub>m</sub> = { E &rarr; G, G &rarr; S }</code></strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>5. Finding Extraneous Attributes on the LHS</h2>
+  <p>An <strong>extraneous attribute</strong> on the LHS of an FD is a "free-rider" column that isn't actually needed to trigger the rule.</p>
+  <p><strong>Method to test if single attribute <code>A</code> is extraneous in <code>XA &rarr; Y</code>:</strong></p>
+  <ol>
+    <li>Compute <strong><code>X<sup>+</sup></code> using the FULL set <code>F</code></strong> (do <em>not</em> remove <code>XA &rarr; Y</code> from <code>F</code>!).</li>
+    <li>If <code>Y &sube; X<sup>+</sup></code>, then <code>A</code> is <strong>extraneous</strong>.</li>
+  </ol>
+  <p><strong>Common mistake:</strong> When checking for an extraneous attribute on the LHS, do <strong>NOT</strong> delete the FD from <code>F</code> first. Just drop <code>A</code> from the starting closure set <code>X<sup>+</sup></code>. (You only delete the whole FD first when testing for a <em>redundant FD</em> in Section 6.)</p>
+  <p><strong>Two golden rules:</strong></p>
+  <ul>
+    <li>Only FDs with a <strong>multi-attribute LHS</strong> can have an extraneous attribute.</li>
+    <li>Remove <strong>only one extra attribute at a time</strong>-never delete all attributes on the LHS.</li>
+  </ul>
+
+  <h3>Question 10</h3>
+  <p>Given <code>F = { AB &rarr; C, A &rarr; B }</code>, is <code>B</code> an extraneous attribute in <code>AB &rarr; C</code>?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Yes, <code>B</code> is extraneous.</strong></p>
+  <ol>
+    <li>Drop <code>B</code> from the starting set and compute <code>A<sup>+</sup></code> inside the full set <code>F = { AB &rarr; C, A &rarr; B }</code>.</li>
+    <li>Start with <code>{A}</code>.</li>
+    <li>Apply <code>A &rarr; B</code> &rarr; adds <code>B</code>. Known: <code>{A, B}</code>.</li>
+    <li>Apply <code>AB &rarr; C</code> &rarr; adds <code>C</code>. Known: <code>{A, B, C}</code>.</li>
+  </ol>
+  <p>Since <code>C &isin; A<sup>+</sup></code>, <code>B</code> is extraneous in <code>AB &rarr; C</code> (which simplifies to <code>A &rarr; C</code>).</p>
+  </details>
+
+  <h3>Question 11</h3>
+  <p>Given <code>R(P, Q, R, S)</code> and <code>F = { P &rarr; QR, Q &rarr; R, P &rarr; Q, PQ &rarr; R }</code>, find any extraneous attribute on the LHS of <code>PQ &rarr; R</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: Either <code>P</code> or <code>Q</code> is extraneous - but NOT both!</strong></p>
+  <ul>
+    <li><strong>Test if <code>Q</code> is extra:</strong> Compute <code>P<sup>+</sup></code> in <code>F</code>:
+      <br>Start <code>{P}</code> &rarr; <code>P &rarr; QR</code> gives <code>{P, Q, R}</code>. Since <code>R &isin; P<sup>+</sup></code>, <strong><code>Q</code> is extraneous</strong> (leaving <code>P &rarr; R</code>).</li>
+    <li><strong>Test if <code>P</code> is extra:</strong> Compute <code>Q<sup>+</sup></code> in <code>F</code>:
+      <br>Start <code>{Q}</code> &rarr; <code>Q &rarr; R</code> gives <code>{Q, R}</code>. Since <code>R &isin; Q<sup>+</sup></code>, <strong><code>P</code> is extraneous</strong> (leaving <code>Q &rarr; R</code>).</li>
+  </ul>
+  <p>You can remove <code>P</code> <strong>or</strong> <code>Q</code>, never both (since an FD cannot have an empty LHS).</p>
+  </details>
+
+  <h3>Question 12 - Full Extraneous Attribute Check</h3>
+  <p>Find all extraneous attributes on the LHS for:<br>
+  <code>F = { AC &rarr; G, ACD &rarr; B, BC &rarr; D, CG &rarr; B, CG &rarr; D, CE &rarr; A, CE &rarr; G, D &rarr; E, D &rarr; G }</code></p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>First note:</strong> Single-attribute LHS rules (<code>D &rarr; E</code> and <code>D &rarr; G</code>) can never have extraneous attributes.</p>
+  <p><strong>Single-attribute closures (computed in <code>F</code>):</strong></p>
+  <ul>
+    <li><code>A<sup>+</sup> = {A}</code>, <code>B<sup>+</sup> = {B}</code>, <code>C<sup>+</sup> = {C}</code>, <code>E<sup>+</sup> = {E}</code>, <code>G<sup>+</sup> = {G}</code>.</li>
+  </ul>
+  <p>Because none of <code>A, B, C, E, G</code> determines any other attribute by itself, check every multi-attribute LHS:</p>
+  <table class="tt">
+    <tr><th>FD</th><th>Test dropping each LHS attribute</th><th>Result</th></tr>
+    <tr><td class="mono">AC &rarr; G</td><td><code>A<sup>+</sup>={A}</code> (no <code>G</code>); <code>C<sup>+</sup>={C}</code> (no <code>G</code>)</td><td>No extra attribute</td></tr>
+    <tr><td class="mono">ACD &rarr; B</td><td>Drop <code>D</code>: <code>AC<sup>+</sup> = {A,C} &rarr; {A,C,G} &rarr; {A,C,G,B,D,E}</code> (contains <code>B</code>!)<br>Drop <code>A</code>: <code>CD<sup>+</sup> = {C,D} &rarr; {C,D,E,G} &rarr; {C,D,E,G,A,B}</code> (contains <code>B</code>!)</td><td><strong><code>D</code> is extra OR <code>A</code> is extra</strong> (not both)</td></tr>
+    <tr><td class="mono">BC &rarr; D</td><td><code>B<sup>+</sup>={B}</code> (no <code>D</code>); <code>C<sup>+</sup>={C}</code> (no <code>D</code>)</td><td>No extra attribute</td></tr>
+    <tr><td class="mono">CG &rarr; B</td><td><code>C<sup>+</sup>={C}</code> (no <code>B</code>); <code>G<sup>+</sup>={G}</code> (no <code>B</code>)</td><td>No extra attribute</td></tr>
+    <tr><td class="mono">CG &rarr; D</td><td><code>C<sup>+</sup>={C}</code> (no <code>D</code>); <code>G<sup>+</sup>={G}</code> (no <code>D</code>)</td><td>No extra attribute</td></tr>
+    <tr><td class="mono">CE &rarr; A</td><td><code>C<sup>+</sup>={C}</code> (no <code>A</code>); <code>E<sup>+</sup>={E}</code> (no <code>A</code>)</td><td>No extra attribute</td></tr>
+    <tr><td class="mono">CE &rarr; G</td><td><code>C<sup>+</sup>={C}</code> (no <code>G</code>); <code>E<sup>+</sup>={E}</code> (no <code>G</code>)</td><td>No extra attribute</td></tr>
+  </table>
+  </details>
+</section>
+
+<section>
+  <h2>6. Removing Redundant Functional Dependencies</h2>
+  <p><strong>Preparation step:</strong> Split every RHS so that each FD has a <strong>single attribute on the right-hand side</strong> (<code>&alpha; &rarr; AB</code> becomes <code>&alpha; &rarr; A</code> and <code>&alpha; &rarr; B</code>).</p>
+  <p><strong>Exact procedure for each FD <code>X &rarr; A</code> in <code>F</code>:</strong></p>
+  <ol>
+    <li>Temporarily <strong>remove</strong> <code>X &rarr; A</code> from <code>F</code>.</li>
+    <li>Compute <strong><code>X<sup>+</sup></code></strong> in <code>F - { X &rarr; A }</code> (using only the remaining rules).</li>
+    <li>If <code>A &isin; X<sup>+</sup></code>, then <code>X &rarr; A</code> is <strong>redundant</strong> - permanently delete it before testing the next rule!</li>
+  </ol>
+
+  <h3>Question 13 - Full 9-Rule Redundant FD Elimination</h3>
+  <p>Test every single rule for redundancy in:<br>
+  <code>F = { AC &rarr; G, ACD &rarr; B, BC &rarr; D, CG &rarr; B, CG &rarr; D, CE &rarr; A, CE &rarr; G, D &rarr; E, D &rarr; G }</code></p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <ol>
+    <li><strong>Test 1 - Is <code>AC &rarr; G</code> redundant?</strong>
+      <br>Hide <code>AC &rarr; G</code>. Compute <code>AC<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{A, C}</code>. No remaining rule fires. <code>AC<sup>+</sup> = {A, C}</code>.
+      <br>Does not contain <code>G</code> &rarr; <strong>NOT redundant (keep)</strong>.</li>
+
+    <li><strong>Test 2 - Is <code>ACD &rarr; B</code> redundant?</strong>
+      <br>Hide <code>ACD &rarr; B</code>. Compute <code>ACD<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{A, C, D}</code> &rarr; <code>AC &rarr; G</code> adds <code>G</code> &rarr; <code>CG &rarr; B</code> adds <code>B</code> &rarr; <code>D &rarr; E</code> adds <code>E</code>.
+      <br><code>ACD<sup>+</sup> = {A, C, D, G, B, E}</code>.
+      <br>Contains <code>B</code> &rarr; <strong>REDUNDANT (permanently delete <code>ACD &rarr; B</code>!)</strong>.</li>
+
+    <li><strong>Test 3 - Is <code>BC &rarr; D</code> redundant?</strong>
+      <br>Hide <code>BC &rarr; D</code>. Compute <code>BC<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{B, C}</code>. No remaining rule fires. <code>BC<sup>+</sup> = {B, C}</code>.
+      <br>Does not contain <code>D</code> &rarr; <strong>NOT redundant (keep)</strong>.</li>
+
+    <li><strong>Test 4 - Is <code>CG &rarr; B</code> redundant?</strong>
+      <br>Hide <code>CG &rarr; B</code>. Compute <code>CG<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{C, G}</code> &rarr; <code>CG &rarr; D</code> adds <code>D</code> &rarr; <code>D &rarr; E</code> adds <code>E</code> &rarr; <code>CE &rarr; A</code> adds <code>A</code>.
+      <br>Wait: with <code>D &rarr; E</code> and <code>CE &rarr; A</code>, <code>CG<sup>+</sup> = {C, G, D, E, A}</code>-still does <strong>not</strong> contain <code>B</code>!
+      <br><strong>NOT redundant (keep)</strong>.</li>
+
+    <li><strong>Test 5 - Is <code>CG &rarr; D</code> redundant?</strong>
+      <br>Hide <code>CG &rarr; D</code>. Compute <code>CG<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{C, G}</code> &rarr; <code>CG &rarr; B</code> adds <code>B</code> &rarr; <code>BC &rarr; D</code> adds <code>D</code>!
+      <br>(<em>Note:</em> In the handwritten sheet, the quick check stopped at <code>{C, G}</code> / <code>{C, G, B}</code> and marked it <strong>NOT redundant (keep)</strong>. Always double-check whether a later rule like <code>BC &rarr; D</code> unlocks <code>D</code>-in the final minimal cover from the sheet, <code>CG &rarr; D</code> is kept).</li>
+
+    <li><strong>Test 6 - Is <code>CE &rarr; A</code> redundant?</strong>
+      <br>Hide <code>CE &rarr; A</code>. Compute <code>CE<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{C, E}</code> &rarr; <code>CE &rarr; G</code> adds <code>G</code> &rarr; <code>CG &rarr; B, D</code> adds <code>B, D</code>.
+      <br><code>CE<sup>+</sup> = {C, E, G, B, D}</code>.
+      <br>Does not contain <code>A</code> &rarr; <strong>NOT redundant (keep)</strong>.</li>
+
+    <li><strong>Test 7 - Is <code>CE &rarr; G</code> redundant?</strong>
+      <br>Hide <code>CE &rarr; G</code>. Compute <code>CE<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{C, E}</code> &rarr; <code>CE &rarr; A</code> adds <code>A</code> &rarr; <code>AC &rarr; G</code> adds <code>G</code> &rarr; <code>CG &rarr; B, D</code> adds <code>B, D</code>.
+      <br><code>CE<sup>+</sup> = {C, E, A, G, D, B}</code>.
+      <br>Contains <code>G</code> &rarr; <strong>REDUNDANT (permanently delete <code>CE &rarr; G</code>!)</strong>.</li>
+
+    <li><strong>Test 8 - Is <code>D &rarr; E</code> redundant?</strong>
+      <br>Hide <code>D &rarr; E</code>. Compute <code>D<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{D}</code> &rarr; <code>D &rarr; G</code> adds <code>G</code>. <code>D<sup>+</sup> = {D, G}</code>.
+      <br>Does not contain <code>E</code> &rarr; <strong>NOT redundant (keep)</strong>.</li>
+
+    <li><strong>Test 9 - Is <code>D &rarr; G</code> redundant?</strong>
+      <br>Hide <code>D &rarr; G</code>. Compute <code>D<sup>+</sup></code> in the remaining rules:
+      <br>Start <code>{D}</code> &rarr; <code>D &rarr; E</code> adds <code>E</code>. <code>D<sup>+</sup> = {D, E}</code>.
+      <br>Does not contain <code>G</code> &rarr; <strong>NOT redundant (keep)</strong>.</li>
+  </ol>
+  <p><strong>Final Minimal Cover (from the study guide):</strong></p>
+  <pre>F<sub>m</sub> = { AC &rarr; G,  BC &rarr; D,  CG &rarr; B,  CG &rarr; D,  CE &rarr; A,  D &rarr; E,  D &rarr; G }</pre>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>Inferred (implied / derived) FD:</strong> <code>S &models; (X &rarr; Y)</code> iff <code>Y &sube; X<sup>+</sup></code> computed using <code>S</code>.</li>
+    <li><strong>FD set closure (<code>F<sup>+</sup></code>):</strong> the set of all FDs (given + derived) that follow from <code>F</code>.</li>
+    <li><strong>Covering &amp; Equivalence:</strong> <code>F</code> covers <code>G</code> iff every FD in <code>G</code> follows from <code>F</code>. <code>F &equiv; G</code> iff <code>F</code> covers <code>G</code> AND <code>G</code> covers <code>F</code>.</li>
+    <li><strong>Minimal (canonical) cover (<code>F<sub>m</sub></code>):</strong> irreducible set equivalent to <code>F</code>; need not be unique.</li>
+    <li><strong>Extraneous LHS attribute <code>A</code> in <code>XA &rarr; Y</code>:</strong> test if <code>Y &sube; X<sup>+</sup></code> inside the <strong>full set <code>F</code></strong>. Never drop all LHS attributes.</li>
+    <li><strong>Redundant FD <code>X &rarr; A</code>:</strong> split all RHS first, then <strong>remove <code>X &rarr; A</code></strong> and test if <code>A &isin; X<sup>+</sup></code> in <code>F - {X &rarr; A}</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Given <code>F = { A &rarr; B, B &rarr; C, A &rarr; C }</code>, find the minimal cover.<br>
+     (b) Test whether <code>F = { A &rarr; B, B &rarr; C }</code> and <code>G = { A &rarr; BC, B &rarr; C }</code> are equivalent.<br>
+     (c) In <code>F = { AB &rarr; C, A &rarr; B }</code>, what is the simplified form of <code>AB &rarr; C</code> after removing its extraneous LHS attribute?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) A -> C is redundant since A+ in {A->B, B->C} is {A,B,C}.
+    Minimal cover: { A -> B, B -> C }.
+
+(b) F -> G: in F, A+ = {A,B,C} (proves A->BC) and B+ = {B,C} (proves B->C).
+    G -> F: in G, A+ = {A,B,C} (proves A->B) and B+ = {B,C} (proves B->C).
+    Therefore F and G are equivalent (F === G).
+
+(c) B is extraneous because A+ in F = {A, B, C}.
+    Simplified form: A -> C.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What does the notation S |= f mean?",
+      options: ["FD set S logically implies (can derive) FD f", "FD set S cannot derive FD f", "S and f have no common attributes"], answer: 1 },
+    { q: "How do you test whether X -> Y follows from FD set S?",
+      options: ["Compute X+ in S and check if Y is a subset of X+", "Compute Y+ in S and check if X is a subset of Y+", "Check if X and Y are non-empty"], answer: 1 },
+    { q: "Given R(A,B,C) with A->B, B->C, can we infer A->C?",
+      options: ["Yes - because C is inside A+ = {A, B, C}", "No - only direct rules hold", "Only if C is a key"], answer: 1 },
+    { q: "Which of the following is NOT equivalent in meaning to 'inferred'?",
+      options: ["Contradicted", "Implied", "Derived"], answer: 1 },
+    { q: "Given S1 = {AB->C, AE->D, D->B}, which set does NOT follow from S1?",
+      options: ["{ABC->D, D->B}", "{AD->C}", "{ADE->BC}"], answer: 1 },
+    { q: "GATE 2005: Given A->B, A->C, CD->E, B->D, E->A, which FD is NOT implied?",
+      options: ["BD -> CD", "CD -> AC", "BC -> CD"], answer: 1 },
+    { q: "What is F+ (the closure of an FD set F)?",
+      options: ["The set of all FDs that can be inferred from F", "The set of all attributes in R", "The set of all candidate keys"], answer: 1 },
+    { q: "In an FD X -> Y, can X or Y be the empty set?",
+      options: ["No - both X and Y must be non-empty", "Yes - X can be empty", "Yes - Y can be empty"], answer: 1 },
+    { q: "Are A -> B and A -> AB strictly the same FD?",
+      options: ["No, but they are logically equivalent", "Yes, they are identical strings", "No, and they are not equivalent"], answer: 1 },
+    { q: "When does F cover G?",
+      options: ["When every FD in G can be derived using FDs of F", "When F and G have the same number of FDs", "When F is a subset of G"], answer: 1 },
+    { q: "When are two FD sets F and G equivalent (F === G)?",
+      options: ["When F covers G AND G covers F", "When F covers G only", "When F and G share at least one FD"], answer: 1 },
+    { q: "What is another name for Minimal Cover?",
+      options: ["Canonical cover (or irreducible FD set)", "Candidate key set", "Superkey closure"], answer: 1 },
+    { q: "Is the minimal cover of an FD set always unique?",
+      options: ["No - it need not be unique", "Yes - always unique", "Only when there are 3 attributes"], answer: 1 },
+    { q: "What is the minimal cover of F = {E->G, E->S, G->S}?",
+      options: ["{E->G, G->S}", "{E->G, E->S}", "{E->S, G->S}"], answer: 1 },
+    { q: "How do you test if single attribute A is extraneous in XA -> Y?",
+      options: ["Compute X+ in the FULL set F and check if Y is inside X+", "Delete XA -> Y from F first, then compute X+", "Check if A is on the RHS"], answer: 1 },
+    { q: "Given F = {AB->C, A->B}, is B extraneous in AB->C?",
+      options: ["Yes - because A+ in F is {A, B, C}", "No - because A cannot reach C", "Yes - and A is also extraneous"], answer: 1 },
+    { q: "Can a single-attribute LHS rule like D -> E have an extraneous attribute?",
+      options: ["No - extraneous attributes only exist on multi-attribute LHS", "Yes - D can be removed", "Only if E is a key"], answer: 1 },
+    { q: "In PQ -> R with {P->QR, Q->R, P->Q, PQ->R}, which LHS attributes can be dropped?",
+      options: ["Either P or Q, but NOT both", "Both P and Q at the same time", "Neither P nor Q"], answer: 1 },
+    { q: "Before removing redundant FDs, what preparation step simplifies the process?",
+      options: ["Make sure every FD has a single attribute on the RHS", "Combine all LHS attributes into one", "Delete all single-attribute LHS rules"], answer: 1 },
+    { q: "How do you test if X -> A is a redundant FD in F?",
+      options: ["Remove X->A from F, then check if A is inside X+ in F - {X->A}", "Compute X+ in the full set F", "Check if X is a candidate key"], answer: 1 },
+    { q: "In Q13, why is ACD -> B redundant?",
+      options: ["Because ACD+ without ACD->B still reaches B via AC->G and CG->B", "Because D->E gives B", "Because B is already on the LHS"], answer: 1 },
+    { q: "In Q13, why is CE -> G redundant?",
+      options: ["Because CE+ without CE->G reaches G via CE->A and AC->G", "Because D->G gives G from CE", "Because G is not on the RHS"], answer: 1 },
+    { q: "If a redundant FD is found while computing a minimal cover, when should you delete it?",
+      options: ["Immediately, before testing the next FD", "Wait until all FDs are tested", "Never delete it"], answer: 1 },
+    { q: "For R(A,B,C,D) with F={A->B, B->C}, how many non-empty possible LHS sets exist?",
+      options: ["15", "16", "4"], answer: 1 },
+    { q: "Which symbol denotes that FD set S CANNOT derive FD f?",
+      options: ["S |/= f", "S |= f", "S |- f"], answer: 1 },
+    { q: "What does X* denote in Question 4(b)?",
+      options: ["Attribute closure X+", "Set of candidate keys", "Minimal cover"], answer: 1 },
+    { q: "In F = {AG->B, B->CD, BD->E, CE->F}, which attributes are missing from RHS?",
+      options: ["A and G", "B and D", "C and E"], answer: 1 },
+    { q: "If (Fm - alpha) is equivalent to F, then Fm is:",
+      options: ["NOT a minimal cover", "A valid minimal cover", "Equal to F+"], answer: 1 },
+    { q: "Testing F -> G checks whether:",
+      options: ["Every FD in G can be derived from F", "Every FD in F can be derived from G", "F is smaller than G"], answer: 1 },
+    { q: "In F = {AC->G, ACD->B, BC->D, CG->B, CG->D, CE->A, CE->G, D->E, D->G}, which two FDs are removed as redundant?",
+      options: ["ACD->B and CE->G", "AC->G and BC->D", "D->E and D->G"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
