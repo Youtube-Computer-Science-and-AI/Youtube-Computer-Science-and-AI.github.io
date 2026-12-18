@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 4 Integrity Constraints in DBMS – Domain, Key, Entity & Referential Integrity</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 4: Integrity Constraints - Domain, Key, Entity and Referential Integrity</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "https://www.youtube.com/watch?v=h8t1cSSudVQ";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>So far we have talked about keys - what makes a row unique, what a primary key is, and so on.</p>
+  <p>But here is the real question: <strong>who actually stops you from inserting garbage?</strong></p>
+  <p>Suppose you type <code>"hello"</code> into an <code>Age</code> column. Or you insert a student with no name. Or you add an enrolment row for a student who does not exist. Who says "no"?</p>
+  <p>The answer is the <strong>integrity constraints</strong> of the database, and the DBMS is the one that enforces them.</p>
+  <p>This lecture covers:</p>
+  <ul>
+    <li>What an <strong>integrity constraint (IC)</strong> is, in plain English</li>
+    <li>Where ICs are written (DDL) and when they are checked (runtime)</li>
+    <li><strong>Domain</strong>, <strong>NOT NULL</strong>, <strong>Key</strong>, <strong>Entity</strong> and <strong>Primary Key</strong> constraints</li>
+    <li><strong>Foreign key</strong> / <strong>referential integrity</strong> - the big one</li>
+    <li>What the DBMS does on violation: <strong>No Action</strong>, <strong>Cascade</strong>, <strong>Set NULL</strong></li>
+    <li>Two GATE problems solved step by step</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. What is an integrity constraint?</h2>
+  <p>Let's go word by word.</p>
+  <ul>
+    <li>A <strong>constraint</strong> is simply a <strong>restriction</strong>.</li>
+    <li><strong>Data integrity</strong> means a restriction on data that says what kind of data is <em>valid</em> and <em>wanted</em> in the database.</li>
+    <li>An <strong>integrity constraint (IC)</strong> is a condition written on the <strong>database schema</strong> that restricts which data can be stored in an <strong>instance</strong> of the database - so that the data we get is useful and accurate.</li>
+  </ul>
+  <p>A <strong>legal instance</strong> is a database state that satisfies <strong>all</strong> the integrity constraints written on the schema. The DBMS makes sure only legal instances ever exist, by refusing anything that breaks a rule.</p>
+
+  <p><strong>Some everyday examples of integrity constraints:</strong></p>
+  <ul>
+    <li>A student's <code>Roll Number</code> must be an integer.</li>
+    <li>A student's <code>Name</code> is <code>NOT NULL</code>.</li>
+    <li><code>Age</code> must be an integer.</li>
+    <li>If two tuples have the same <code>District</code>, they must have the same <code>State</code> (that is a functional dependency).</li>
+  </ul>
+
+  <h3>Specified on the schema, enforced at runtime</h3>
+  <ul>
+    <li><strong>Applied on the schema</strong> - ICs are written once, on the overall schema. You do not manually check each row.</li>
+    <li><strong>Part of DDL</strong> - they are declared while creating the database schema, using <strong>DDL (Data Definition Language)</strong>.</li>
+    <li><strong>Enforced at runtime</strong> - every time an application tries to insert, delete or modify data, the DBMS checks the ICs again. If a violation happens, the change is rejected (or the DBMS performs a compensating action).</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="An integrity constraint is a rule the DBMS checks before it stores data" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">An integrity constraint is a rule the DBMS checks before it stores data</text>
+      <rect x="30" y="80" width="170" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="115" y="105" text-anchor="middle" font-size="13" fill="#000">new row</text>
+      <text x="115" y="127" text-anchor="middle" font-size="12" fill="#000">(insert / update)</text>
+      <line x1="205" y1="115" x2="283" y2="115" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="295" y="68" width="230" height="94" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="410" y="96" text-anchor="middle" font-size="13" fill="#000">DBMS checks every IC</text>
+      <text x="410" y="120" text-anchor="middle" font-size="12" fill="#000">domain · NOT NULL · key</text>
+      <text x="410" y="142" text-anchor="middle" font-size="12" fill="#000">entity · foreign key</text>
+      <line x1="530" y1="95" x2="613" y2="70" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="530" y1="135" x2="613" y2="160" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="620" y="45" width="250" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="745" y="75" text-anchor="middle" font-size="13" fill="#000">&#10003; stored - legal instance</text>
+      <rect x="620" y="135" width="250" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="745" y="165" text-anchor="middle" font-size="13" fill="#000">&#10007; rejected - not stored</text>
+      <text x="450" y="225" text-anchor="middle" font-size="13" fill="#000">a legal instance = a database state that satisfies every integrity constraint</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The DBMS acts as a gatekeeper: a row is stored only if it satisfies every integrity constraint.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. Domain integrity constraint</h2>
+  <p>This is the simplest one. A <strong>domain</strong> is the set of <strong>atomic values</strong> an attribute is allowed to take.</p>
+  <p>An <strong>atomic value</strong> is a single, indivisible value - one cell holds exactly one thing, not a list.</p>
+  <p><strong>Domain IC:</strong> the value of an attribute must come from its declared domain (integer, character, date, and so on).</p>
+  <p>It is checked whenever a new data item is entered. If the value does not fit the domain, the DBMS rejects it.</p>
+
+  <p><strong>Example - <code>Age</code> has the domain <code>INTEGER</code>:</strong></p>
+  <table class="tt">
+    <tr><th>Age</th><th>Status</th><th>Reason</th></tr>
+    <tr><td class="mono">21</td><td>No violation</td><td>valid integer</td></tr>
+    <tr><td class="mono">22</td><td>No violation</td><td>valid integer</td></tr>
+    <tr><td class="mono">hello</td><td><strong>Violation</strong></td><td>characters, not an integer</td></tr>
+    <tr><td class="mono">29, 22</td><td><strong>Violation</strong></td><td>multi-valued, not atomic</td></tr>
+    <tr><td class="mono">30.22</td><td><strong>Violation</strong></td><td>decimal, not an integer</td></tr>
+    <tr><td class="mono">-50</td><td>No violation</td><td>still an integer</td></tr>
+  </table>
+
+  <p><strong>Careful with the last one.</strong> <code>-50</code> is a perfectly valid integer as far as the <em>domain</em> is concerned. Domain IC checks the <strong>data type</strong>, not the meaning. If you want to forbid negative ages, that is a separate check (a <code>CHECK</code> constraint), not domain IC.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 330" role="img" aria-label="Domain constraint on Age: integers pass, strings, multi-valued and decimal values fail" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Domain IC: Age must be a single, atomic INTEGER</text>
+      <rect x="250" y="50" width="180" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="340" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Age value</text>
+      <rect x="430" y="50" width="220" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="540" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">domain check</text>
+      <rect x="250" y="84" width="180" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="340" y="101" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">21</text>
+      <rect x="430" y="84" width="220" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="540" y="101" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">&#10003; valid integer</text>
+      <rect x="250" y="118" width="180" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="340" y="135" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">22</text>
+      <rect x="430" y="118" width="220" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="540" y="135" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">&#10003; valid integer</text>
+      <rect x="250" y="152" width="180" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="340" y="169" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">hello</text>
+      <rect x="430" y="152" width="220" height="34" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="540" y="169" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">&#10007; not an integer</text>
+      <rect x="250" y="186" width="180" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="340" y="203" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">29, 22</text>
+      <rect x="430" y="186" width="220" height="34" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="540" y="203" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">&#10007; not atomic</text>
+      <rect x="250" y="220" width="180" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="340" y="237" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">30.22</text>
+      <rect x="430" y="220" width="220" height="34" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="540" y="237" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">&#10007; not an integer</text>
+      <rect x="250" y="254" width="180" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="340" y="271" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">-50</text>
+      <rect x="430" y="254" width="220" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="540" y="271" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">&#10003; valid integer</text>
+      <text x="450" y="315" text-anchor="middle" font-size="13" fill="#000">domain IC checks the data type and atomicity - not the meaning of the value</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Domain IC: only single atomic values of the declared type are accepted. <code>-50</code> is still a valid integer.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. NOT NULL integrity constraint</h2>
+  <p>This one is exactly what it sounds like: the attribute <strong>cannot contain a <code>NULL</code></strong> value.</p>
+  <p><strong>Example:</strong> a student's <code>Name</code> should be <code>NOT NULL</code>.</p>
+  <table class="tt">
+    <tr><th>Name</th><th>Status</th></tr>
+    <tr><td class="mono">hasib</td><td>Valid</td></tr>
+    <tr><td class="mono">NULL</td><td><strong>Violation</strong> - the DBMS will not allow this entry</td></tr>
+  </table>
+  <p>That's it. Simple. But remember - this is only about <code>NULL</code>. It says nothing about duplicates.</p>
+</section>
+
+<section>
+  <h2>4. Key integrity constraint</h2>
+  <p>First, a small but important reminder: in these notes, <strong>"key" means candidate key</strong>.</p>
+  <ul>
+    <li><strong>Key IC</strong> means: a table must have a key.</li>
+    <li><strong>Key constraint = uniqueness constraint</strong>: if an attribute (or a set of attributes) is a key, it must <strong>not</strong> have duplicate values.</li>
+    <li><strong>NULL handling:</strong> in a Key IC (candidate key / unique key), <code>NULL</code> values <strong>are allowed</strong> - but the non-<code>NULL</code> values must not repeat.</li>
+  </ul>
+  <p>Think back to the Student identity table from the keys lecture: <code>aadhar</code> and <code>passport</code> were candidate keys even though they had <code>NULL</code>s. That is exactly this rule.</p>
+</section>
+
+<section>
+  <h2>5. Entity integrity constraint</h2>
+  <p><strong>Entity integrity</strong> says: the <strong>Primary Key</strong> value must <strong>not</strong> be <code>NULL</code>.</p>
+  <p>Notice something important here - entity IC <em>only</em> restricts <code>NULL</code> values in the primary key. It does <strong>not</strong> say anything about uniqueness. Uniqueness comes from the Key IC.</p>
+</section>
+
+<section>
+  <h2>6. Primary key integrity constraint</h2>
+  <p>Now put the two together and you get the primary key constraint:</p>
+  <pre>Primary Key IC  =  Key IC (unique)  +  Entity IC (NOT NULL)</pre>
+  <p>In plain English: <strong>primary key values must be unique AND must not be NULL</strong>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 280" role="img" aria-label="Domain, NOT NULL and key constraints, and primary key equals key plus entity" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The five basic integrity constraints and how they combine</text>
+      <rect x="40" y="50" width="250" height="72" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="165" y="76" text-anchor="middle" font-size="13" fill="#000">Domain IC</text>
+      <text x="165" y="100" text-anchor="middle" font-size="12" fill="#000">value must fit the domain</text>
+      <rect x="325" y="50" width="250" height="72" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="76" text-anchor="middle" font-size="13" fill="#000">NOT NULL IC</text>
+      <text x="450" y="100" text-anchor="middle" font-size="12" fill="#000">no NULL in this column</text>
+      <rect x="610" y="50" width="250" height="72" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="735" y="76" text-anchor="middle" font-size="13" fill="#000">Key IC</text>
+      <text x="735" y="100" text-anchor="middle" font-size="12" fill="#000">no duplicates (NULL allowed)</text>
+      <rect x="180" y="170" width="540" height="78" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="450" y="196" text-anchor="middle" font-size="14" fill="#000">Primary Key IC  =  Key IC (unique)  +  Entity IC (NOT NULL)</text>
+      <text x="450" y="224" text-anchor="middle" font-size="12" fill="#000">unique values, and zero NULLs</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - The primary key constraint is the uniqueness constraint plus the entity integrity constraint.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>7. Foreign key and referential integrity</h2>
+  <p>This is the one that links tables together, and it is where most exam questions come from. So let's be slow and careful.</p>
+
+  <p><strong>Why do we need it?</strong> Because two tables usually hold linked data. If the <code>Enrolled</code> table says student <code>53831</code> enrolled in a course, then student <code>53831</code> had better exist in the <code>Students</code> table. Referential integrity is what stops <strong>orphaned records</strong>.</p>
+
+  <p><strong>Definition:</strong> a <strong>foreign key (FK)</strong> of a table <code>R</code> is a set of attributes of <code>R</code> that references a <strong>candidate key</strong> of another table <code>S</code>.</p>
+  <p>Because this key of <code>R</code> is actually a key of a <em>foreign</em> table, we call it a <em>foreign</em> key.</p>
+  <p><strong>Important:</strong> an FK always refers to a <strong>candidate key</strong> of another table - not necessarily the primary key. Most of the time it does refer to the PK, but the rule is "candidate key".</p>
+
+  <h3>Terminology</h3>
+  <ul>
+    <li><strong>Referencing table (child table)</strong> - the table where the foreign key lives.</li>
+    <li><strong>Referenced table (parent table)</strong> - the table the foreign key points to.</li>
+  </ul>
+
+  <h3>Example 1 - <code>Enrolled</code> and <code>Students</code></h3>
+  <ul>
+    <li><code>Enrolled(cid, grade, sid)</code> is the <strong>referencing</strong> relation - <code>sid</code> is the foreign key.</li>
+    <li><code>Students(sid, name, login, age, gpa)</code> is the <strong>referenced</strong> relation - <code>sid</code> is the primary key.</li>
+  </ul>
+
+  <table class="tt">
+    <tr><th colspan="3">Enrolled (referencing table)</th></tr>
+    <tr><th>cid</th><th>grade</th><th>sid (FK)</th></tr>
+    <tr><td class="mono">Carnatic101</td><td class="mono">C</td><td class="mono">53831</td></tr>
+    <tr><td class="mono">Reggae203</td><td class="mono">B</td><td class="mono">53832</td></tr>
+    <tr><td class="mono">Topology112</td><td class="mono">A</td><td class="mono">53650</td></tr>
+    <tr><td class="mono">History105</td><td class="mono">B</td><td class="mono">53666</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="5">Students (referenced table)</th></tr>
+    <tr><th>sid (PK)</th><th>name</th><th>login</th><th>age</th><th>gpa</th></tr>
+    <tr><td class="mono">50000</td><td class="mono">Dave</td><td class="mono">dave@cs</td><td class="mono">19</td><td class="mono">3.3</td></tr>
+    <tr><td class="mono">53666</td><td class="mono">Jones</td><td class="mono">jones@cs</td><td class="mono">18</td><td class="mono">3.4</td></tr>
+    <tr><td class="mono">53688</td><td class="mono">Smith</td><td class="mono">smith@ee</td><td class="mono">18</td><td class="mono">3.2</td></tr>
+    <tr><td class="mono">53650</td><td class="mono">Smith</td><td class="mono">smith@math</td><td class="mono">19</td><td class="mono">3.8</td></tr>
+    <tr><td class="mono">53831</td><td class="mono">Madayan</td><td class="mono">madayan@music</td><td class="mono">11</td><td class="mono">1.8</td></tr>
+    <tr><td class="mono">53832</td><td class="mono">Guldu</td><td class="mono">guldu@music</td><td class="mono">12</td><td class="mono">2.0</td></tr>
+  </table>
+
+  <p>Every <code>sid</code> in <code>Enrolled</code> - 53831, 53832, 53650, 53666 - exists in <code>Students</code>. That is referential integrity holding.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Foreign key from Enrolled.sid to Students.sid" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Enrolled.sid is a foreign key that references Students.sid</text>
+      <rect x="40" y="60" width="130" height="32" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="105" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">cid</text>
+      <rect x="170" y="60" width="90" height="32" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="215" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">grade</text>
+      <rect x="260" y="60" width="90" height="32" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="305" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">sid</text>
+      <rect x="40" y="92" width="310" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="105" y="108" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Carnatic101</text>
+      <text x="215" y="108" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">C</text>
+      <text x="305" y="108" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">53831</text>
+      <rect x="40" y="124" width="310" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="105" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Reggae203</text>
+      <text x="215" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">B</text>
+      <text x="305" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">53832</text>
+      <rect x="40" y="156" width="310" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="105" y="172" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Topology112</text>
+      <text x="215" y="172" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">A</text>
+      <text x="305" y="172" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">53650</text>
+      <rect x="40" y="188" width="310" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="105" y="204" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">History105</text>
+      <text x="215" y="204" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">B</text>
+      <text x="305" y="204" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">53666</text>
+      <rect x="256" y="56" width="98" height="168" fill="none" stroke="#000" stroke-width="3"/>
+      <rect x="610" y="60" width="100" height="32" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="660" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">sid (PK)</text>
+      <rect x="710" y="60" width="120" height="32" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="770" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">name</text>
+      <rect x="830" y="60" width="60" height="32" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="860" y="76" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">age</text>
+      <rect x="610" y="92" width="280" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="660" y="108" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">50000</text>
+      <text x="770" y="108" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Dave</text>
+      <text x="860" y="108" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">19</text>
+      <rect x="610" y="124" width="280" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="660" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">53666</text>
+      <text x="770" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Jones</text>
+      <text x="860" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">18</text>
+      <rect x="610" y="156" width="280" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="660" y="172" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">53650</text>
+      <text x="770" y="172" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Smith</text>
+      <text x="860" y="172" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">19</text>
+      <rect x="610" y="188" width="280" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="660" y="204" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">53831</text>
+      <text x="770" y="204" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Madayan</text>
+      <text x="860" y="204" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">11</text>
+      <rect x="606" y="56" width="108" height="168" fill="none" stroke="#000" stroke-width="3"/>
+      <line x1="360" y1="140" x2="596" y2="140" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="478" y="128" text-anchor="middle" font-size="12" fill="#000">FK &#8594; CK</text>
+      <text x="480" y="250" text-anchor="middle" font-size="13" fill="#000">Enrolled.sid is the referencing column; Students.sid is the referenced candidate key</text>
+      <text x="480" y="276" text-anchor="middle" font-size="12" fill="#000">every non-NULL value of Enrolled.sid must exist in Students.sid</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - A foreign key points from the referencing (child) table to a candidate key of the referenced (parent) table.</figcaption>
+  </figure>
+
+  <h3>Example 2 - the Company database</h3>
+  <ul>
+    <li><code>EMPLOYEE.Dno</code> is a foreign key referencing <code>DEPARTMENT.Dnumber</code>.</li>
+    <li><code>EMPLOYEE.Super_ssn</code> is a <strong>self-referential foreign key</strong> - it references <code>EMPLOYEE.Ssn</code> inside the <em>same</em> table. (Your manager is also an employee.)</li>
+  </ul>
+
+  <h3>The rules for foreign keys</h3>
+  <p>Suppose attribute <code>B</code> in table <code>[A | B]</code> (the referencing table) refers to attribute <code>D</code> in table <code>[C | D | E]</code> (the referenced table). Then:</p>
+  <ol>
+    <li><code>D</code> must be a <strong>candidate key</strong> in the referenced table.</li>
+    <li><strong>Values in B &sube; Values in D</strong> (ignoring <code>NULL</code>s).</li>
+    <li>Deleting or modifying a value in <code>D</code> may affect values in <code>B</code>.</li>
+    <li>When inserting into <code>B</code>, the value must already exist in <code>D</code> (unless it is <code>NULL</code>).</li>
+    <li>The <strong>domain</strong> of <code>B</code> and <code>D</code> must be the same.</li>
+    <li>A foreign key <strong>can contain <code>NULL</code></strong> values.</li>
+    <li>A foreign key <strong>need not be a key</strong> in its own table - values <strong>can repeat</strong> in an FK.</li>
+    <li><strong>Self-referential FK</strong> - a foreign key <code>X</code> in a table can refer to the primary key <code>P</code> of the <strong>same</strong> table.</li>
+    <li><strong>Multiple foreign keys</strong> - one table can have several FKs (for example <code>EMPLOYEE</code> has both <code>Super_ssn</code> and <code>Dno</code>).</li>
+    <li><strong>Roles depend on the FK you are looking at</strong> - which table is "referencing" and which is "referenced" is decided by the specific FK being examined:
+      <ul>
+        <li>Given <code>R(A, B, C)</code> and <code>S(D, E, F, G, H)</code>:</li>
+        <li>If <code>R(C)</code> refers to <code>S(F)</code>: referencing = <code>R</code>, referenced = <code>S</code>.</li>
+        <li>If <code>S(F)</code> refers to <code>R(A)</code>: referencing = <code>S</code>, referenced = <code>R</code>.</li>
+      </ul>
+    </li>
+    <li><strong>Composite foreign keys</strong> - an FK can have several attributes. For example <code>R(B, C)</code> can reference <code>S(D, E)</code>, as long as <code>(D, E)</code> is a candidate key of <code>S</code>.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>8. How the DBMS enforces referential integrity</h2>
+  <p>For any foreign key, changes can happen in <strong>two tables</strong> (referencing and referenced) through <strong>three operations</strong>:</p>
+  <ol>
+    <li><strong>Insertion</strong></li>
+    <li><strong>Deletion</strong></li>
+    <li><strong>Modification (update)</strong></li>
+  </ol>
+  <p><strong>Important note:</strong> all violation-handling policies (actions) for referential integrity are always defined on the <strong>referencing table</strong>.</p>
+
+  <h3>A) Changes in the referenced (parent) table</h3>
+  <ul>
+    <li><strong>Insertion</strong> - inserting a new tuple into the parent table <strong>never</strong> causes a violation. There is nothing pointing at it yet.</li>
+    <li><strong>Deletion or modification</strong> - deleting or updating a tuple in the parent table <strong>can</strong> cause a violation, if a child row is pointing at the deleted or changed key value.</li>
+  </ul>
+
+  <p>When a violation happens on a delete or update in the parent table, the DBMS has <strong>three possible actions</strong>:</p>
+
+  <h4>1. No Action (the default)</h4>
+  <p>Whatever operation violates referential integrity is simply <strong>rejected</strong> by the DBMS.</p>
+  <p>If a problem says nothing about the policy, assume <strong>No Action</strong>.</p>
+
+  <p><strong>Base example tables</strong> - <code>T1.Q</code> references <code>T2.R</code>, where <code>R</code> is the primary key:</p>
+
+  <table class="tt">
+    <tr><th colspan="2">T1 (referencing table)</th></tr>
+    <tr><th>P</th><th>Q (FK)</th></tr>
+    <tr><td class="mono">2</td><td class="mono">2</td></tr>
+    <tr><td class="mono">3</td><td class="mono">8</td></tr>
+    <tr><td class="mono">7</td><td class="mono">3</td></tr>
+    <tr><td class="mono">5</td><td class="mono">8</td></tr>
+    <tr><td class="mono">6</td><td class="mono">9</td></tr>
+    <tr><td class="mono">8</td><td class="mono">5</td></tr>
+    <tr><td class="mono">9</td><td class="mono">8</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="2">T2 (referenced table)</th></tr>
+    <tr><th>R (PK)</th><th>S</th></tr>
+    <tr><td class="mono">2</td><td class="mono">2</td></tr>
+    <tr><td class="mono">8</td><td class="mono">3</td></tr>
+    <tr><td class="mono">3</td><td class="mono">2</td></tr>
+    <tr><td class="mono">9</td><td class="mono">7</td></tr>
+    <tr><td class="mono">5</td><td class="mono">7</td></tr>
+    <tr><td class="mono">7</td><td class="mono">2</td></tr>
+  </table>
+
+  <ul>
+    <li><strong>Insert <code>(7, 3)</code> into T2:</strong> allowed. Inserting into the referenced table never causes an FK violation.</li>
+    <li><strong>Delete <code>(8, 3)</code> from T2 (No Action):</strong> rejected, because <code>(3, 8)</code>, <code>(5, 8)</code> and <code>(9, 8)</code> in T1 all reference <code>R = 8</code>.</li>
+    <li><strong>Delete <code>(7, 2)</code> from T2:</strong> allowed, because no tuple in T1 has <code>Q = 7</code>.</li>
+    <li><strong>Update <code>(7, 2)</code> &rarr; <code>(10, 3)</code> in T2:</strong> allowed, because no tuple in T1 references <code>R = 7</code>.</li>
+  </ul>
+
+  <h4>2. Cascade (<code>ON DELETE CASCADE</code> / <code>ON UPDATE CASCADE</code>)</h4>
+  <p>Works like a <strong>ripple effect or domino effect</strong>. If a delete or update in the referenced table causes a violation, the DBMS automatically deletes or updates the matching rows in the referencing table.</p>
+  <ul>
+    <li><strong>Example (<code>ON DELETE CASCADE</code>):</strong> delete <code>(8, 3)</code> from T2. The rows referencing <code>R = 8</code> in T1 - namely <code>(3, 8)</code>, <code>(5, 8)</code> and <code>(9, 8)</code> - are automatically <strong>deleted</strong>.</li>
+    <li><strong>Example (<code>ON UPDATE CASCADE</code>):</strong> update <code>(8, 3)</code> to <code>(10, 4)</code> in T2. The rows referencing <code>R = 8</code> are automatically <strong>updated</strong> so that <code>Q</code> becomes <code>10</code>: <code>(3, 10)</code>, <code>(5, 10)</code>, <code>(9, 10)</code>.</li>
+  </ul>
+
+  <h4>3. Set NULL (<code>ON DELETE SET NULL</code> / <code>ON UPDATE SET NULL</code>)</h4>
+  <p>If a delete or update in the referenced table causes a violation, the DBMS sets the referencing foreign key values in the referencing table to <code>NULL</code>.</p>
+  <ul>
+    <li><strong>Example (<code>ON DELETE SET NULL</code>):</strong> delete <code>(8, 3)</code> from T2. In T1, the <code>Q</code> values of the three referencing rows become <code>NULL</code>: <code>(3, NULL)</code>, <code>(5, NULL)</code>, <code>(9, NULL)</code>.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Three policies when a parent row is deleted: No Action, Cascade, Set NULL" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Parent row R = 8 is deleted - what happens to child rows with Q = 8?</text>
+      <rect x="40" y="60" width="280" height="150" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="180" y="88" text-anchor="middle" font-size="14" fill="#000">No Action (default)</text>
+      <text x="180" y="118" text-anchor="middle" font-size="12" fill="#000">the delete is rejected</text>
+      <text x="180" y="144" text-anchor="middle" font-size="12" fill="#000">nothing changes in T1</text>
+      <text x="180" y="176" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">(3,8) (5,8) (9,8) stay</text>
+      <rect x="340" y="60" width="280" height="150" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="480" y="88" text-anchor="middle" font-size="14" fill="#000">Cascade</text>
+      <text x="480" y="118" text-anchor="middle" font-size="12" fill="#000">matching child rows are deleted too</text>
+      <text x="480" y="144" text-anchor="middle" font-size="12" fill="#000">(ripple / domino effect)</text>
+      <text x="480" y="176" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">(3,8) (5,8) (9,8) gone</text>
+      <rect x="640" y="60" width="280" height="150" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="780" y="88" text-anchor="middle" font-size="14" fill="#000">Set NULL</text>
+      <text x="780" y="118" text-anchor="middle" font-size="12" fill="#000">child FK values become NULL</text>
+      <text x="780" y="144" text-anchor="middle" font-size="12" fill="#000">rows survive, link is dropped</text>
+      <text x="780" y="176" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">(3,NULL) (5,NULL) (9,NULL)</text>
+      <text x="480" y="252" text-anchor="middle" font-size="13" fill="#000">these policies are defined on the referencing table</text>
+      <text x="480" y="278" text-anchor="middle" font-size="12" fill="#000">if a question does not mention a policy, assume No Action</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - Three ways to handle a parent-table delete that would break referential integrity.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>9. Changes in the referencing (child) table</h2>
+  <ul>
+    <li><strong>Deletion</strong> - deleting a tuple from the referencing table <strong>never</strong> causes a violation. You are removing a link, not creating a broken one.</li>
+    <li><strong>Insertion or modification</strong> - inserting a new tuple, or changing the FK value, <strong>can</strong> cause a violation if the new FK value does not exist in the candidate key of the referenced table (and is not <code>NULL</code>).</li>
+    <li><strong>Action on violation</strong> - the DBMS simply <strong>rejects</strong> the operation.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Grid showing which operations on parent and child tables can violate referential integrity" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Which operations can cause an FK violation?</text>
+      <rect x="140" y="60" width="180" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="80" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">table</text>
+      <rect x="320" y="60" width="160" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="400" y="80" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">Insert</text>
+      <rect x="480" y="60" width="160" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="560" y="80" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">Delete</text>
+      <rect x="640" y="60" width="160" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="720" y="80" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#000">Update</text>
+      <rect x="140" y="100" width="180" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="126" text-anchor="middle" font-size="12" fill="#000">Referenced</text>
+      <text x="230" y="148" text-anchor="middle" font-size="12" fill="#000">(parent)</text>
+      <rect x="320" y="100" width="160" height="70" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="400" y="140" text-anchor="middle" font-size="12" fill="#000">never violates</text>
+      <rect x="480" y="100" width="160" height="70" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="560" y="140" text-anchor="middle" font-size="12" fill="#000">can violate</text>
+      <rect x="640" y="100" width="160" height="70" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="720" y="140" text-anchor="middle" font-size="12" fill="#000">can violate</text>
+      <rect x="140" y="170" width="180" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="196" text-anchor="middle" font-size="12" fill="#000">Referencing</text>
+      <text x="230" y="218" text-anchor="middle" font-size="12" fill="#000">(child)</text>
+      <rect x="320" y="170" width="160" height="70" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="400" y="210" text-anchor="middle" font-size="12" fill="#000">can violate</text>
+      <rect x="480" y="170" width="160" height="70" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="560" y="210" text-anchor="middle" font-size="12" fill="#000">never violates</text>
+      <rect x="640" y="170" width="160" height="70" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="720" y="210" text-anchor="middle" font-size="12" fill="#000">can violate</text>
+      <text x="450" y="272" text-anchor="middle" font-size="13" fill="#000">the two "never" cells: parent insert and child delete are always safe</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> - Parent insert and child delete never break referential integrity. Everything else can.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>10. Summary table of operations and violations</h2>
+  <table class="tt">
+    <tr><th>Table modified</th><th>Operation</th><th>Can cause FK violation?</th><th>Default DBMS action</th></tr>
+    <tr><td>Referenced (parent)</td><td>Insert</td><td><strong>No</strong></td><td>N/A - always allowed</td></tr>
+    <tr><td>Referenced (parent)</td><td>Delete</td><td><strong>Yes</strong></td><td>Reject (No Action), or Cascade / Set NULL</td></tr>
+    <tr><td>Referenced (parent)</td><td>Update (PK/CK)</td><td><strong>Yes</strong></td><td>Reject (No Action), or Cascade / Set NULL</td></tr>
+    <tr><td>Referencing (child)</td><td>Insert</td><td><strong>Yes</strong></td><td>Reject (No Action)</td></tr>
+    <tr><td>Referencing (child)</td><td>Delete</td><td><strong>No</strong></td><td>N/A - always allowed</td></tr>
+    <tr><td>Referencing (child)</td><td>Update (FK)</td><td><strong>Yes</strong></td><td>Reject (No Action)</td></tr>
+  </table>
+  <p>If you remember only one thing from this section: <strong>parent insert and child delete are always safe.</strong> Everything else can break things.</p>
+</section>
+
+<section>
+  <h2>11. GATE 1997 - which operations can violate?</h2>
+  <p>Let <code>R(a, b, c)</code> and <code>S(d, e, f)</code> be two relations in which <code>d</code> is the foreign key of <code>S</code> that refers to the primary key of <code>R</code>. Consider these four operations:</p>
+  <p>
+    I. Insert into <code>R</code><br>
+    II. Insert into <code>S</code><br>
+    III. Delete from <code>R</code><br>
+    IV. Delete from <code>S</code>
+  </p>
+  <p>Which of these <strong>can cause</strong> a violation of the referential integrity constraint?</p>
+  <p>
+    (A) Both I and IV<br>
+    (B) Both II and III<br>
+    (C) All of these<br>
+    (D) None of these
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (B) Both II and III.</strong></p>
+  <p><strong>Step 1 - who is who?</strong> <code>d</code> in <code>S</code> refers to the primary key of <code>R</code>. So:</p>
+  <ul>
+    <li><code>R</code> = <strong>referenced</strong> (parent) table</li>
+    <li><code>S</code> = <strong>referencing</strong> (child) table</li>
+  </ul>
+  <p><strong>Step 2 - check each operation:</strong></p>
+  <table class="tt">
+    <tr><th>Operation</th><th>Table</th><th>Can violate?</th><th>Why</th></tr>
+    <tr><td>I. Insert into R</td><td>parent</td><td>No</td><td>inserting into the referenced table is always safe</td></tr>
+    <tr><td>II. Insert into S</td><td>child</td><td><strong>Yes</strong></td><td>the new <code>d</code> may not exist in <code>R(a)</code></td></tr>
+    <tr><td>III. Delete from R</td><td>parent</td><td><strong>Yes</strong></td><td>a row in <code>S</code> may be pointing at the deleted key</td></tr>
+    <tr><td>IV. Delete from S</td><td>child</td><td>No</td><td>deleting from the referencing table is always safe</td></tr>
+  </table>
+  <p>So exactly II and III can violate. Correct option: <strong>(B)</strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>12. GATE 2005 - the cascade chain</h2>
+  <p>The following table has two attributes <code>A</code> and <code>C</code>, where <code>A</code> is the primary key and <code>C</code> is a foreign key referencing <code>A</code> with <code>on-delete cascade</code>.</p>
+  <table class="tt">
+    <tr><th>A (PK)</th><th>C (FK &#8594; A)</th></tr>
+    <tr><td class="mono">2</td><td class="mono">4</td></tr>
+    <tr><td class="mono">3</td><td class="mono">4</td></tr>
+    <tr><td class="mono">4</td><td class="mono">3</td></tr>
+    <tr><td class="mono">5</td><td class="mono">2</td></tr>
+    <tr><td class="mono">7</td><td class="mono">2</td></tr>
+    <tr><td class="mono">9</td><td class="mono">5</td></tr>
+    <tr><td class="mono">6</td><td class="mono">4</td></tr>
+  </table>
+  <p>The set of all tuples that <strong>must be additionally deleted</strong> to preserve referential integrity when the tuple <code>(2, 4)</code> is deleted is:</p>
+  <p>
+    (A) <code>(3, 4)</code> and <code>(6, 4)</code><br>
+    (B) <code>(5, 2)</code> and <code>(7, 2)</code><br>
+    (C) <code>(5, 2)</code>, <code>(7, 2)</code> and <code>(9, 5)</code><br>
+    (D) <code>(3, 4)</code>, <code>(4, 3)</code> and <code>(6, 4)</code>
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (C).</strong></p>
+  <p><strong>Step 0 - understand the setup.</strong> <code>A</code> is the primary key. <code>C</code> is a <strong>self-referential foreign key</strong> pointing back to <code>A</code>, with <code>ON DELETE CASCADE</code>. So deleting a row may delete more rows, which may delete even more rows, and so on.</p>
+
+  <p><strong>Step 1 - delete <code>(2, 4)</code>.</strong> Its primary key value is <code>A = 2</code>.</p>
+
+  <p><strong>Step 2 - who points at <code>A = 2</code>?</strong> Look for rows with <code>C = 2</code>:</p>
+  <ul>
+    <li><code>(5, 2)</code> - yes</li>
+    <li><code>(7, 2)</code> - yes</li>
+  </ul>
+  <p>Both are deleted. (Note <code>(2, 4)</code> itself is already gone.)</p>
+
+  <p><strong>Step 3 - the cascade continues.</strong> Deleting <code>(5, 2)</code> removes <code>A = 5</code>, and deleting <code>(7, 2)</code> removes <code>A = 7</code>. Now check who points at <code>A = 5</code> or <code>A = 7</code>:</p>
+  <ul>
+    <li><code>(9, 5)</code> has <code>C = 5</code> - so it is deleted too.</li>
+    <li>Nobody has <code>C = 7</code>.</li>
+  </ul>
+
+  <p><strong>Step 4 - stop condition.</strong> Deleting <code>(9, 5)</code> removes <code>A = 9</code>. No remaining row has <code>C = 9</code>, so the cascade ends.</p>
+
+  <p><strong>Additionally deleted tuples:</strong> <code>(5, 2)</code>, <code>(7, 2)</code> and <code>(9, 5)</code> - three tuples. Option <strong>(C)</strong>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 310" role="img" aria-label="Cascade chain: deleting (2,4) deletes (5,2) and (7,2), which deletes (9,5)" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The cascade chain for ON DELETE CASCADE</text>
+      <rect x="250" y="50" width="400" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="450" y="73" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">delete (2, 4)   &#8594;   A = 2 is gone</text>
+      <line x1="450" y1="96" x2="450" y2="126" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="470" y="115" font-size="12" fill="#000">rows with C = 2</text>
+      <rect x="250" y="130" width="400" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="153" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">delete (5, 2) and (7, 2)   &#8594;   A = 5 and A = 7 are gone</text>
+      <line x1="450" y1="176" x2="450" y2="206" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="470" y="195" font-size="12" fill="#000">rows with C = 5 or C = 7</text>
+      <rect x="250" y="210" width="400" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="233" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000">delete (9, 5)   &#8594;   A = 9 is gone</text>
+      <text x="450" y="288" text-anchor="middle" font-size="13" fill="#000">nobody has C = 9, so the cascade stops here</text>
+    </svg>
+    <figcaption><strong>Figure 7</strong> - The cascade chain: one delete triggers two more deletes, which trigger one more, then it stops.</figcaption>
+  </figure>
+  </details>
+</section>
+
+<section>
+  <h2>13. Pause and try</h2>
+
+  <p><strong>Question 1:</strong> <code>Age</code> has domain <code>INTEGER</code>. Is <code>29, 22</code> allowed?</p>
+  <p>
+    (A) Yes, it is a valid integer<br>
+    (B) No - it is not atomic<br>
+    (C) Only if stored as text<br>
+    (D) Only for the first value
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B) No.</strong> A domain is a set of <strong>atomic</strong> values - one cell holds one indivisible value. <code>29, 22</code> is two values in one cell, so it violates domain IC.</p>
+  </details>
+
+  <p><strong>Question 2:</strong> Is <code>-50</code> allowed in an <code>INTEGER</code> attribute?</p>
+  <p>
+    (A) No, ages cannot be negative<br>
+    (B) Yes - domain IC checks the data type, not the meaning<br>
+    (C) Only with a NOT NULL constraint<br>
+    (D) Only if it is a primary key
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B) Yes.</strong> <code>-50</code> is a perfectly valid integer. Domain IC only cares about the <strong>type and atomicity</strong>. If you want to forbid negative ages, you need a separate <code>CHECK</code> constraint.</p>
+  </details>
+
+  <p><strong>Question 3:</strong> Can a candidate key contain <code>NULL</code>? Can a primary key?</p>
+  <p>
+    (A) Candidate key: yes · Primary key: yes<br>
+    (B) Candidate key: yes · Primary key: no<br>
+    (C) Candidate key: no · Primary key: yes<br>
+    (D) Candidate key: no · Primary key: no
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B) Candidate key: yes · Primary key: no.</strong> The Key IC (uniqueness) allows <code>NULL</code>, but non-<code>NULL</code> values must not repeat. The Entity IC forbids <code>NULL</code> in the primary key, so <code>PK = CK + NOT NULL</code>.</p>
+  </details>
+
+  <p><strong>Question 4:</strong> A foreign key of table <code>S</code> references a candidate key of table <code>R</code>. Which operation can never cause a violation?</p>
+  <p>
+    (A) Insert into S<br>
+    (B) Delete from R<br>
+    (C) Insert into R<br>
+    (D) Update the key in R
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(C) Insert into R.</strong> Inserting a new row into the referenced (parent) table never breaks referential integrity - nothing is pointing at it yet. The other three can all cause violations.</p>
+  </details>
+
+  <p><strong>Question 5:</strong> In a table with a composite primary key <code>(a, b)</code>, can <code>a</code> be <code>NULL</code> in some row?</p>
+  <p>
+    (A) Yes, if <code>b</code> is not NULL<br>
+    (B) No - every attribute of a composite primary key must be NOT NULL<br>
+    (C) Only if the table has no foreign keys<br>
+    (D) Only in the last row
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B) No.</strong> The Entity IC applies to the whole primary key. If the primary key is made of several attributes, <strong>none</strong> of them can contain <code>NULL</code>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>An <strong>integrity constraint (IC)</strong> is a condition written on the schema that restricts which data can be stored. A <strong>legal instance</strong> satisfies all of them.</li>
+    <li>ICs are declared as part of <strong>DDL</strong> and enforced at <strong>runtime</strong>.</li>
+    <li><strong>Domain IC</strong> - values must be atomic and of the declared type.</li>
+    <li><strong>NOT NULL IC</strong> - the attribute cannot be <code>NULL</code>.</li>
+    <li><strong>Key IC</strong> - a table must have a key; key values cannot repeat; <code>NULL</code> is allowed.</li>
+    <li><strong>Entity IC</strong> - the primary key cannot be <code>NULL</code>.</li>
+    <li><strong>Primary Key IC = Key IC (unique) + Entity IC (NOT NULL)</strong>.</li>
+    <li><strong>Foreign key</strong> - an attribute (or set of attributes) of a table that references a <strong>candidate key</strong> of another table.</li>
+    <li>An FK <strong>can be NULL</strong>, <strong>can repeat</strong>, and <strong>need not be a key</strong> in its own table.</li>
+    <li>A table can have <strong>multiple FKs</strong>, and an FK can be <strong>self-referential</strong>.</li>
+    <li><strong>Parent insert</strong> and <strong>child delete</strong> never violate referential integrity.</li>
+    <li>On violation: <strong>No Action</strong> (default, reject), <strong>Cascade</strong> (delete/update children), <strong>Set NULL</strong> (set child FK to NULL).</li>
+    <li>Policies are always defined on the <strong>referencing table</strong>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) <code>R(a, b, c)</code> and <code>S(d, e, f)</code>, where <code>S(d)</code> refers to <code>R(a)</code> with <code>ON DELETE CASCADE</code>. If a row of <code>R</code> is deleted and three rows of <code>S</code> reference it, what happens? What if the policy were <code>SET NULL</code>?<br>
+     (b) A table <code>EMP(eid, name, mgr_id)</code> has <code>mgr_id</code> referencing <code>EMP.eid</code>. What kind of foreign key is this? Can <code>mgr_id</code> be <code>NULL</code>? Can two employees have the same <code>mgr_id</code>?<br>
+     (c) <code>T1.Q</code> references <code>T2.R</code> (PK) with No Action. Using the base tables from Section 8, which of these are allowed: insert <code>(4, 9)</code> into T1, delete <code>(2, 2)</code> from T2, delete <code>(6, 9)</code> from T1?</p>
+  <details class="sol-box"><summary>Check your answers</summary>
+  <pre>(a) ON DELETE CASCADE: the three referencing rows in S are deleted
+    automatically, along with the row in R.
+    ON DELETE SET NULL: the row in R is deleted, and the three rows
+    in S survive with d = NULL.
+
+(b) mgr_id is a self-referential foreign key - it references the
+    primary key of the same table.
+    Can mgr_id be NULL?  Yes - a foreign key may contain NULL.
+    Can two employees share mgr_id?  Yes - an FK need not be unique
+    in its own table; values can repeat.
+
+(c) insert (4, 9) into T1:  ALLOWED - 9 exists in T2.R
+    delete (2, 2) from T2:  REJECTED - T1 has rows (5,2) and (7,2)
+                            pointing at R = 2
+    delete (6, 9) from T1:  ALLOWED - deleting from the referencing
+                            table never violates referential integrity</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "An integrity constraint is:",
+      options: ["A condition on the schema that restricts which data can be stored", "A type of table", "A row of data"], answer: 1 },
+    { q: "A database instance that satisfies all integrity constraints is called:",
+      options: ["A legal instance", "A schema", "A foreign key"], answer: 1 },
+    { q: "Integrity constraints are specified as part of:",
+      options: ["DDL", "DML", "The query result"], answer: 1 },
+    { q: "When are integrity constraints checked by the DBMS?",
+      options: ["At runtime, whenever data is inserted, deleted or modified", "Only when the schema is created", "Only during backup"], answer: 1 },
+    { q: "Which constraint restricts an attribute's values to its declared data type?",
+      options: ["Domain integrity constraint", "Entity integrity constraint", "Referential integrity constraint"], answer: 1 },
+    { q: "Is the value '29, 22' allowed in an INTEGER attribute?",
+      options: ["No - it is not atomic", "Yes - it is an integer", "Only if stored as text"], answer: 1 },
+    { q: "Is the value -50 allowed in an INTEGER attribute?",
+      options: ["Yes - domain IC checks the type, not the meaning", "No - ages cannot be negative", "Only if NOT NULL is declared"], answer: 1 },
+    { q: "The NOT NULL constraint means:",
+      options: ["The attribute cannot contain NULL", "The attribute cannot repeat", "The attribute must be a key"], answer: 1 },
+    { q: "The Key IC (uniqueness constraint) means:",
+      options: ["A table must have a key and key values cannot repeat", "The primary key cannot be NULL", "Values must be atomic"], answer: 1 },
+    { q: "In a Key IC (candidate key), NULL values are:",
+      options: ["Allowed", "Never allowed", "Allowed only in the primary key"], answer: 1 },
+    { q: "Entity integrity says:",
+      options: ["The primary key cannot be NULL", "The primary key cannot repeat", "Values must be atomic"], answer: 1 },
+    { q: "Primary Key IC equals:",
+      options: ["Key IC (unique) + Entity IC (NOT NULL)", "Key IC only", "Domain IC + NOT NULL"], answer: 1 },
+    { q: "A foreign key of table R references:",
+      options: ["A candidate key of another table S", "Any attribute of S", "The whole table S"], answer: 1 },
+    { q: "The table that contains the foreign key is called:",
+      options: ["The referencing (child) table", "The referenced (parent) table", "The base table"], answer: 1 },
+    { q: "Values in a foreign key must:",
+      options: ["Exist in the referenced candidate key, or be NULL", "Always be unique", "Always be NOT NULL"], answer: 1 },
+    { q: "Can a foreign key contain NULL values?",
+      options: ["Yes", "No", "Only in composite keys"], answer: 1 },
+    { q: "Must a foreign key be a key in its own table?",
+      options: ["No - values can repeat", "Yes - always unique", "Only if it is a primary key"], answer: 1 },
+    { q: "Inserting a new tuple into the referenced (parent) table:",
+      options: ["Never causes a violation", "Always causes a violation", "Causes a violation if the value repeats"], answer: 1 },
+    { q: "Deleting a tuple from the referencing (child) table:",
+      options: ["Never causes a violation", "Always causes a violation", "Causes a violation if the parent exists"], answer: 1 },
+    { q: "Inserting into the referencing table a value not present in the parent:",
+      options: ["Causes a violation - the operation is rejected", "Is always allowed", "Is allowed if the value is NULL"], answer: 1 },
+    { q: "If no policy is mentioned for handling a referential integrity violation, assume:",
+      options: ["No Action", "Cascade", "Set NULL"], answer: 1 },
+    { q: "ON DELETE CASCADE means:",
+      options: ["Matching child rows are automatically deleted", "Child FK values are set to NULL", "The delete is rejected"], answer: 1 },
+    { q: "ON DELETE SET NULL means:",
+      options: ["Child FK values become NULL", "Child rows are deleted", "The delete is rejected"], answer: 1 },
+    { q: "GATE 1997: R(a,b,c), S(d,e,f), S.d references R.a. Which operations can violate?",
+      options: ["Insert into S and delete from R", "Insert into R and delete from S", "All of these"], answer: 1 },
+    { q: "GATE 2005: (2,4) is deleted with ON DELETE CASCADE. Which tuples must additionally be deleted?",
+      options: ["(5,2), (7,2) and (9,5)", "(3,4) and (6,4)", "(5,2) and (7,2) only"], answer: 1 },
+    { q: "A self-referential foreign key is one that:",
+      options: ["Refers to the primary key of the same table", "Refers to itself as a single attribute", "Refers to two tables at once"], answer: 1 },
+    { q: "How many foreign keys can a single table have?",
+      options: ["Multiple", "Exactly one", "Exactly two"], answer: 1 },
+    { q: "The domain of a foreign key and the referenced candidate key must be:",
+      options: ["The same", "Different", "Always integer"], answer: 1 },
+    { q: "A composite foreign key is:",
+      options: ["Several attributes referencing a composite candidate key", "A foreign key that is also a primary key", "A foreign key that cannot be NULL"], answer: 1 },
+    { q: "Which table is the 'referenced' table for a given foreign key?",
+      options: ["The table the foreign key points to", "The table that contains the foreign key", "Always the first table created"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
