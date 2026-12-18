@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 8 Finding Minimal Cover Step by Step</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 8: Finding the Minimal Cover Step by Step</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "https://www.youtube.com/watch?v=h8t1cSSudVQ";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In Lecture 7 we learned what a minimal cover is and met the two tools that build it: testing for extraneous attributes on the LHS and testing for redundant FDs. In this lecture we put everything together into one complete, repeatable recipe and run it on full examples, one calculation at a time.</p>
+  <ul>
+    <li><strong>The 3-step algorithm</strong> - split the RHS, remove extraneous LHS attributes, then delete redundant FDs</li>
+    <li><strong>Example 1</strong> - a four-attribute schema where a rule is removed in two different ways</li>
+    <li><strong>Example 2</strong> - a symmetric cycle (<code>A</code>, <code>B</code> and <code>C</code> all determine each other) that shows why the order of testing matters</li>
+    <li><strong>Non-uniqueness</strong> - why a question like "how many FDs are in the minimal cover?" has no single correct answer, and how the Navathe textbook breaks ties</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. The 3-Step Algorithm for the Minimal Cover</h2>
+  <p>A <strong>minimal cover</strong> (also called a <strong>canonical cover</strong>) of an FD set <code>F</code> is a smaller, cleaner FD set <code>F<sub>c</sub></code> that says exactly the same thing as <code>F</code> but contains no waste. To build it, we always follow these three steps in this order:</p>
+  <ol>
+    <li><strong>Step 1 - Simplify the RHS.</strong> Make sure every FD has exactly <strong>one attribute</strong> on the right-hand side. A rule such as <code>WZ &rarr; XY</code> is split into <code>WZ &rarr; X</code> and <code>WZ &rarr; Y</code>.</li>
+    <li><strong>Step 2 - Remove extraneous attributes from the LHS.</strong> For every FD that has <strong>two or more attributes</strong> on the left, check whether any attribute is dead weight that can be dropped.</li>
+    <li><strong>Step 3 - Eliminate redundant FDs.</strong> Check the FDs one by one. If the <em>other</em> FDs already prove a rule, delete that rule.</li>
+  </ol>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="The three steps of the minimal cover algorithm: split RHS, remove extraneous LHS attributes, delete redundant FDs" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The Minimal Cover Recipe (always in this order)</text>
+      <rect x="30" y="55" width="230" height="95" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="145" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Step 1</text>
+      <text x="145" y="104" text-anchor="middle" font-size="13" fill="#000">Split the RHS</text>
+      <text x="145" y="126" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">WZ&rarr;XY  =&gt;  WZ&rarr;X, WZ&rarr;Y</text>
+      <line x1="265" y1="102" x2="320" y2="102" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="325" y="55" width="250" height="95" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Step 2</text>
+      <text x="450" y="104" text-anchor="middle" font-size="13" fill="#000">Drop extraneous LHS attributes</text>
+      <text x="450" y="126" text-anchor="middle" font-size="13" fill="#000">(only for LHS with 2+ attributes)</text>
+      <line x1="580" y1="102" x2="635" y2="102" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="640" y="55" width="230" height="95" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="755" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Step 3</text>
+      <text x="755" y="104" text-anchor="middle" font-size="13" fill="#000">Delete redundant FDs</text>
+      <text x="755" y="126" text-anchor="middle" font-size="13" fill="#000">(one at a time, permanently)</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The three steps of the minimal cover algorithm. The output of each step is the input of the next one.</figcaption>
+  </figure>
+
+  <h3>Why is the order of the steps important?</h3>
+  <ul>
+    <li><strong>Step 1 comes first</strong> because the tests in Steps 2 and 3 are written for FDs with a single attribute on the right. You cannot cleanly ask "is this rule redundant?" while a rule still hides several separate facts on its right side.</li>
+    <li><strong>Step 2 comes before Step 3</strong> because shortening an LHS makes a rule stronger and often makes other rules redundant. Doing Step 2 first means we do not waste effort testing rules that are about to change.</li>
+  </ul>
+
+  <h3>The two tests you will use again and again</h3>
+  <ul>
+    <li><strong>Extraneous LHS attribute test (Step 2):</strong> to test an attribute in <code>XA &rarr; Y</code>, compute <code>X<sup>+</sup></code> using the <strong>full</strong> set <code>F</code> (do not delete the rule first). If <code>Y &sube; X<sup>+</sup></code>, then <code>A</code> is extraneous.</li>
+    <li><strong>Redundant FD test (Step 3):</strong> to test <code>X &rarr; A</code>, <strong>hide</strong> that rule, compute <code>X<sup>+</sup></code> using only the remaining rules, and check whether <code>A</code> appears. If it does, the rule is redundant and is deleted <strong>permanently</strong> before the next test.</li>
+  </ul>
+  <p><strong>Note:</strong> In this lecture we write all attributes in capital letters, so the schema <code>R(w x y z)</code> from the original study guide is written <code>R(W, X, Y, Z)</code>.</p>
+</section>
+
+<section>
+  <h2>2. Example 1: A Complete Walkthrough</h2>
+  <p>We will apply the three steps to the following problem.</p>
+
+  <h3>Question 1 - Step 1: Simplify the RHS</h3>
+  <p>Suppose a relational schema <code>R(W, X, Y, Z)</code> has the FD set <code>F = { X &rarr; W, WZ &rarr; XY, Y &rarr; WXZ }</code>. Find the canonical cover <code>F<sub>c</sub></code>. Start by splitting every RHS so that it has a single attribute.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <ul>
+    <li><code>X &rarr; W</code> already has one attribute on the right, so it stays exactly as it is.</li>
+    <li><code>WZ &rarr; XY</code> splits into <code>WZ &rarr; X</code> and <code>WZ &rarr; Y</code>.</li>
+    <li><code>Y &rarr; WXZ</code> splits into <code>Y &rarr; W</code>, <code>Y &rarr; X</code> and <code>Y &rarr; Z</code>.</li>
+  </ul>
+  <p>After Step 1 we have six single-target rules:</p>
+  <pre>F = { X &rarr; W,
+      WZ &rarr; X,
+      WZ &rarr; Y,
+      Y &rarr; W,
+      Y &rarr; X,
+      Y &rarr; Z }</pre>
+  <p>Splitting does not change the meaning of <code>F</code>. It only rewrites the same information in smaller pieces.</p>
+  </details>
+
+  <h3>Question 2 - Step 2: Find extraneous attributes on the LHS</h3>
+  <p>Using the six rules from Question 1, check whether any rule has an extraneous attribute on its LHS.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>No rule has an extraneous attribute.</strong></p>
+  <p>Only rules with <strong>at least two attributes</strong> on the LHS can have an extraneous attribute. Four of our rules (<code>X &rarr; W</code>, <code>Y &rarr; W</code>, <code>Y &rarr; X</code>, <code>Y &rarr; Z</code>) have a single attribute on the left, so they are skipped. The two rules <code>WZ &rarr; X</code> and <code>WZ &rarr; Y</code> must be tested. We compute each closure in the <strong>full</strong> set <code>F</code>:</p>
+  <ul>
+    <li><strong>Is <code>Z</code> extraneous?</strong> Compute <code>W<sup>+</sup></code>. No rule has an LHS made only of <code>W</code>, so nothing fires and <code>W<sup>+</sup> = {W}</code>. It reaches neither <code>X</code> nor <code>Y</code>, so <code>Z</code> is <strong>not</strong> extraneous.</li>
+    <li><strong>Is <code>W</code> extraneous?</strong> Compute <code>Z<sup>+</sup></code>. No rule has an LHS made only of <code>Z</code>, so <code>Z<sup>+</sup> = {Z}</code>. It reaches neither <code>X</code> nor <code>Y</code>, so <code>W</code> is <strong>not</strong> extraneous.</li>
+  </ul>
+  <p>Both <code>WZ &rarr; X</code> and <code>WZ &rarr; Y</code> stay exactly as they are, and <code>F</code> is unchanged after Step 2.</p>
+  </details>
+
+  <h3>Question 3 - Step 3: Eliminate redundant FDs</h3>
+  <p>Test each of the six rules, in the order <code>X &rarr; W</code>, <code>WZ &rarr; X</code>, <code>WZ &rarr; Y</code>, <code>Y &rarr; W</code>, <code>Y &rarr; X</code>, <code>Y &rarr; Z</code>, for redundancy. Delete a redundant rule permanently before testing the next one. What is the final minimal cover?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <ol>
+    <li><strong>Test (a) - Is <code>X &rarr; W</code> redundant?</strong>
+      <br>Hide it. The remaining rules are <code>WZ &rarr; X, WZ &rarr; Y, Y &rarr; W, Y &rarr; X, Y &rarr; Z</code>.
+      <br>Start <code>{X}</code>. No remaining rule has an LHS inside <code>{X}</code>, so <code>X<sup>+</sup> = {X}</code>.
+      <br><code>W</code> is missing &rarr; <strong>NOT redundant (keep)</strong>.</li>
+
+    <li><strong>Test (b) - Is <code>WZ &rarr; X</code> redundant?</strong>
+      <br>Hide it. The remaining rules are <code>X &rarr; W, WZ &rarr; Y, Y &rarr; W, Y &rarr; X, Y &rarr; Z</code>.
+      <br>Start <code>{W, Z}</code> &rarr; <code>WZ &rarr; Y</code> adds <code>Y</code> &rarr; <code>Y &rarr; X</code> adds <code>X</code>.
+      <br><code>WZ<sup>+</sup> = {W, Z, Y, X}</code>. It contains <code>X</code> &rarr; <strong>REDUNDANT (permanently delete <code>WZ &rarr; X</code>!)</strong>.</li>
+
+    <li><strong>Test (c) - Is <code>WZ &rarr; Y</code> redundant?</strong>
+      <br>Hide it. The remaining rules are <code>X &rarr; W, Y &rarr; W, Y &rarr; X, Y &rarr; Z</code> (remember that <code>WZ &rarr; X</code> is already gone).
+      <br>Start <code>{W, Z}</code>. No remaining rule fires, so <code>WZ<sup>+</sup> = {W, Z}</code>.
+      <br><code>Y</code> is missing &rarr; <strong>NOT redundant (keep)</strong>.</li>
+
+    <li><strong>Test (d) - Is <code>Y &rarr; W</code> redundant?</strong>
+      <br>Hide it. The remaining rules are <code>X &rarr; W, WZ &rarr; Y, Y &rarr; X, Y &rarr; Z</code>.
+      <br>Start <code>{Y}</code> &rarr; <code>Y &rarr; X</code> adds <code>X</code> &rarr; <code>X &rarr; W</code> adds <code>W</code> &rarr; <code>Y &rarr; Z</code> adds <code>Z</code>.
+      <br><code>Y<sup>+</sup> = {Y, X, W, Z}</code>. It contains <code>W</code> &rarr; <strong>REDUNDANT (permanently delete <code>Y &rarr; W</code>!)</strong>. The chain <code>Y &rarr; X &rarr; W</code> already proves it.</li>
+
+    <li><strong>Test (e) - Is <code>Y &rarr; X</code> redundant?</strong>
+      <br>Hide it. The remaining rules are <code>X &rarr; W, WZ &rarr; Y, Y &rarr; Z</code>.
+      <br>Start <code>{Y}</code> &rarr; <code>Y &rarr; Z</code> adds <code>Z</code>. <code>Y<sup>+</sup> = {Y, Z}</code>.
+      <br><code>X</code> is missing &rarr; <strong>NOT redundant (keep)</strong>.</li>
+
+    <li><strong>Test (f) - Is <code>Y &rarr; Z</code> redundant?</strong>
+      <br>Hide it. The remaining rules are <code>X &rarr; W, WZ &rarr; Y, Y &rarr; X</code>.
+      <br>Start <code>{Y}</code> &rarr; <code>Y &rarr; X</code> adds <code>X</code> &rarr; <code>X &rarr; W</code> adds <code>W</code>. <code>Y<sup>+</sup> = {Y, X, W}</code>.
+      <br><code>Z</code> is missing &rarr; <strong>NOT redundant (keep)</strong>.</li>
+  </ol>
+  <p>The surviving rules are <code>X &rarr; W</code>, <code>WZ &rarr; Y</code>, <code>Y &rarr; X</code> and <code>Y &rarr; Z</code>. In textbooks and exams, rules with the same LHS are usually joined back together for a compact answer (<code>Y &rarr; X</code> and <code>Y &rarr; Z</code> become <code>Y &rarr; XZ</code>):</p>
+  <pre>F<sub>c</sub> = { X &rarr; W,  WZ &rarr; Y,  Y &rarr; XZ }</pre>
+  </details>
+</section>
+
+<section>
+  <h2>3. Example 2: A Symmetric Cycle and Why Order Matters</h2>
+  <p>Our second example is a classic one: <code>A</code>, <code>B</code> and <code>C</code> each determine the other two attributes. Because everything points at everything, many rules can prove each other, so this is the perfect example for seeing how deletion works step by step.</p>
+
+  <h3>Question 4</h3>
+  <p>Find a minimal cover of <code>F = { A &rarr; BC, B &rarr; AC, C &rarr; AB }</code>. Test the rules in the order <code>A &rarr; B, A &rarr; C, B &rarr; A, B &rarr; C, C &rarr; A, C &rarr; B</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Step 1 - Simplify the RHS.</strong> Each of the three rules splits into two, giving six rules:</p>
+  <pre>F = { A &rarr; B, A &rarr; C, B &rarr; A, B &rarr; C, C &rarr; A, C &rarr; B }</pre>
+  <p><strong>Step 2 - Extraneous LHS attributes.</strong> Every rule has only <strong>one</strong> attribute on the left, and you can never remove the only attribute on an LHS. So there is nothing to test and <code>F</code> is unchanged.</p>
+  <p><strong>Step 3 - Eliminate redundant FDs.</strong></p>
+  <ol>
+    <li><strong><code>A &rarr; B</code>:</strong> Hide it. Remaining: <code>A &rarr; C, B &rarr; A, B &rarr; C, C &rarr; A, C &rarr; B</code>.
+      <br>Start <code>{A}</code> &rarr; <code>A &rarr; C</code> adds <code>C</code> &rarr; <code>C &rarr; B</code> adds <code>B</code>. <code>A<sup>+</sup> = {A, C, B}</code>.
+      <br>Contains <code>B</code> &rarr; <strong>REDUNDANT (delete permanently)</strong>.</li>
+    <li><strong><code>A &rarr; C</code>:</strong> Hide it. Remaining: <code>B &rarr; A, B &rarr; C, C &rarr; A, C &rarr; B</code> (<code>A &rarr; B</code> is already deleted).
+      <br>Start <code>{A}</code>. No remaining rule has <code>A</code> alone on the left, so <code>A<sup>+</sup> = {A}</code>.
+      <br><strong>NOT redundant (keep)</strong>.</li>
+    <li><strong><code>B &rarr; A</code>:</strong> Hide it. Remaining: <code>A &rarr; C, B &rarr; C, C &rarr; A, C &rarr; B</code>.
+      <br>Start <code>{B}</code> &rarr; <code>B &rarr; C</code> adds <code>C</code> &rarr; <code>C &rarr; A</code> adds <code>A</code>. <code>B<sup>+</sup> = {B, C, A}</code>.
+      <br>Contains <code>A</code> &rarr; <strong>REDUNDANT (delete permanently)</strong>.</li>
+    <li><strong><code>B &rarr; C</code>:</strong> Hide it. Remaining: <code>A &rarr; C, C &rarr; A, C &rarr; B</code> (<code>B &rarr; A</code> is already deleted).
+      <br>Start <code>{B}</code>. Nothing fires, so <code>B<sup>+</sup> = {B}</code>.
+      <br><strong>NOT redundant (keep)</strong>.</li>
+    <li><strong><code>C &rarr; A</code>:</strong> Hide it. Remaining: <code>A &rarr; C, B &rarr; C, C &rarr; B</code>.
+      <br>Start <code>{C}</code> &rarr; <code>C &rarr; B</code> adds <code>B</code>. Now <code>B &rarr; C</code> adds nothing new, and <code>B &rarr; A</code> no longer exists. <code>C<sup>+</sup> = {C, B}</code>.
+      <br><strong>NOT redundant (keep)</strong>.</li>
+    <li><strong><code>C &rarr; B</code>:</strong> Hide it. Remaining: <code>A &rarr; C, B &rarr; C, C &rarr; A</code>.
+      <br>Start <code>{C}</code> &rarr; <code>C &rarr; A</code> adds <code>A</code>. Now <code>A &rarr; C</code> adds nothing new, and <code>A &rarr; B</code> no longer exists. <code>C<sup>+</sup> = {C, A}</code>.
+      <br><strong>NOT redundant (keep)</strong>.</li>
+  </ol>
+  <p>The survivors are <code>A &rarr; C, B &rarr; C, C &rarr; A, C &rarr; B</code>. Joining the two rules with LHS <code>C</code> gives:</p>
+  <pre>F<sub>c</sub> = { A &rarr; C,  B &rarr; C,  C &rarr; AB }</pre>
+  <p><strong>Why were the later tests so strict?</strong> The earlier deletions of <code>A &rarr; B</code> and <code>B &rarr; A</code> were permanent. Once they were gone, <code>A</code> and <code>B</code> could no longer help prove anything on their own, so <code>C &rarr; A</code> and <code>C &rarr; B</code> had to stay.</p>
+  </details>
+</section>
+
+<section>
+  <h2>4. Minimal Covers Are Not Unique</h2>
+  <p>Every FD set has <strong>at least one</strong> minimal cover, but it can have <strong>several different ones</strong>. The result depends on the order in which you test and delete rules. This is one of the most important exam facts about this topic.</p>
+
+  <h3>Question 5 - Same FD set, a different testing order</h3>
+  <p>Take the six rules of Example 2 again, but this time test them in the order <code>A &rarr; C, A &rarr; B, B &rarr; A, B &rarr; C, C &rarr; A, C &rarr; B</code>. What minimal cover do you get, and how does it compare with the answer to Question 4?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p>Start with <code>F = { A &rarr; B, A &rarr; C, B &rarr; A, B &rarr; C, C &rarr; A, C &rarr; B }</code>.</p>
+  <ol>
+    <li><strong><code>A &rarr; C</code>:</strong> Hide it. <code>A &rarr; B</code> adds <code>B</code>, and <code>B &rarr; C</code> adds <code>C</code>. <code>A<sup>+</sup> = {A, B, C}</code> &rarr; <strong>REDUNDANT (delete)</strong>.</li>
+    <li><strong><code>A &rarr; B</code>:</strong> Hide it. Remaining: <code>B &rarr; A, B &rarr; C, C &rarr; A, C &rarr; B</code>. Nothing fires from <code>{A}</code>, so <code>A<sup>+</sup> = {A}</code> &rarr; <strong>NOT redundant (keep)</strong>.</li>
+    <li><strong><code>B &rarr; A</code>:</strong> Hide it. Remaining: <code>A &rarr; B, B &rarr; C, C &rarr; A, C &rarr; B</code>. <code>B &rarr; C</code> adds <code>C</code>, and <code>C &rarr; A</code> adds <code>A</code>. <code>B<sup>+</sup> = {B, C, A}</code> &rarr; <strong>REDUNDANT (delete)</strong>.</li>
+    <li><strong><code>B &rarr; C</code>:</strong> Hide it. Remaining: <code>A &rarr; B, C &rarr; A, C &rarr; B</code>. Nothing fires from <code>{B}</code>, so <code>B<sup>+</sup> = {B}</code> &rarr; <strong>NOT redundant (keep)</strong>.</li>
+    <li><strong><code>C &rarr; A</code>:</strong> Hide it. Remaining: <code>A &rarr; B, B &rarr; C, C &rarr; B</code>. <code>C &rarr; B</code> adds <code>B</code>, and nothing leads to <code>A</code>. <code>C<sup>+</sup> = {C, B}</code> &rarr; <strong>NOT redundant (keep)</strong>.</li>
+    <li><strong><code>C &rarr; B</code>:</strong> Hide it. Remaining: <code>A &rarr; B, B &rarr; C, C &rarr; A</code>. <code>C &rarr; A</code> adds <code>A</code>, and <code>A &rarr; B</code> adds <code>B</code>. <code>C<sup>+</sup> = {C, A, B}</code> &rarr; <strong>REDUNDANT (delete)</strong>.</li>
+  </ol>
+  <p>The result is a neat three-rule cycle:</p>
+  <pre>F<sub>c</sub> = { A &rarr; B,  B &rarr; C,  C &rarr; A }</pre>
+  <p><strong>Comparison.</strong> In Question 4 we got <code>{ A &rarr; C, B &rarr; C, C &rarr; A, C &rarr; B }</code> (4 single-attribute FDs). Here we got <code>{ A &rarr; B, B &rarr; C, C &rarr; A }</code> (3 single-attribute FDs). Both are valid minimal covers of the same <code>F</code>, because in each of them <code>A<sup>+</sup> = B<sup>+</sup> = C<sup>+</sup> = {A, B, C}</code> and removing any rule breaks that. They even have a different number of FDs!</p>
+  </details>
+
+  <h3>The misconception: "How many FDs are in the minimal cover?"</h3>
+  <p>Because one FD set can have several minimal covers (and Question 5 showed they can have different sizes), the question "how many FDs are in <strong>the</strong> minimal cover of <code>F</code>?" is badly worded. There is no single "the" minimal cover, so there is no single correct count. If an exam question asks this, the sensible approach is to be careful and to state your assumptions.</p>
+  <p>Some FD sets do end up with one answer. For instance, the set below has five FDs in every minimal cover (see Question 6). But you cannot know that in advance without doing the work, which is why a general question of this form is considered ill-posed.</p>
+
+  <h3>Question 6</h3>
+  <p>Let <code>R(P, Q, R, S, T)</code> have <code>F = { PQ &rarr; R, PR &rarr; Q, Q &rarr; S, QR &rarr; P, PQ &rarr; T }</code>. Find a minimal cover of <code>F</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Step 1:</strong> Every RHS already has one attribute, so nothing changes.</p>
+  <p><strong>Step 2 - extraneous LHS attributes</strong> (closures computed in the full <code>F</code>):</p>
+  <ul>
+    <li><code>P<sup>+</sup> = {P}</code>, <code>Q<sup>+</sup> = {Q, S}</code>, <code>R<sup>+</sup> = {R}</code>.</li>
+    <li><code>PQ &rarr; R</code>: <code>P<sup>+</sup></code> and <code>Q<sup>+</sup></code> do not contain <code>R</code>. No extraneous attribute.</li>
+    <li><code>PR &rarr; Q</code>: <code>P<sup>+</sup></code> and <code>R<sup>+</sup></code> do not contain <code>Q</code>. No extraneous attribute.</li>
+    <li><code>QR &rarr; P</code>: <code>Q<sup>+</sup></code> and <code>R<sup>+</sup></code> do not contain <code>P</code>. No extraneous attribute.</li>
+    <li><code>PQ &rarr; T</code>: <code>P<sup>+</sup></code> and <code>Q<sup>+</sup></code> do not contain <code>T</code>. No extraneous attribute.</li>
+  </ul>
+  <p><strong>Step 3 - redundant FDs</strong> (each test hides one rule):</p>
+  <ul>
+    <li><code>PQ &rarr; R</code>: <code>PQ<sup>+</sup> = {P, Q, S, T}</code>. No <code>R</code> &rarr; keep.</li>
+    <li><code>PR &rarr; Q</code>: <code>PR<sup>+</sup> = {P, R}</code>. No <code>Q</code> &rarr; keep.</li>
+    <li><code>Q &rarr; S</code>: <code>Q<sup>+</sup> = {Q}</code>. No <code>S</code> &rarr; keep.</li>
+    <li><code>QR &rarr; P</code>: <code>QR<sup>+</sup> = {Q, R, S}</code>. No <code>P</code> &rarr; keep.</li>
+    <li><code>PQ &rarr; T</code>: <code>PQ<sup>+</sup> = {P, Q, R, S}</code>. No <code>T</code> &rarr; keep.</li>
+  </ul>
+  <p>No rule is redundant, so the minimal cover is the original set, with <strong>5 FDs</strong>:</p>
+  <pre>F<sub>c</sub> = { PQ &rarr; R,  PR &rarr; Q,  Q &rarr; S,  QR &rarr; P,  PQ &rarr; T }</pre>
+  <p>(You may write <code>PQ &rarr; RT</code> to combine the two rules with LHS <code>PQ</code>, which would be written as 4 FDs. This is another reason why a bare "how many?" question is risky: the count depends on whether you combine rules with equal left sides.)</p>
+  </details>
+
+  <h3>How the textbook resolves ties (Elmasri and Navathe)</h3>
+  <p>The textbook <em>Fundamentals of Database Systems</em> by Elmasri and Navathe defines the idea as follows. A <strong>minimal cover</strong> of a set of functional dependencies <code>E</code> is a minimal set of dependencies, in the standard canonical form and without redundancy, that is equivalent to <code>E</code>. We can always find <strong>at least one</strong> minimal cover for any set of dependencies.</p>
+  <p>The three conditions behind this definition match our three steps exactly:</p>
+  <ul>
+    <li><strong>Condition 1:</strong> every dependency has a single attribute on the right-hand side. This is our Step 1, and it is a preparatory step that must be done before conditions 2 and 3 can be checked.</li>
+    <li><strong>Condition 2:</strong> no dependency has an extraneous attribute on the left-hand side. This is our Step 2.</li>
+    <li><strong>Condition 3:</strong> no dependency can be inferred from the remaining ones. This is our Step 3.</li>
+  </ul>
+  <p>When several different sets all qualify as minimal covers, the book says it is customary to use extra criteria to pick the "best" one:</p>
+  <ol>
+    <li><strong>Smallest number of dependencies:</strong> choose the cover with the fewest rules.</li>
+    <li><strong>Smallest total length:</strong> write all the rules out as one long string of characters and choose the cover with the fewest characters.</li>
+  </ol>
+  <p>Under the first criterion, the three-rule cycle from Question 5 would be preferred over the four-rule answer from Question 4.</p>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>The recipe:</strong> (1) split every RHS to a single attribute, (2) remove extraneous LHS attributes, (3) delete redundant FDs. The order matters.</li>
+    <li><strong>Extraneous LHS test:</strong> for <code>XA &rarr; Y</code>, compute <code>X<sup>+</sup></code> in the <strong>full</strong> <code>F</code>. If <code>Y &sube; X<sup>+</sup></code>, then <code>A</code> is extraneous. Only multi-attribute LHS rules can have one.</li>
+    <li><strong>Redundant FD test:</strong> hide <code>X &rarr; A</code>, compute <code>X<sup>+</sup></code> in the remaining rules, and delete the rule permanently if <code>A</code> appears.</li>
+    <li><strong>Deletions are permanent:</strong> a rule deleted early can no longer help prove later rules, which is why later tests may fail even though the rule "looked" provable in the original <code>F</code>.</li>
+    <li><strong>Final answer format:</strong> rules with the same LHS are usually recombined (<code>Y &rarr; X</code> and <code>Y &rarr; Z</code> become <code>Y &rarr; XZ</code>).</li>
+    <li><strong>Minimal covers are not unique:</strong> a different testing order can give a different valid cover, even one with a different number of FDs. So "how many FDs are in the minimal cover?" is ill-posed unless a tie-breaking rule is given.</li>
+    <li><strong>Tie-breakers (Navathe):</strong> prefer the cover with the fewest dependencies, or with the smallest total length.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Find a minimal cover of <code>F = { A &rarr; BC, B &rarr; C, A &rarr; B, AB &rarr; C }</code>.<br>
+     (b) For the FD set of Question 4, <code>F = { A &rarr; BC, B &rarr; AC, C &rarr; AB }</code>, show that <code>G = { A &rarr; B, B &rarr; C, C &rarr; A }</code> is equivalent to <code>F</code> and that no rule of <code>G</code> is redundant.<br>
+     (c) In your own words, explain why "how many FDs are in the minimal cover of <code>F</code>?" can be a badly worded question.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) Step 1 (split RHS): A->B, A->C, B->C, A->B (duplicate, drop it), AB->C.
+    F = { A->B, A->C, B->C, AB->C }.
+    Step 2: in AB->C, test B: A+ in F = {A,B,C}, which contains C,
+    so B is extraneous and AB->C becomes A->C (a duplicate of A->C).
+    F = { A->B, A->C, B->C }.
+    Step 3: A->B: hide it, A+ in {A->C, B->C} = {A,C}, no B, keep.
+            A->C: hide it, A+ in {A->B, B->C} = {A,B,C}, redundant, delete.
+            B->C: hide it, B+ in {A->B} = {B}, no C, keep.
+    Minimal cover: { A -> B, B -> C }.
+
+(b) G covers F: in G, A+ = {A,B,C}, B+ = {B,C,A}, C+ = {C,A,B},
+    so every FD of F (A->BC, B->AC, C->AB) can be derived from G.
+    F covers G: in F, A+ = B+ = C+ = {A,B,C}, so A->B, B->C, C->A all hold.
+    Hence F === G.
+    No rule of G is redundant: hide A->B, then A+ in {B->C, C->A} = {A}.
+    Hide B->C, then B+ in {A->B, C->A} = {B}.
+    Hide C->A, then C+ in {A->B, B->C} = {C}.
+    So G is a valid minimal cover of F.
+
+(c) A single FD set can have several different minimal covers, depending on
+    the order in which rules are tested, and the covers can have different
+    numbers of FDs (for example 4 versus 3 for F = {A->BC, B->AC, C->AB}).
+    So there is no single "the minimal cover" to count, unless a tie-breaking
+    rule such as "fewest dependencies" is stated.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What is another name for a Minimal Cover?",
+      options: ["Canonical cover", "Candidate key", "Closure of an attribute set"], answer: 1 },
+    { q: "What is Step 1 of the minimal cover algorithm?",
+      options: ["Simplify the RHS so that every FD has a single attribute on the right", "Delete all redundant FDs", "Find the candidate keys"], answer: 1 },
+    { q: "What is the correct order of the three steps?",
+      options: ["Split RHS, remove extraneous LHS attributes, delete redundant FDs", "Delete redundant FDs, split RHS, remove extraneous LHS attributes", "Remove extraneous LHS attributes, delete redundant FDs, split RHS"], answer: 1 },
+    { q: "Why must the RHS be split first?",
+      options: ["The tests for extraneous attributes and redundant FDs are written for single-attribute RHS rules", "Because it makes the FD set longer", "Because it removes all redundancy automatically"], answer: 1 },
+    { q: "How does WZ -> XY look after Step 1?",
+      options: ["WZ -> X and WZ -> Y", "W -> X and Z -> Y", "WZ -> X only"], answer: 1 },
+    { q: "How does Y -> WXZ look after Step 1?",
+      options: ["Y -> W, Y -> X and Y -> Z", "Y -> WX and Y -> Z", "Y -> W only"], answer: 1 },
+    { q: "Which rules can have an extraneous attribute on the LHS?",
+      options: ["Only rules with two or more attributes on the LHS", "Only rules with a single attribute on the LHS", "Every rule"], answer: 1 },
+    { q: "How do you test whether an attribute is extraneous in XA -> Y?",
+      options: ["Compute X+ in the full set F and check whether Y is inside X+", "Hide XA -> Y and compute XA+", "Check whether A is on the RHS of another rule"], answer: 1 },
+    { q: "In Example 1, why does WZ -> X have no extraneous attribute?",
+      options: ["Because W+ = {W} and Z+ = {Z}, and neither reaches X", "Because X is a key", "Because Y -> X exists"], answer: 1 },
+    { q: "How do you test whether X -> A is redundant?",
+      options: ["Hide X -> A, compute X+ in the remaining rules, and check whether A appears", "Compute X+ in the full set including X -> A", "Check whether X is a candidate key"], answer: 1 },
+    { q: "In Example 1, why is WZ -> X redundant?",
+      options: ["Because WZ -> Y and Y -> X together give X", "Because X -> W exists", "Because Z -> X exists"], answer: 1 },
+    { q: "In Example 1, why is Y -> W redundant?",
+      options: ["Because Y -> X and X -> W give W", "Because WZ -> Y exists", "Because Y -> Z exists"], answer: 1 },
+    { q: "In Example 1, why is X -> W NOT redundant?",
+      options: ["Because X+ = {X} when X -> W is hidden", "Because W is a key", "Because X -> W is the first rule"], answer: 1 },
+    { q: "What is the final minimal cover of Example 1?",
+      options: ["{X -> W, WZ -> Y, Y -> XZ}", "{X -> W, WZ -> X, Y -> XZ}", "{WZ -> Y, Y -> WXZ}"], answer: 1 },
+    { q: "When a redundant FD is found in Step 3, what must you do?",
+      options: ["Delete it permanently before testing the next rule", "Keep it until all rules are tested", "Ignore it"], answer: 1 },
+    { q: "In Example 2 (F = {A->BC, B->AC, C->AB}), why does Step 2 change nothing?",
+      options: ["Every rule has a single attribute on the LHS", "Every rule has three attributes on the LHS", "There are no rules left"], answer: 1 },
+    { q: "In Example 2, why is A -> B redundant when tested first?",
+      options: ["Because A -> C and C -> B give B", "Because B -> A exists", "Because B -> C exists"], answer: 1 },
+    { q: "In Example 2 (first order), why is C -> A NOT redundant?",
+      options: ["Because C+ = {C, B} once A -> B and B -> A have been deleted", "Because C is a key", "Because A -> C was deleted"], answer: 1 },
+    { q: "What minimal cover does Example 2 give when the rules are tested in the order A->B, A->C, B->A, B->C, C->A, C->B?",
+      options: ["{A -> C, B -> C, C -> AB}", "{A -> B, B -> C, C -> A}", "{A -> BC}"], answer: 1 },
+    { q: "Testing A->C first in Example 2 and then the rest in order gives which cover?",
+      options: ["{A -> B, B -> C, C -> A}", "{A -> C, B -> C, C -> AB}", "The empty set"], answer: 1 },
+    { q: "Are minimal covers always unique?",
+      options: ["No - different testing orders can give different valid minimal covers", "Yes - there is always exactly one", "Only when there are two attributes"], answer: 1 },
+    { q: "Why is 'How many FDs are in the minimal cover?' considered a badly worded question?",
+      options: ["Because several minimal covers can exist, possibly with different numbers of FDs", "Because minimal covers never contain FDs", "Because the answer is always zero"], answer: 1 },
+    { q: "According to Navathe, which condition corresponds to splitting the RHS?",
+      options: ["Condition 1 (single attribute on the RHS)", "Condition 2 (no extraneous LHS attributes)", "Condition 3 (no inferable dependency)"], answer: 1 },
+    { q: "Which Navathe condition removes redundant dependencies that can be inferred from the others?",
+      options: ["Condition 3", "Condition 1", "Condition 2"], answer: 1 },
+    { q: "Name one tie-breaking criterion used to choose among several minimal covers.",
+      options: ["Choose the cover with the smallest number of dependencies", "Choose the cover with the most attributes", "Choose the cover that contains F"], answer: 1 },
+    { q: "What does 'smallest total length' mean as a tie-breaker?",
+      options: ["Write all the FDs as one long string and choose the cover with the fewest characters", "Choose the cover with the longest LHS", "Choose the cover with the most rules"], answer: 1 },
+    { q: "For F = {PQ->R, PR->Q, Q->S, QR->P, PQ->T}, how many FDs does the minimal cover have (written with single-attribute RHS)?",
+      options: ["5", "4", "3"], answer: 1 },
+    { q: "Why are rules with the same LHS often recombined in the final answer (for example Y -> X and Y -> Z into Y -> XZ)?",
+      options: ["It gives a more compact way of writing the same cover", "Because it removes more redundancy", "Because the algorithm requires it"], answer: 1 },
+    { q: "Should the extraneous-attribute test hide the rule XA -> Y from F first?",
+      options: ["No - compute X+ in the full set F", "Yes - always hide the rule first", "Only for single-attribute LHS rules"], answer: 1 },
+    { q: "If hiding a rule and recomputing the closure still reaches the rule's RHS, the rule is:",
+      options: ["Redundant", "Extraneous", "A candidate key"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
