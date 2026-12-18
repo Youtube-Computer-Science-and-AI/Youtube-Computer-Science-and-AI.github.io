@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 3</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 3: Keys in the Relational Model - Super Keys, Candidate Keys, Primary Keys and Counting</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "https://www.youtube.com/watch?v=h8t1cSSudVQ";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In a database table (called a <strong>relation</strong>), every row is a <strong>tuple</strong> and every column is an <strong>attribute</strong>.</p>
+  <p>When a table holds thousands of students or houses, we need a reliable way to point to <strong>one exact row</strong> without ever mixing it up with another row. That is the job of a <strong>key</strong>.</p>
+  <p>This lecture covers:</p>
+  <ul>
+    <li>What a <strong>key</strong> is in plain English</li>
+    <li><strong>Super key (SK)</strong> and its two fundamental rules</li>
+    <li><strong>Candidate key (CK)</strong> - removing extra baggage</li>
+    <li><strong>Primary key (PK)</strong> and <strong>alternate keys</strong></li>
+    <li>How <code>NULL</code> behaves with keys</li>
+    <li>How to count super keys and candidate keys using <strong>bits</strong> and <strong>Venn diagrams</strong> (Inclusion–Exclusion Principle)</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. What is a key?</h2>
+  <p>A <strong>key</strong> is a set of one or more attributes (columns) that <strong>uniquely identifies a tuple</strong> (row) in a relation.</p>
+  <p>If two rows exist in the same table, they cannot have the exact same value for a key. Knowing the key value lets you lock onto one specific row every single time.</p>
+  <p>There are three main types of keys:</p>
+  <ol>
+    <li><strong>Super key (SK)</strong> - any group of columns that uniquely identifies every row (even if it includes extra, unnecessary columns).</li>
+    <li><strong>Candidate key (CK)</strong> - a <em>minimal</em> super key, with zero extra baggage.</li>
+    <li><strong>Primary key (PK)</strong> - the one candidate key officially chosen as the main identifier for the table (never allowed to be <code>NULL</code>).</li>
+  </ol>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="A key value locks onto exactly one row in a table" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">A key value locks onto exactly one row</text>
+      <rect x="80" y="55" width="120" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="140" y="75" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">roll</text>
+      <rect x="200" y="55" width="180" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="290" y="75" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">name</text>
+      <rect x="380" y="55" width="160" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="460" y="75" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">branch</text>
+      <rect x="80" y="95" width="460" height="38" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="140" y="114" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">101</text>
+      <text x="290" y="114" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">Asha</text>
+      <text x="460" y="114" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">CSE</text>
+      <rect x="80" y="133" width="460" height="38" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="140" y="152" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" font-weight="bold" fill="#000">102</text>
+      <text x="290" y="152" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">Ravi</text>
+      <text x="460" y="152" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">ECE</text>
+      <rect x="80" y="171" width="460" height="38" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="140" y="190" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">103</text>
+      <text x="290" y="190" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">Meera</text>
+      <text x="460" y="190" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">CSE</text>
+      <rect x="76" y="51" width="128" height="162" fill="none" stroke="#000" stroke-width="3"/>
+      <text x="600" y="90" font-size="13" fill="#000">key = 102</text>
+      <line x1="680" y1="86" x2="560" y2="150" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="600" y="130" font-size="12" fill="#000">→ exactly one row</text>
+      <text x="600" y="170" font-size="12" fill="#000">(no other row has 102)</text>
+      <text x="450" y="240" text-anchor="middle" font-size="13" fill="#000">a key = a set of one or more attributes that uniquely identifies a tuple</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - A key is a set of attributes whose value uniquely identifies one row.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. Super key (SK)</h2>
+  <p>A <strong>super key</strong> is any set of attributes that can identify any record uniquely - meaning it has different values in different records.</p>
+  <p><strong>Example - the Address table:</strong> consider an address table with five attributes: <code>sname</code> (Street Name), <code>State</code>, <code>District</code>, <code>Pincode</code>, and <code>HNO</code> (House Number).</p>
+  <table class="tt">
+    <tr><th>Row #</th><th>sname</th><th>State</th><th>District</th><th>Pincode</th><th>HNO</th></tr>
+    <tr><td>1</td><td class="mono">MG Road</td><td class="mono">Jharkhand</td><td class="mono">Dhanbad</td><td class="mono">826001</td><td class="mono">12</td></tr>
+    <tr><td>2</td><td class="mono">MG Road</td><td class="mono">Jharkhand</td><td class="mono">Dhanbad</td><td class="mono">826001</td><td class="mono">15</td></tr>
+    <tr><td>3</td><td class="mono">Park Street</td><td class="mono">West Bengal</td><td class="mono">Kolkata</td><td class="mono">700016</td><td class="mono">12</td></tr>
+  </table>
+  <ul>
+    <li><strong>Is <code>HNO</code> alone a super key?</strong> No - Row 1 and Row 3 both have <code>HNO = 12</code>.</li>
+    <li><strong>Is <code>sname</code> alone a super key?</strong> No - Row 1 and Row 2 both have <code>sname = MG Road</code>.</li>
+    <li><strong>Why is <code>(sname, HNO)</code> a super key?</strong> Look at the pairs across all three rows:</li>
+  </ul>
+  <ul>
+    <li>Row 1: <code>(MG Road, 12)</code></li>
+    <li>Row 2: <code>(MG Road, 15)</code></li>
+    <li>Row 3: <code>(Park Street, 12)</code></li>
+  </ul>
+  <p>Every single row has a different pair of values, so <code>(sname, HNO)</code> uniquely locks onto one row.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 280" role="img" aria-label="Address table with the pair sname and HNO highlighted" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">The pair (sname, HNO) is a super key</text>
+      <rect x="40" y="50" width="50" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="65" y="69" text-anchor="middle" dominant-baseline="central" font-size="11" font-family="monospace" fill="#000">#</text>
+      <rect x="90" y="50" width="170" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="175" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">sname</text>
+      <rect x="260" y="50" width="150" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="335" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">State</text>
+      <rect x="410" y="50" width="140" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="480" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">District</text>
+      <rect x="550" y="50" width="120" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="610" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Pincode</text>
+      <rect x="670" y="50" width="90" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="715" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">HNO</text>
+      <rect x="40" y="88" width="720" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="65" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">1</text>
+      <text x="175" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">MG Road</text>
+      <text x="335" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Jharkhand</text>
+      <text x="480" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Dhanbad</text>
+      <text x="610" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">826001</text>
+      <text x="715" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">12</text>
+      <rect x="40" y="122" width="720" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="65" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">2</text>
+      <text x="175" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">MG Road</text>
+      <text x="335" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Jharkhand</text>
+      <text x="480" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Dhanbad</text>
+      <text x="610" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">826001</text>
+      <text x="715" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">15</text>
+      <rect x="40" y="156" width="720" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="65" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">3</text>
+      <text x="175" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Park Street</text>
+      <text x="335" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">West Bengal</text>
+      <text x="480" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">Kolkata</text>
+      <text x="610" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">700016</text>
+      <text x="715" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">12</text>
+      <rect x="86" y="46" width="178" height="148" fill="none" stroke="#000" stroke-width="3"/>
+      <rect x="666" y="46" width="98" height="148" fill="none" stroke="#000" stroke-width="3"/>
+      <text x="60" y="225" font-size="13" fill="#000">HNO alone: 12 appears twice → not unique</text>
+      <text x="60" y="250" font-size="13" fill="#000">sname alone: MG Road appears twice → not unique</text>
+      <text x="560" y="225" font-size="13" fill="#000">(MG Road, 12), (MG Road, 15), (Park Street, 12)</text>
+      <text x="560" y="250" font-size="13" fill="#000">→ all three pairs differ → (sname, HNO) is a super key</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The pair <code>(sname, HNO)</code> is a super key: every row has a different pair.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. Two rules about super keys</h2>
+  <p><strong>Rule 1 - adding extra attributes keeps it a super key (superset rule):</strong> if a set <code>S</code> is a super key, then its <strong>superset</strong> (adding more columns to <code>S</code>) is also a super key.</p>
+  <p><strong>Example:</strong> since <code>(sname, HNO)</code> is already unique, adding <code>State</code> to form <code>(sname, HNO, State)</code> gives:</p>
+  <ul>
+    <li><code>(MG Road, 12, Jharkhand)</code></li>
+    <li><code>(MG Road, 15, Jharkhand)</code></li>
+    <li><code>(Park Street, 12, West Bengal)</code></li>
+  </ul>
+  <p>Adding extra columns never breaks uniqueness - it just adds extra baggage.</p>
+  <p><strong>Rule 2 - every relation has at least one super key:</strong> in the relational model, every relation has at least one super key: <strong>the set of all attributes combined</strong>.</p>
+  <p><strong>Why?</strong> Because a relation is a mathematical <strong>set</strong> of records in which <strong>no two records can be identical</strong> across every single column. Taking all columns together is always guaranteed to be unique.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 260" role="img" aria-label="Superset rule: adding State to (sname, HNO) keeps it a super key" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Superset rule: adding an attribute to a super key keeps it a super key</text>
+      <rect x="60" y="55" width="260" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="190" y="82" text-anchor="middle" font-size="14" fill="#000">S = { sname, HNO }</text>
+      <text x="190" y="108" text-anchor="middle" font-size="12" fill="#000">already unique  →  super key</text>
+      <line x1="330" y1="90" x2="400" y2="90" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="365" y="78" text-anchor="middle" font-size="12" fill="#000">add State</text>
+      <rect x="410" y="55" width="300" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="560" y="82" text-anchor="middle" font-size="14" fill="#000">S' = { sname, HNO, State }</text>
+      <text x="560" y="108" text-anchor="middle" font-size="12" fill="#000">still unique  →  super key</text>
+      <text x="480" y="160" text-anchor="middle" font-size="13" fill="#000">the extra column is "extra baggage" - it does not break uniqueness</text>
+      <rect x="180" y="185" width="600" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="480" y="208" text-anchor="middle" font-size="13" fill="#000">Rule 2: every relation has at least one super key - the set of all attributes</text>
+      <text x="480" y="230" text-anchor="middle" font-size="12" fill="#000">because a relation is a set: no two rows can be identical in every column</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Superset rule: adding columns to a super key keeps it a super key.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>4. Candidate key (CK)</h2>
+  <p>A <strong>candidate key</strong> is a <strong>minimal super key</strong>. It uniquely identifies every tuple, and it contains <strong>no extra, unnecessary attributes</strong>.</p>
+  <p><strong>Formal rule:</strong> <code>CK = A₁ A₂ … Aₙ</code> such that for every <code>i</code>, <code>(CK − Aᵢ)</code> is <strong>NOT</strong> a super key.</p>
+  <p>In plain English: if you drop even one attribute from a candidate key, what remains is no longer unique.</p>
+  <ul>
+    <li>A relation can have <strong>multiple candidate keys</strong>.</li>
+    <li>Candidate keys <strong>can have <code>NULL</code> values</strong> present.</li>
+  </ul>
+  <p><strong>Example - the Student identity table:</strong></p>
+  <table class="tt">
+    <tr><th>rollNo</th><th>aadhar</th><th>passport</th><th>addr</th></tr>
+    <tr><td class="mono">1</td><td class="mono">123</td><td class="mono">– (NULL)</td><td class="mono">xyz</td></tr>
+    <tr><td class="mono">2</td><td class="mono">– (NULL)</td><td class="mono">– (NULL)</td><td class="mono">abc</td></tr>
+    <tr><td class="mono">3</td><td class="mono">578</td><td class="mono">101112</td><td class="mono">def</td></tr>
+    <tr><td class="mono">4</td><td class="mono">934</td><td class="mono">131415</td><td class="mono">mno</td></tr>
+  </table>
+  <ul>
+    <li><strong>Why is <code>(rollNo, addr)</code> a super key, NOT a candidate key?</strong> If we drop <code>addr</code>, <code>rollNo</code> alone still uniquely identifies all four students (<code>1, 2, 3, 4</code>). So <code>addr</code> is extra baggage.</li>
+    <li><strong>Which columns are candidate keys?</strong> <code>rollNo</code>, <code>aadhar</code>, and <code>passport</code>. Each is a single attribute that uniquely identifies a student, and nothing can be removed from a single column.</li>
+    <li>Notice that <code>aadhar</code> and <code>passport</code> still qualify as candidate keys even though they contain <code>NULL</code> values.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Student identity table: rollNo, aadhar and passport are candidate keys; addr is extra baggage" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">Candidate keys: rollNo, aadhar, passport  -  addr is extra baggage</text>
+      <rect x="40" y="50" width="110" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="95" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">rollNo</text>
+      <rect x="150" y="50" width="120" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="210" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">aadhar</text>
+      <rect x="270" y="50" width="150" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="345" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">passport</text>
+      <rect x="420" y="50" width="120" height="38" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="480" y="69" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">addr</text>
+      <rect x="40" y="88" width="500" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="95" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">1</text>
+      <text x="210" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">123</text>
+      <text x="345" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">NULL</text>
+      <text x="480" y="105" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">xyz</text>
+      <rect x="40" y="122" width="500" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="95" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">2</text>
+      <text x="210" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">NULL</text>
+      <text x="345" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">NULL</text>
+      <text x="480" y="139" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">abc</text>
+      <rect x="40" y="156" width="500" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="95" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">3</text>
+      <text x="210" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">578</text>
+      <text x="345" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">101112</text>
+      <text x="480" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">def</text>
+      <rect x="40" y="190" width="500" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="95" y="207" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">4</text>
+      <text x="210" y="207" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">934</text>
+      <text x="345" y="207" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">131415</text>
+      <text x="480" y="207" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">mno</text>
+      <rect x="36" y="46" width="118" height="182" fill="none" stroke="#000" stroke-width="3"/>
+      <rect x="146" y="46" width="128" height="182" fill="none" stroke="#000" stroke-width="3"/>
+      <rect x="266" y="46" width="158" height="182" fill="none" stroke="#000" stroke-width="3"/>
+      <text x="600" y="70" font-size="13" fill="#000">rollNo   → CK (no NULL)</text>
+      <text x="600" y="100" font-size="13" fill="#000">aadhar   → CK (has a NULL)</text>
+      <text x="600" y="130" font-size="13" fill="#000">passport → CK (has NULLs)</text>
+      <text x="600" y="160" font-size="13" fill="#000">addr     → extra baggage</text>
+      <text x="600" y="190" font-size="12" fill="#000">(rollNo, addr) is a super key,</text>
+      <text x="600" y="210" font-size="12" fill="#000">but not a candidate key</text>
+      <text x="480" y="265" text-anchor="middle" font-size="13" fill="#000">dropping addr from (rollNo, addr) still leaves rollNo unique → addr is unnecessary</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - Candidate keys are minimal super keys. <code>addr</code> is extra baggage.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>5. Primary key (PK) and alternate keys</h2>
+  <p>Out of all the candidate keys in a table, the database designer chooses <strong>one</strong> to be the official main identifier. That chosen key is the <strong>primary key</strong>.</p>
+  <pre>Primary Key (PK) = Candidate Key (CK) + NOT NULL</pre>
+  <ul>
+    <li><strong>Only one primary key</strong> - at any point, a relation can have only one primary key.</li>
+    <li><strong>Zero NULLs allowed</strong> - every row must have a real value in the primary key.</li>
+    <li><strong>Multi-attribute primary key rule</strong> - if a primary key is made of multiple attributes combined, <strong>none</strong> of those attributes can ever contain a <code>NULL</code> value.</li>
+  </ul>
+  <p><strong>Applying this to the Student identity table:</strong></p>
+  <ul>
+    <li>Can <code>passport</code> be the primary key? <strong>No</strong> - rows 1 and 2 have <code>NULL</code>.</li>
+    <li>Can <code>aadhar</code> be the primary key? <strong>No</strong> - row 2 has <code>NULL</code>.</li>
+    <li>Can <code>rollNo</code> be the primary key? <strong>Yes</strong> - it is a candidate key with zero <code>NULL</code> values.</li>
+  </ul>
+  <p><strong>Two ways to classify candidate keys:</strong></p>
+  <ol>
+    <li><strong>By number of attributes:</strong>
+      <ul>
+        <li><strong>Simple CK</strong> - single-attribute candidate key (e.g. <code>rollNo</code>).</li>
+        <li><strong>Composite CK</strong> - multiple-attribute candidate key (e.g. <code>(sname, HNO)</code>).</li>
+      </ul>
+    </li>
+    <li><strong>By selection role:</strong>
+      <ul>
+        <li><strong>Primary key</strong> - the one chosen <code>NOT NULL</code> candidate key (e.g. <code>rollNo</code>).</li>
+        <li><strong>Alternate keys</strong> - all remaining candidate keys not chosen as the primary key (e.g. <code>aadhar</code>, <code>passport</code>).</li>
+      </ul>
+    </li>
+  </ol>
+
+  <figure class="fig">
+    <svg viewBox="0 0 960 280" role="img" aria-label="Primary key equals candidate key plus NOT NULL, and the classification of candidate keys" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">PK = CK + NOT NULL</text>
+      <rect x="120" y="50" width="200" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="220" y="80" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Candidate Key</text>
+      <text x="350" y="84" text-anchor="middle" font-size="20" fill="#000">+</text>
+      <rect x="380" y="50" width="180" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="470" y="80" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">NOT NULL</text>
+      <text x="600" y="84" text-anchor="middle" font-size="20" fill="#000">=</text>
+      <rect x="630" y="50" width="200" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="730" y="80" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">Primary Key</text>
+      <text x="480" y="150" text-anchor="middle" font-size="13" fill="#000">only ONE primary key per relation  ·  every attribute of a composite PK must be NOT NULL</text>
+      <rect x="80" y="180" width="360" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="260" y="205" text-anchor="middle" font-size="13" fill="#000">By number of attributes</text>
+      <text x="260" y="230" text-anchor="middle" font-size="12" fill="#000">simple CK: rollNo        composite CK: (sname, HNO)</text>
+      <rect x="520" y="180" width="360" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="700" y="205" text-anchor="middle" font-size="13" fill="#000">By selection role</text>
+      <text x="700" y="230" text-anchor="middle" font-size="12" fill="#000">primary: rollNo        alternate: aadhar, passport</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - Primary key = candidate key + NOT NULL. Alternate keys are the remaining candidate keys.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>6. Can an entire tuple be NULL?</h2>
+  <p>In the relational model, can an entire tuple (row) be <code>NULL</code>?</p>
+  <p>Choose the correct answer:</p>
+  <p>
+    (A) Yes - any row can be all NULL<br>
+    (B) No - every relation has a primary key, and a primary key is NOT NULL<br>
+    (C) Only if the table has no primary key<br>
+    (D) Only for numeric attributes
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (B) No.</strong></p>
+  <p><strong>Reason:</strong> every valid relation has a <strong>primary key</strong>, and a primary key is strictly <code>NOT NULL</code>. Because at least the primary key attribute(s) in every row must hold a real value, a tuple can never be 100% empty.</p>
+  <table class="tt">
+    <tr><th>rollNo (PK)</th><th>name</th><th>phone</th><th>Allowed?</th></tr>
+    <tr><td class="mono">101</td><td class="mono">NULL</td><td class="mono">NULL</td><td>Yes - non-PK attributes can be NULL</td></tr>
+    <tr><td class="mono">NULL</td><td class="mono">NULL</td><td class="mono">NULL</td><td>No - primary key cannot be NULL</td></tr>
+  </table>
+  <figure class="fig">
+    <svg viewBox="0 0 900 240" role="img" aria-label="A row with a NULL primary key is not allowed; a row with NULL non-key attributes is allowed" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">A tuple can never be entirely NULL</text>
+      <rect x="80" y="55" width="180" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="170" y="72" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">rollNo (PK)</text>
+      <rect x="260" y="55" width="150" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="335" y="72" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">name</text>
+      <rect x="410" y="55" width="150" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="485" y="72" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">phone</text>
+      <rect x="80" y="89" width="480" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="170" y="106" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">101</text>
+      <text x="335" y="106" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">NULL</text>
+      <text x="485" y="106" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">NULL</text>
+      <text x="590" y="106" font-size="13" fill="#000">✓ allowed</text>
+      <rect x="80" y="123" width="480" height="34" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="170" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" font-weight="bold" fill="#000">NULL</text>
+      <text x="335" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">NULL</text>
+      <text x="485" y="140" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="monospace" fill="#000">NULL</text>
+      <line x1="565" y1="128" x2="600" y2="152" stroke="#000" stroke-width="3"/>
+      <line x1="565" y1="152" x2="600" y2="128" stroke="#000" stroke-width="3"/>
+      <text x="610" y="145" font-size="13" fill="#000">not allowed</text>
+      <text x="450" y="195" text-anchor="middle" font-size="13" fill="#000">every relation has a primary key, and a primary key is NOT NULL</text>
+      <text x="450" y="220" text-anchor="middle" font-size="12" fill="#000">so at least one attribute in every row has a real value</text>
+    </svg>
+    <figcaption><strong>Figure 6</strong> - A row whose primary key is NULL is not allowed; non-key attributes may be NULL.</figcaption>
+  </figure>
+  </details>
+</section>
+
+<section>
+  <h2>7. Valid sets of candidate keys</h2>
+  <p><strong>Golden rule:</strong> no candidate key can ever be a <strong>subset</strong> (or superset) of another candidate key. If <code>a</code> is already a candidate key, then <code>ab</code> has extra baggage - so <code>ab</code> is a super key, <strong>not</strong> a candidate key.</p>
+  <p>In a relation <code>R(a, b, c, d, e, f)</code>, which of the following is a possible set of all candidate keys?</p>
+  <p>
+    (A) {a, bc}<br>
+    (B) { }<br>
+    (C) {abcde}<br>
+    (D) {a, b, c, d, e}<br>
+    (E) {a, ab, bc}<br>
+    (F) {ab, bc}
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Valid options: (A), (C), (D), (F).</strong></p>
+  <table class="tt">
+    <tr><th>Option</th><th>Set of keys</th><th>Valid?</th><th>Reason &amp; example</th></tr>
+    <tr><td>A</td><td class="mono">{a, bc}</td><td><strong>Valid</strong></td><td>Neither <code>a</code> nor <code>bc</code> is inside the other (e.g. <code>{Student_ID}</code> and <code>{First_Name, DOB}</code>).</td></tr>
+    <tr><td>B</td><td class="mono">{ }</td><td><strong>Invalid</strong></td><td>Empty set. Every relation must have at least one key.</td></tr>
+    <tr><td>C</td><td class="mono">{abcde}</td><td><strong>Valid</strong></td><td>Only one candidate key exists, so no subset conflict is possible.</td></tr>
+    <tr><td>D</td><td class="mono">{a, b, c, d, e}</td><td><strong>Valid</strong></td><td>Five single-attribute keys (e.g. <code>Roll_No</code>, <code>Aadhar</code>, <code>PAN</code>, <code>Passport</code>, <code>Email</code>); none contains another.</td></tr>
+    <tr><td>E</td><td class="mono">{a, ab, bc}</td><td><strong>Invalid</strong></td><td><code>a</code> is a subset of <code>ab</code>. Since <code>a</code> is a CK, its superset <code>ab</code> cannot be a CK.</td></tr>
+    <tr><td>F</td><td class="mono">{ab, bc}</td><td><strong>Valid</strong></td><td>Neither <code>ab</code> nor <code>bc</code> contains the other (e.g. <code>{First_Name, Last_Name}</code> and <code>{Last_Name, Phone}</code>).</td></tr>
+  </table>
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="A candidate key cannot be a subset of another candidate key" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">No candidate key can be a subset of another candidate key</text>
+      <rect x="120" y="55" width="140" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="190" y="85" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">a  (CK)</text>
+      <text x="290" y="90" text-anchor="middle" font-size="22" fill="#000">⊂</text>
+      <rect x="330" y="55" width="200" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="430" y="85" text-anchor="middle" dominant-baseline="central" font-size="14" fill="#000">ab  (super key, NOT CK)</text>
+      <line x1="560" y1="60" x2="600" y2="110" stroke="#000" stroke-width="3"/>
+      <line x1="560" y1="110" x2="600" y2="60" stroke="#000" stroke-width="3"/>
+      <text x="620" y="90" font-size="13" fill="#000">extra baggage</text>
+      <rect x="120" y="150" width="680" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="460" y="178" text-anchor="middle" font-size="13" fill="#000">if a is already a candidate key, then ab is a super key - not a candidate key</text>
+      <text x="460" y="205" text-anchor="middle" font-size="12" fill="#000">valid pairs:  {a, bc}   {ab, bc}   {a, b, c, d, e}   {abcde}</text>
+      <text x="460" y="228" text-anchor="middle" font-size="12" fill="#000">invalid:  { }   {a, ab, bc}</text>
+    </svg>
+    <figcaption><strong>Figure 7</strong> - A candidate key cannot contain another candidate key as a subset.</figcaption>
+  </figure>
+  </details>
+</section>
+
+<section>
+  <h2>8. When all attributes form one candidate key</h2>
+  <p>In a relation <code>R(a, b, c, d, e)</code>, if <code>abcde</code> is known to be a candidate key, what is the maximum number of possible candidate keys (CK) and super keys (SK)?</p>
+  <p>
+    (A) CK = 1, SK = 1<br>
+    (B) CK = 1, SK = 31<br>
+    (C) CK = 5, SK = 1<br>
+    (D) CK = 5, SK = 31
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (A) CK = 1, SK = 1.</strong></p>
+  <p><strong>Reason:</strong></p>
+  <ul>
+    <li>Because <code>abcde</code> is a <strong>minimal</strong> key, no smaller subset (like <code>abcd</code> or <code>bcde</code>) can be unique - otherwise <code>abcde</code> would not have needed all 5 attributes.</li>
+    <li>Because there are no extra attributes outside <code>abcde</code> to add to it, there are no larger supersets either.</li>
+    <li>Therefore <code>abcde</code> is the <strong>only</strong> super key (<strong>1 SK</strong>) and the <strong>only</strong> candidate key (<strong>1 CK</strong>).</li>
+  </ul>
+  <p><strong>Concrete example - 5 binary switches <code>(a, b, c, d, e)</code>:</strong></p>
+  <table class="tt">
+    <tr><th>Row #</th><th>a</th><th>b</th><th>c</th><th>d</th><th>e</th></tr>
+    <tr><td>1</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td></tr>
+    <tr><td>2</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td class="mono">1</td></tr>
+    <tr><td>3</td><td class="mono">1</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td></tr>
+  </table>
+  </details>
+</section>
+
+<section>
+  <h2>9. Maximum super keys possible (the bit method)</h2>
+  <p>For a relation <code>R(a, b, c, d, e)</code> with 5 attributes, what is the <strong>maximum number of super keys</strong> possible?</p>
+  <p>
+    (A) 31<br>
+    (B) 32<br>
+    (C) 10<br>
+    (D) 5
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (A) 31.</strong></p>
+  <p>The maximum happens when <strong>every single attribute is unique on its own</strong> (e.g. <code>a = Roll_No</code>, <code>b = Aadhar</code>, <code>c = PAN</code>, <code>d = Passport</code>, <code>e = Email</code>). In that case <em>any</em> non-empty combination of attributes is a valid super key.</p>
+  <p>Represent the 5 attributes <code>(a, b, c, d, e)</code> as <strong>5 bit slots</strong>: <code>1</code> = take the attribute, <code>0</code> = do not take it.</p>
+  <table class="tt">
+    <tr><th>5-bit string</th><th>Subset formed</th><th>Valid super key?</th></tr>
+    <tr><td class="mono">0 0 0 0 0</td><td class="mono">{ }</td><td>No - subtract this 1</td></tr>
+    <tr><td class="mono">1 0 0 0 0</td><td class="mono">{a}</td><td>Yes</td></tr>
+    <tr><td class="mono">1 1 1 1 1</td><td class="mono">{a,b,c,d,e}</td><td>Yes</td></tr>
+  </table>
+  <pre>Total bit strings = 2⁵ = 32
+Subtract 1 for the empty string 00000
+Maximum super keys = 2⁵ − 1 = 31</pre>
+  <p><strong>General formula:</strong> for <code>n</code> attributes, maximum super keys = <code>2ⁿ − 1</code>.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Five bit slots a b c d e: any non-empty combination is a super key; 2 to the 5 minus 1 is 31" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="480" y="24" text-anchor="middle" font-size="15" fill="#000">The bit method: 1 = take the attribute, 0 = do not take it</text>
+      <g font-family="monospace" font-size="14" fill="#000" text-anchor="middle">
+        <rect x="200" y="50" width="70" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="235" y="70" dominant-baseline="central">a</text>
+        <rect x="280" y="50" width="70" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="315" y="70" dominant-baseline="central">b</text>
+        <rect x="360" y="50" width="70" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="395" y="70" dominant-baseline="central">c</text>
+        <rect x="440" y="50" width="70" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="475" y="70" dominant-baseline="central">d</text>
+        <rect x="520" y="50" width="70" height="40" fill="#fff" stroke="#000" stroke-width="2"/><text x="555" y="70" dominant-baseline="central">e</text>
+      </g>
+      <g font-family="monospace" font-size="14" fill="#000" text-anchor="middle">
+        <rect x="200" y="100" width="70" height="36" fill="#fff" stroke="#000" stroke-width="3"/><text x="235" y="118" dominant-baseline="central">0</text>
+        <rect x="280" y="100" width="70" height="36" fill="#fff" stroke="#000" stroke-width="3"/><text x="315" y="118" dominant-baseline="central">0</text>
+        <rect x="360" y="100" width="70" height="36" fill="#fff" stroke="#000" stroke-width="3"/><text x="395" y="118" dominant-baseline="central">0</text>
+        <rect x="440" y="100" width="70" height="36" fill="#fff" stroke="#000" stroke-width="3"/><text x="475" y="118" dominant-baseline="central">0</text>
+        <rect x="520" y="100" width="70" height="36" fill="#fff" stroke="#000" stroke-width="3"/><text x="555" y="118" dominant-baseline="central">0</text>
+        <rect x="200" y="145" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="235" y="163" dominant-baseline="central">1</text>
+        <rect x="280" y="145" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="315" y="163" dominant-baseline="central">0</text>
+        <rect x="360" y="145" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="395" y="163" dominant-baseline="central">0</text>
+        <rect x="440" y="145" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="475" y="163" dominant-baseline="central">0</text>
+        <rect x="520" y="145" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="555" y="163" dominant-baseline="central">0</text>
+        <rect x="200" y="190" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="235" y="208" dominant-baseline="central">1</text>
+        <rect x="280" y="190" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="315" y="208" dominant-baseline="central">1</text>
+        <rect x="360" y="190" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="395" y="208" dominant-baseline="central">1</text>
+        <rect x="440" y="190" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="475" y="208" dominant-baseline="central">1</text>
+        <rect x="520" y="190" width="70" height="36" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="555" y="208" dominant-baseline="central">1</text>
+      </g>
+      <text x="620" y="118" font-size="13" fill="#000">empty set → invalid</text>
+      <text x="620" y="163" font-size="13" fill="#000">{a} → valid</text>
+      <text x="620" y="208" font-size="13" fill="#000">{a,b,c,d,e} → valid</text>
+      <text x="480" y="255" text-anchor="middle" font-size="14" fill="#000">2⁵ = 32 bit strings  →  subtract 1 for 00000  →  31</text>
+      <text x="480" y="282" text-anchor="middle" font-size="13" fill="#000">general: maximum super keys for n attributes = 2ⁿ − 1</text>
+    </svg>
+    <figcaption><strong>Figure 8</strong> - Bit method: <code>2ⁿ − 1</code> super keys when every attribute is unique on its own.</figcaption>
+  </figure>
+  </details>
+</section>
+
+<section>
+  <h2>10. Maximum candidate keys simultaneously</h2>
+  <p>What is the <strong>maximum number of candidate keys</strong> a relation with <code>n</code> attributes can have <strong>at the exact same time</strong>?</p>
+  <p>For <code>n = 5</code>, choose the correct value:</p>
+  <p>
+    (A) 5<br>
+    (B) 10<br>
+    (C) 31<br>
+    (D) 1
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (B) 10.</strong></p>
+  <p>Because no candidate key can be a subset of another, you cannot mix 1-attribute keys with 2-attribute keys without blocking combinations. To pack in the maximum number of candidate keys at once, <strong>all candidate keys must have the exact same size</strong> - peaking right in the middle at <code>⌊n/2⌋</code>.</p>
+
+  <p><strong>Wrong example (mixing sizes) - why it fails:</strong></p>
+  <p>Take <code>R(a, b, c, d)</code> with <code>n = 4</code>. The maximum is <code>4C2 = 6</code> (all six 2-attribute pairs). Now try to mix sizes:</p>
+  <ul>
+    <li>Pick <code>{a}</code> as a candidate key (1 attribute).</li>
+    <li>Because <code>{a} ⊂ {ab}</code>, <code>{a} ⊂ {ac}</code> and <code>{a} ⊂ {ad}</code>, the pairs <code>{ab}</code>, <code>{ac}</code> and <code>{ad}</code> are <strong>blocked</strong> - they cannot be candidate keys.</li>
+    <li>Only <code>{bc}</code>, <code>{bd}</code> and <code>{cd}</code> survive as possible 2-attribute keys (3 of them).</li>
+    <li>Total candidate keys = <code>1 + 3 = 4</code> - fewer than the maximum <code>6</code>.</li>
+  </ul>
+  <p>Pick two 1-attribute keys, say <code>{a}</code> and <code>{b}</code>. Now every pair containing <code>a</code> or <code>b</code> is blocked: <code>{ab}</code>, <code>{ac}</code>, <code>{ad}</code>, <code>{bc}</code>, <code>{bd}</code>. Only <code>{cd}</code> remains. Total = <code>2 + 1 = 3</code> - even worse.</p>
+  <p>And you can never pick <code>{a}</code> together with <code>{ab}</code> at all: <code>a ⊂ ab</code>, so if <code>a</code> is already a candidate key, <code>ab</code> is a super key, not a candidate key.</p>
+
+  <table class="tt">
+    <tr><th>1-attribute CK picked</th><th>2-attribute CKs blocked</th><th>2-attribute CKs left</th><th>Total CKs</th></tr>
+    <tr><td class="mono">{a}</td><td class="mono">{ab}, {ac}, {ad}</td><td class="mono">{bc}, {bd}, {cd}</td><td><strong>1 + 3 = 4</strong></td></tr>
+    <tr><td class="mono">{a}, {b}</td><td class="mono">{ab}, {ac}, {ad}, {bc}, {bd}</td><td class="mono">{cd}</td><td><strong>2 + 1 = 3</strong></td></tr>
+    <tr><td class="mono">(none)</td><td class="mono">(none)</td><td class="mono">all six pairs</td><td><strong>6</strong> ← maximum</td></tr>
+  </table>
+
+  <p><strong>Smaller example - <code>R(a, b, c)</code> where <code>n = 3</code>:</strong></p>
+  <ul>
+    <li>All 1-attribute CKs: <code>{a}, {b}, {c}</code> → <code>3C1 = 3</code></li>
+    <li>All 2-attribute CKs: <code>{ab}, {bc}, {ac}</code> → <code>3C2 = 3</code></li>
+    <li>All 3-attribute CKs: <code>{abc}</code> → <code>3C3 = 1</code></li>
+  </ul>
+  <p>Concrete 4-row table where <code>{ab}</code>, <code>{bc}</code> and <code>{ac}</code> are all candidate keys at the same time:</p>
+  <table class="tt">
+    <tr><th>a</th><th>b</th><th>c</th></tr>
+    <tr><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td></tr>
+    <tr><td class="mono">0</td><td class="mono">1</td><td class="mono">1</td></tr>
+    <tr><td class="mono">1</td><td class="mono">0</td><td class="mono">1</td></tr>
+    <tr><td class="mono">1</td><td class="mono">1</td><td class="mono">0</td></tr>
+  </table>
+  <p>No single column works alone, yet every pair has 4 distinct rows - so all <strong>3</strong> pairs are candidate keys simultaneously.</p>
+  <p><strong>For <code>R(a, b, c, d, e)</code> with <code>n = 5</code>:</strong></p>
+  <ol>
+    <li>Single-attribute CKs: <code>5C1 = 5</code></li>
+    <li>Two-attribute CKs: <code>5C2 = 10</code> <strong>(maximum)</strong></li>
+    <li>Three-attribute CKs: <code>5C3 = 10</code> <strong>(maximum)</strong></li>
+    <li>Four-attribute CKs: <code>5C4 = 5</code></li>
+    <li>Five-attribute CKs: <code>5C5 = 1</code></li>
+  </ol>
+  <p><strong>Summary formulas:</strong> maximum super keys = <code>2ⁿ − 1</code>; maximum simultaneous candidate keys = <code>nC⌊n/2⌋</code> (for <code>n = 5</code>, <code>5C2 = 10</code>).</p>
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="A 4-row table where ab, bc and ac are all candidate keys at the same time" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">R(a, b, c):  ab, bc, ac all candidate keys at the same time</text>
+      <rect x="120" y="50" width="70" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="155" y="67" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">a</text>
+      <rect x="190" y="50" width="70" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="225" y="67" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">b</text>
+      <rect x="260" y="50" width="70" height="34" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="295" y="67" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">c</text>
+      <rect x="120" y="84" width="210" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="155" y="100" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">0</text>
+      <text x="225" y="100" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">0</text>
+      <text x="295" y="100" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">0</text>
+      <rect x="120" y="116" width="210" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="155" y="132" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">0</text>
+      <text x="225" y="132" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">1</text>
+      <text x="295" y="132" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">1</text>
+      <rect x="120" y="148" width="210" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="155" y="164" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">1</text>
+      <text x="225" y="164" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">0</text>
+      <text x="295" y="164" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">1</text>
+      <rect x="120" y="180" width="210" height="32" fill="#fff" stroke="#000" stroke-width="1.5"/>
+      <text x="155" y="196" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">1</text>
+      <text x="225" y="196" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">1</text>
+      <text x="295" y="196" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">0</text>
+      <text x="400" y="100" font-size="13" fill="#000">column a: 0,0,1,1 → not unique</text>
+      <text x="400" y="132" font-size="13" fill="#000">column b: 0,1,0,1 → not unique</text>
+      <text x="400" y="164" font-size="13" fill="#000">column c: 0,1,1,0 → not unique</text>
+      <text x="400" y="196" font-size="13" fill="#000">pairs (a,b), (b,c), (a,c): 4 distinct rows each</text>
+      <text x="450" y="240" text-anchor="middle" font-size="13" fill="#000">all 3 pairs are candidate keys simultaneously → max CK for n = 3 is 3</text>
+    </svg>
+    <figcaption><strong>Figure 9</strong> - With 3 attributes, all three 2-attribute pairs can be candidate keys at the same time.</figcaption>
+  </figure>
+  </details>
+</section>
+
+<section>
+  <h2>11. The Inclusion–Exclusion Principle (intuition)</h2>
+  <p>The <strong>Inclusion–Exclusion Principle</strong> is a counting rule that stops you from counting overlapping items more than once.</p>
+  <p><strong>Everyday example - two groups:</strong> suppose in a class:</p>
+  <ul>
+    <li><strong>10 students</strong> play Cricket</li>
+    <li><strong>8 students</strong> play Football</li>
+    <li><strong>3 students</strong> play <strong>both</strong> Cricket and Football</li>
+  </ul>
+  <p>If you add <code>10 + 8 = 18</code>, the <strong>3 students</strong> who play both sports were counted twice. Subtracting the overlap once gives the true unique count:</p>
+  <pre>Total unique students = 10 + 8 − 3 = 15</pre>
+  <figure class="fig">
+    <svg viewBox="0 0 780 340" role="img" aria-label="Two overlapping circles: cricket 10, football 8, both 3, total 15" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <text x="390" y="26" text-anchor="middle" font-size="15" fill="#000">Two groups: add both, subtract the overlap</text>
+  <circle cx="315" cy="160" r="105" fill="none" stroke="#000" stroke-width="2"/>
+  <circle cx="465" cy="160" r="105" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="265" y="152" text-anchor="middle" font-size="15" fill="#000">Cricket</text>
+  <text x="265" y="176" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">10</text>
+  <text x="515" y="152" text-anchor="middle" font-size="15" fill="#000">Football</text>
+  <text x="515" y="176" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">8</text>
+  <text x="390" y="152" text-anchor="middle" font-size="14" fill="#000">both</text>
+  <text x="390" y="176" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">3</text>
+  <text x="390" y="295" text-anchor="middle" font-size="14" fill="#000">|Cricket ∪ Football| = |Cricket| + |Football| − |both|</text>
+  <text x="390" y="322" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">= 10 + 8 − 3 = 15</text>
+</svg>
+
+    <figcaption><strong>Figure 10</strong> - Two groups: the overlap is counted twice, so subtract it once.</figcaption>
+  </figure>
+  <p><strong>Why it alternates (+, −, +) for three groups:</strong> for three overlapping groups (<code>A</code>, <code>B</code>, <code>C</code>):</p>
+  <pre>Total = (A + B + C) − (AB + BC + AC) + ABC</pre>
+  <ol>
+    <li><strong>Step 1 ( + ):</strong> add all 3 groups. Items in the very centre (<code>ABC</code>) get counted <strong>3 times</strong>.</li>
+    <li><strong>Step 2 ( − ):</strong> subtract all 3 pair overlaps (<code>AB</code>, <code>BC</code>, <code>AC</code>). Centre items sit inside all three pairs, so they get subtracted <strong>3 times</strong> (<code>3 − 3 = 0</code> - completely erased!).</li>
+    <li><strong>Step 3 ( + ):</strong> add the centre (<code>ABC</code>) back once (<code>0 + 1 = 1</code>) so every item is counted <strong>exactly 1 time</strong>.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>12. Counting super keys - 2 candidate keys</h2>
+  <p>Given <code>R(a, b, c, d, e)</code> and candidate keys <code>CK = {a, bc}</code>, find the total number of super keys (<code>#SK</code>).</p>
+  <p>Choose the correct value:</p>
+  <p>
+    (A) 20<br>
+    (B) 24<br>
+    (C) 16<br>
+    (D) 12
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (A) 20.</strong></p>
+  <p>Any superset of a candidate key is a super key. Lock the required attributes to bit <code>1</code> and count the free bit slots (<code>_</code>) as <code>2^(free bits)</code>:</p>
+  <pre>Step 1 - SKs containing a
+   fix a = 1, free bits b,c,d,e = 4  →  2⁴ = 16
+
+Step 2 - SKs containing bc
+   fix b = 1, c = 1, free bits a,d,e = 3  →  2³ = 8
+
+Step 3 - SKs containing both a and bc  (the overlap)
+   fix a = 1, b = 1, c = 1, free bits d,e = 2  →  2² = 4
+
+Step 4 - inclusion–exclusion
+   #SK = 16 + 8 − 4 = 20</pre>
+  <p>Overlap details: <code>{abc}</code>, <code>{abcd}</code>, <code>{abce}</code>, <code>{abcde}</code> are counted in both lists, so subtract them once.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 780 340" role="img" aria-label="Two-circle Venn diagram for CK equals a and bc: 16 plus 8 minus 4 equals 20" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <text x="390" y="26" text-anchor="middle" font-size="15" fill="#000">CK = {a, bc} on R(a,b,c,d,e):  #SK = 16 + 8 − 4 = 20</text>
+  <circle cx="315" cy="160" r="105" fill="none" stroke="#000" stroke-width="2"/>
+  <circle cx="465" cy="160" r="105" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="265" y="150" text-anchor="middle" font-size="13" fill="#000">a _ _ _ _</text>
+  <text x="265" y="176" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">2⁴ = 16</text>
+  <text x="515" y="150" text-anchor="middle" font-size="13" fill="#000">bc _ _ _</text>
+  <text x="515" y="176" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">2³ = 8</text>
+  <text x="390" y="150" text-anchor="middle" font-size="12" fill="#000">abc _ _</text>
+  <text x="390" y="176" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">2² = 4</text>
+  <text x="390" y="295" text-anchor="middle" font-size="14" fill="#000">counted twice → subtract once</text>
+  <text x="390" y="322" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">#SK = 16 + 8 − 4 = 20</text>
+</svg>
+
+    <figcaption><strong>Figure 11</strong> - Two candidate keys: add both circles, subtract the overlap. <code>#SK = 20</code>.</figcaption>
+  </figure>
+  </details>
+</section>
+
+<section>
+  <h2>13. Counting super keys - 3 candidate keys</h2>
+  <p>Given <code>R(a, b, c, d, e)</code> and candidate keys <code>CK = {ab, bc, cd}</code>, find the total number of super keys (<code>#SK</code>).</p>
+  <p>Choose the correct value:</p>
+  <p>
+    (A) 16<br>
+    (B) 24<br>
+    (C) 10<br>
+    (D) 20
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (A) 16.</strong></p>
+  <pre>Step 1 - singles
+   ab: fix a,b → free c,d,e = 3  →  2³ = 8
+   bc: fix b,c → free a,d,e = 3  →  2³ = 8
+   cd: fix c,d → free a,b,e = 3  →  2³ = 8
+   total = 24
+
+Step 2 - pairs
+   ab ∪ bc = {a,b,c}   → free d,e = 2  →  2² = 4
+   ab ∪ cd = {a,b,c,d} → free e   = 1  →  2¹ = 2
+   bc ∪ cd = {b,c,d}   → free a,e = 2  →  2² = 4
+   total = 10
+
+Step 3 - triple
+   ab ∪ bc ∪ cd = {a,b,c,d} → free e = 1 → 2¹ = 2
+
+Step 4 - inclusion–exclusion
+   #SK = 24 − 10 + 2 = 16</pre>
+  <p><strong>Why add 2 back:</strong> the centre super keys <code>{abcd}</code> and <code>{abcde}</code> are counted 3 times in the singles, then subtracted 3 times in the pairs, leaving 0. Adding the centre once brings each back to 1.</p>
+  <table class="tt">
+    <tr><th>Centre super key</th><th>Singles (added)</th><th>Pairs (subtracted)</th><th>Before step 3</th><th>Step 3</th><th>Final</th></tr>
+    <tr><td class="mono">{abcd}</td><td>+3</td><td>−3</td><td>0</td><td>+1</td><td>1</td></tr>
+    <tr><td class="mono">{abcde}</td><td>+3</td><td>−3</td><td>0</td><td>+1</td><td>1</td></tr>
+  </table>
+  <figure class="fig">
+    <svg viewBox="0 0 760 490" role="img" aria-label="Three-circle Venn diagram for CK equals ab, bc, cd with inclusion-exclusion terms 8,8,8,4,4,2,2" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <text x="380" y="30" text-anchor="middle" font-size="15" fill="#000">CK = {ab, bc, cd} on R(a,b,c,d,e):  #SK = 24 − 10 + 2 = 16</text>
+  <circle cx="300" cy="190" r="130" fill="none" stroke="#000" stroke-width="2"/>
+  <circle cx="460" cy="190" r="130" fill="none" stroke="#000" stroke-width="2"/>
+  <circle cx="380" cy="325" r="130" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="240" y="155" text-anchor="middle" font-size="14" fill="#000">ab</text>
+  <text x="240" y="180" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">8</text>
+  <text x="520" y="155" text-anchor="middle" font-size="14" fill="#000">bc</text>
+  <text x="520" y="180" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">8</text>
+  <text x="380" y="385" text-anchor="middle" font-size="14" fill="#000">cd</text>
+  <text x="380" y="410" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">8</text>
+  <text x="380" y="155" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">4</text>
+  <text x="310" y="280" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">2</text>
+  <text x="450" y="280" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">4</text>
+  <text x="380" y="245" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">2</text>
+</svg>
+
+    <figcaption><strong>Figure 12</strong> - Three candidate keys: add the 3 circles (8+8+8), subtract the 3 pair overlaps (4+2+4), add the centre back (2). <code>#SK = 16</code>.</figcaption>
+  </figure>
+  </details>
+</section>
+
+<section>
+  <h2>14. Practice problem - 3-group inclusion–exclusion</h2>
+  <p>Consider a relation <code>R(a, b, c, d, e)</code> with candidate keys <code>CK = {a, bc, de}</code>. How many total super keys (<code>#SK</code>) are possible?</p>
+  <p>Choose the correct value:</p>
+  <p>
+    (A) 23<br>
+    (B) 32<br>
+    (C) 10<br>
+    (D) 16
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <p><strong>Answer: (A) 23.</strong></p>
+  <pre>Step 1 - singles
+   a : fix a      → free b,c,d,e = 4  →  2⁴ = 16
+   bc: fix b,c    → free a,d,e   = 3  →  2³ = 8
+   de: fix d,e    → free a,b,c   = 3  →  2³ = 8
+   total = 32
+
+Step 2 - pairs
+   a  ∪ bc = {a,b,c}     → free d,e = 2  →  2² = 4
+   a  ∪ de = {a,d,e}     → free b,c = 2  →  2² = 4
+   bc ∪ de = {b,c,d,e}   → free a   = 1  →  2¹ = 2
+   total = 10
+
+Step 3 - centre
+   a ∪ bc ∪ de = {a,b,c,d,e} → free bits = 0  →  2⁰ = 1
+
+Step 4 - inclusion–exclusion
+   #SK = 32 − 10 + 1 = 23</pre>
+  <figure class="fig">
+    <svg viewBox="0 0 760 490" role="img" aria-label="Three-circle Venn diagram for CK equals a, bc, de: 16,8,8 minus 4,4,2 plus 1 equals 23" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <text x="380" y="30" text-anchor="middle" font-size="15" fill="#000">CK = {a, bc, de}:  #SK = 32 − 10 + 1 = 23</text>
+  <circle cx="300" cy="190" r="130" fill="none" stroke="#000" stroke-width="2"/>
+  <circle cx="460" cy="190" r="130" fill="none" stroke="#000" stroke-width="2"/>
+  <circle cx="380" cy="325" r="130" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="240" y="155" text-anchor="middle" font-size="14" fill="#000">a</text>
+  <text x="240" y="180" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">16</text>
+  <text x="520" y="155" text-anchor="middle" font-size="14" fill="#000">bc</text>
+  <text x="520" y="180" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">8</text>
+  <text x="380" y="385" text-anchor="middle" font-size="14" fill="#000">de</text>
+  <text x="380" y="410" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">8</text>
+  <text x="380" y="155" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">4</text>
+  <text x="310" y="280" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">4</text>
+  <text x="450" y="280" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">2</text>
+  <text x="380" y="245" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">1</text>
+</svg>
+
+    <figcaption><strong>Figure 13</strong> - Practice: <code>CK = {a, bc, de}</code>. Singles 16+8+8, pairs 4+4+2, centre 1. <code>#SK = 23</code>.</figcaption>
+  </figure>
+  </details>
+</section>
+
+<section>
+  <h2>15. Try this: R(X, Y)</h2>
+  <p>Relation <code>R(X, Y)</code> has <code>D(X) = {Red, Blue, Green}</code> and <code>D(Y) = {Small, Large}</code>.</p>
+  <p>Find:</p>
+  <ol type="i">
+    <li>the maximum cardinality of R</li>
+    <li>the maximum number of instances of R</li>
+  </ol>
+  <p>Choose the correct pair:</p>
+  <p>
+    (A) 5 and 32 &nbsp;&nbsp;
+    (B) 6 and 36 &nbsp;&nbsp;
+    (C) 6 and 64 &nbsp;&nbsp;
+    (D) 6 and 12
+  </p>
+  <details class="sol-box"><summary>Show the step-by-step solution</summary>
+  <pre>Step 1 - number of values in each domain
+   |D(X)| = 3   (Red, Blue, Green)
+   |D(Y)| = 2   (Small, Large)
+
+Step 2 - maximum cardinality (maximum number of tuples)
+   Each row picks one X value and one Y value.
+   max tuples = |D(X)| × |D(Y)|
+              = 3 × 2
+              = 6
+
+   The 6 possible rows:
+   (Red, Small)    (Red, Large)
+   (Blue, Small)   (Blue, Large)
+   (Green, Small)  (Green, Large)
+
+Step 3 - maximum number of instances (tables)
+   Each of the 6 possible rows is either in the table or not.
+   That is 2 choices per row.
+   max instances = 2⁶
+                 = 64</pre>
+  <p>&rarr; <strong>Answer: (C) 6 and 64.</strong></p>
+  <p><strong>Traps:</strong></p>
+  <ul>
+    <li>5 comes from adding 3 + 2 instead of multiplying.</li>
+    <li>36 comes from computing 6² instead of 2⁶.</li>
+    <li>12 comes from multiplying 6 × 2 instead of raising 2 to the 6th power.</li>
+  </ul>
+  </details>
+</section>
+
+<section>
+  <h2>16. Pause and try</h2>
+
+  <p><strong>Question 1:</strong> in the Address table, is <code>(sname, State)</code> a super key?</p>
+  <p>
+    (A) Yes<br>
+    (B) No - Row 1 and Row 2 both have (MG Road, Jharkhand)<br>
+    (C) Only if State is unique<br>
+    (D) Only with Pincode
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B) No.</strong> Row 1 and Row 2 both have <code>(MG Road, Jharkhand)</code>. So <code>(sname, State)</code> is <strong>not</strong> a super key. <code>(sname, HNO)</code> is.</p>
+  </details>
+
+  <p><strong>Question 2:</strong> is <code>(rollNo, aadhar)</code> a candidate key in the Student identity table?</p>
+  <p>
+    (A) Yes<br>
+    (B) No - it is a super key but not minimal<br>
+    (C) Only if aadhar has no NULLs<br>
+    (D) Only if addr is included
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B) No.</strong> It is a super key, but not minimal - dropping <code>aadhar</code> leaves <code>rollNo</code>, which is still unique. So <code>aadhar</code> is extra baggage.</p>
+  </details>
+
+  <p><strong>Question 3:</strong> can a candidate key contain NULL? Can a primary key?</p>
+  <p>
+    (A) Candidate key: yes · Primary key: yes<br>
+    (B) Candidate key: yes · Primary key: no<br>
+    (C) Candidate key: no · Primary key: yes<br>
+    (D) Candidate key: no · Primary key: no
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B) Candidate key: yes · Primary key: no.</strong> A candidate key may contain NULL (e.g. <code>aadhar</code> and <code>passport</code>). A primary key is <code>CK + NOT NULL</code>, so it cannot.</p>
+  </details>
+
+  <p><strong>Question 4:</strong> how many candidate keys are possible at the same time for <code>n = 4</code>?</p>
+  <p>
+    (A) 4<br>
+    (B) 6<br>
+    (C) 16<br>
+    (D) 1
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B) 6.</strong> <code>⌊4/2⌋ = 2</code>, so <code>4C2 = 6</code> - all six 2-attribute pairs can be candidate keys simultaneously.</p>
+  </details>
+
+  <p><strong>Question 5:</strong> for <code>n = 3</code>, what is the maximum number of super keys?</p>
+  <p>
+    (A) 7<br>
+    (B) 8<br>
+    (C) 3<br>
+    (D) 6
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(A) 7.</strong> <code>2³ − 1 = 8 − 1 = 7</code>.</p>
+  </details>
+
+  <p><strong>Question 6:</strong> why do we add the centre back in inclusion–exclusion?</p>
+  <p>
+    (A) Because the centre is the largest set<br>
+    (B) Because centre items are counted 3 times and subtracted 3 times → 0, so add once<br>
+    (C) Because the centre is always a candidate key<br>
+    (D) Because the centre has the smallest size
+  </p>
+  <details class="sol-box"><summary>Show the answer</summary>
+  <p><strong>(B).</strong> Centre items are counted 3 times when we add all three circles, then subtracted 3 times when we subtract the three pairs - so they are counted 0 times. Adding the centre once brings each back to a count of exactly 1.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>A <strong>key</strong> is a set of attributes that uniquely identifies a tuple.</li>
+    <li><strong>Super key (SK)</strong>: any set of attributes that uniquely identifies rows. Superset rule: adding attributes keeps it an SK.</li>
+    <li><strong>Candidate key (CK)</strong>: a <strong>minimal</strong> super key - drop any attribute and uniqueness is lost.</li>
+    <li><strong>Primary key (PK)</strong> = <strong>CK + NOT NULL</strong>; only one per relation; every attribute of a composite PK must be NOT NULL.</li>
+    <li><strong>Alternate keys</strong> = the remaining candidate keys.</li>
+    <li>A tuple can <strong>never be entirely NULL</strong>.</li>
+    <li>No candidate key can be a subset of another candidate key.</li>
+    <li>Maximum super keys = <strong>2ⁿ − 1</strong>. Maximum candidate keys simultaneously = <strong>nC⌊n/2⌋</strong>.</li>
+    <li>Counting super keys: <strong>Inclusion–Exclusion</strong> - add singles, subtract pairs, add the centre.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Relation <code>R(a, b, c, d)</code> has <code>CK = {a, bc}</code>. Find <code>#SK</code>.<br>
+     (b) Relation <code>R(a, b, c, d, e, f)</code> with <code>n = 6</code>. What is the maximum number of super keys? What is the maximum number of candidate keys simultaneously?<br>
+     (c) In <code>R(a, b, c, d, e)</code>, if <code>ab</code> is a candidate key, can <code>abc</code> be a candidate key? Explain.</p>
+  <details class="sol-box"><summary>Check your answers</summary>
+  <pre>(a) R(a,b,c,d), CK = {a, bc}
+    a : fix a    → free b,c,d = 3  →  2³ = 8
+    bc: fix b,c  → free a,d   = 2  →  2² = 4
+    overlap abc  → free d     = 1  →  2¹ = 2
+    #SK = 8 + 4 − 2 = 10
+
+(b) n = 6
+    max SK = 2⁶ − 1 = 63
+    max CK = 6C⌊6/2⌋ = 6C3 = 20
+
+(c) No. ab is already a candidate key, so abc is a superset with extra
+    baggage → abc is a super key, not a candidate key.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "A key is:",
+      options: ["A set of one or more attributes that uniquely identifies a tuple", "A single row", "A type of table"], answer: 1 },
+    { q: "A super key is:",
+      options: ["Any set of attributes that uniquely identifies every row", "A minimal key", "Always a single column"], answer: 1 },
+    { q: "A candidate key is:",
+      options: ["A minimal super key", "Any super key", "A super key with NULL values"], answer: 1 },
+    { q: "A primary key is:",
+      options: ["The candidate key chosen as the main identifier, never NULL", "Any candidate key", "Always a composite key"], answer: 1 },
+    { q: "Alternate keys are:",
+      options: ["Candidate keys not chosen as the primary key", "Keys with NULL values", "The primary key and its subsets"], answer: 1 },
+    { q: "In the Address table, is HNO alone a super key?",
+      options: ["No - HNO = 12 appears twice", "Yes", "Only if HNO is numeric"], answer: 1 },
+    { q: "In the Address table, is sname alone a super key?",
+      options: ["No - MG Road appears twice", "Yes", "Only if sname is unique"], answer: 1 },
+    { q: "In the Address table, is (sname, HNO) a super key?",
+      options: ["Yes - every row has a different pair", "No", "Only if State is included"], answer: 1 },
+    { q: "If S is a super key, then a superset of S is:",
+      options: ["Also a super key", "Never a super key", "Only a super key if the extra column is unique"], answer: 1 },
+    { q: "Every relation has at least one super key:",
+      options: ["True - the set of all attributes", "False", "Only if it has a primary key"], answer: 1 },
+    { q: "The formal rule for a candidate key is:",
+      options: ["Dropping any attribute makes it no longer a super key", "It must be a single column", "It must be NOT NULL"], answer: 1 },
+    { q: "Can a relation have multiple candidate keys?",
+      options: ["Yes", "No", "Only one"], answer: 1 },
+    { q: "Can a candidate key contain NULL values?",
+      options: ["Yes", "No", "Only in the primary key"], answer: 1 },
+    { q: "In the Student identity table, is (rollNo, addr) a candidate key?",
+      options: ["No - it is a super key but not minimal", "Yes", "Only if addr is unique"], answer: 1 },
+    { q: "Which columns are candidate keys in the Student identity table?",
+      options: ["rollNo, aadhar, passport", "Only rollNo", "rollNo and addr"], answer: 1 },
+    { q: "Can passport be the primary key?",
+      options: ["No - it contains NULL values", "Yes", "Only if it is unique"], answer: 1 },
+    { q: "Can aadhar be the primary key?",
+      options: ["No - row 2 has NULL", "Yes", "Only with rollNo"], answer: 1 },
+    { q: "Can rollNo be the primary key?",
+      options: ["Yes - it is a candidate key with no NULLs", "No", "Only with addr"], answer: 1 },
+    { q: "PK equals:",
+      options: ["CK + NOT NULL", "CK only", "SK only"], answer: 1 },
+    { q: "How many primary keys can a relation have?",
+      options: ["One", "Two", "As many as candidate keys"], answer: 1 },
+    { q: "In a composite primary key, how many attributes can be NULL?",
+      options: ["Zero - none", "One", "Any"], answer: 1 },
+    { q: "A simple candidate key is:",
+      options: ["A single-attribute candidate key", "A multi-attribute candidate key", "A super key with NULLs"], answer: 1 },
+    { q: "A composite candidate key is:",
+      options: ["A multi-attribute candidate key", "A single-attribute key", "A primary key"], answer: 1 },
+    { q: "Can an entire tuple be NULL?",
+      options: ["No - the primary key must be NOT NULL", "Yes", "Only in some tables"], answer: 1 },
+    { q: "A row with rollNo = 101, name = NULL, phone = NULL is:",
+      options: ["Allowed - non-key attributes may be NULL", "Not allowed", "Only allowed if rollNo is not a key"], answer: 1 },
+    { q: "A row with rollNo = NULL, name = NULL, phone = NULL is:",
+      options: ["Not allowed - the primary key cannot be NULL", "Allowed", "Allowed if no key is declared"], answer: 1 },
+    { q: "No candidate key can be:",
+      options: ["A subset of another candidate key", "A single attribute", "A composite attribute"], answer: 1 },
+    { q: "Is {a, bc} a possible set of all candidate keys?",
+      options: ["Yes", "No - bc is a subset of a", "No - empty"], answer: 1 },
+    { q: "Is { } a possible set of all candidate keys?",
+      options: ["No - every relation must have at least one key", "Yes", "Only for an empty relation"], answer: 1 },
+    { q: "Is {a, ab, bc} a valid set of all candidate keys?",
+      options: ["No - a is a subset of ab", "Yes", "Only if a is not unique"], answer: 1 },
+    { q: "Is {ab, bc} a valid set of all candidate keys?",
+      options: ["Yes - neither contains the other", "No", "Only if a is also included"], answer: 1 },
+    { q: "If abcde is a candidate key in R(a,b,c,d,e), max CK is:",
+      options: ["1", "2", "5"], answer: 1 },
+    { q: "If abcde is a candidate key in R(a,b,c,d,e), max SK is:",
+      options: ["1", "5", "31"], answer: 1 },
+    { q: "Maximum number of super keys for n attributes:",
+      options: ["2ⁿ − 1", "2ⁿ", "n!"], answer: 1 },
+    { q: "For R(a,b,c,d,e), maximum super keys =",
+      options: ["31", "32", "10"], answer: 1 },
+    { q: "The bit string 00000 in the bit method represents:",
+      options: ["The empty set - not a super key, so subtract 1", "The full set", "The primary key"], answer: 1 },
+    { q: "Maximum number of candidate keys simultaneously for n attributes:",
+      options: ["nC⌊n/2⌋", "2ⁿ − 1", "n"], answer: 1 },
+    { q: "For n = 5, maximum simultaneous candidate keys =",
+      options: ["10", "5", "31"], answer: 1 },
+    { q: "For n = 3, maximum simultaneous candidate keys =",
+      options: ["3", "1", "6"], answer: 1 },
+    { q: "For n = 4, maximum simultaneous candidate keys =",
+      options: ["6", "4", "16"], answer: 1 },
+    { q: "Inclusion–exclusion for two sets:",
+      options: ["|A∪B| = |A| + |B| − |A∩B|", "|A∪B| = |A| + |B|", "|A∪B| = |A| − |B|"], answer: 1 },
+    { q: "10 play Cricket, 8 play Football, 3 play both. Total unique =",
+      options: ["15", "18", "21"], answer: 1 },
+    { q: "CK = {a, bc} on R(a,b,c,d,e). The overlap term is:",
+      options: ["2² = 4", "2³ = 8", "2⁴ = 16"], answer: 1 },
+    { q: "CK = {a, bc} on R(a,b,c,d,e). #SK =",
+      options: ["20", "24", "12"], answer: 1 },
+    { q: "CK = {ab, bc, cd} on R(a,b,c,d,e). Singles total =",
+      options: ["24", "8", "16"], answer: 1 },
+    { q: "CK = {ab, bc, cd} on R(a,b,c,d,e). Pairs total =",
+      options: ["10", "4", "24"], answer: 1 },
+    { q: "CK = {ab, bc, cd} on R(a,b,c,d,e). #SK =",
+      options: ["16", "24", "10"], answer: 1 },
+    { q: "CK = {a, bc, de} on R(a,b,c,d,e). #SK =",
+      options: ["23", "32", "10"], answer: 1 },
+    { q: "Why add the centre back in inclusion–exclusion?",
+      options: ["Centre items are counted 3 times and subtracted 3 times → 0, so add once", "Because the centre is the largest set", "Because the centre is a candidate key"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
