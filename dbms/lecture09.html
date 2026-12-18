@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 9 Prime and Non-Prime Attributes, Full vs Partial Functional Dependencies</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 9: Prime and Non-Prime Attributes, Full vs. Partial Functional Dependencies</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In Lectures 7 and 8 we learned how to shrink a messy set of functional dependencies into a clean minimal cover. That skill is what we will lean on from now on, because the next topic - normal forms - needs us to ask two very specific questions about every dependency in a table.</p>
+  <p>The first question is: <strong>which columns are special?</strong> Some columns are part of a candidate key and some are not, and the whole theory of normalisation treats those two groups differently. The second question is: <strong>is this dependency doing real work?</strong> Sometimes a dependency needs every attribute on its left-hand side, and sometimes it is only pretending to, because a smaller piece of the left side was already enough.</p>
+  <ul>
+    <li><strong>Prime and Non-Prime attributes</strong> - the two buckets every attribute falls into, and how to sort them</li>
+    <li><strong>Worked examples</strong> - finding candidate keys and then reading off the prime attributes, including the tricky circular case</li>
+    <li><strong>The GATE 2014 trap</strong> - why "some candidate key" is the right phrase and "all candidate keys" is wrong</li>
+    <li><strong>Full vs. Partial functional dependencies</strong> - the definition, the intuition, and the closure test that lets you check any dependency quickly</li>
+    <li><strong>A 5-mark practice question</strong> - a large FD set where we decide whether <code>ABC &rarr; GH</code> is full or partial</li>
+  </ul>
+  <p>None of this is new machinery. It is all built from candidate keys, closures and the extraneous-attribute test you already know. We are just pointing that machinery at a new question.</p>
+</section>
+
+<section>
+  <h2>1. Prime and Non-Prime Attributes</h2>
+  <p>Before we can talk about 2NF, 3NF or BCNF, we need one simple classification of every column in a relation. Every attribute is either <strong>prime</strong> or <strong>non-prime</strong>, and there is no third option.</p>
+  <ul>
+    <li><strong>Prime attribute:</strong> an attribute that is part of <strong>at least one</strong> candidate key of <code>R</code>.</li>
+    <li><strong>Non-prime attribute:</strong> an attribute that is <strong>not</strong> part of <strong>any</strong> candidate key of <code>R</code>.</li>
+  </ul>
+  <p>Read that first definition very carefully, because the words "at least one" matter enormously. A prime attribute does <em>not</em> have to appear in every candidate key. If it shows up in even a single candidate key, it earns the prime title and stays prime forever.</p>
+
+  <h3>Vocabulary you will see in exams</h3>
+  <ul>
+    <li><strong>Prime attribute &equiv; Key attribute.</strong> The two terms mean exactly the same thing.</li>
+    <li><strong>Non-Prime attribute &equiv; Non-Key attribute.</strong> Again, exactly the same thing.</li>
+    <li>When a question says <strong>"key"</strong>, it always means <strong>candidate key</strong> - never primary key, never superkey. Keep that in mind, because the wording is often the whole trick.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 200" role="img" aria-label="Two step workflow for classifying attributes: find all candidate keys, then collect every attribute inside them" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">How to classify every attribute (always in this order)</text>
+
+      <rect x="30" y="55" width="240" height="110" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="150" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Step 1</text>
+      <text x="150" y="106" text-anchor="middle" font-size="13" fill="#000">Find every candidate key</text>
+      <text x="150" y="128" text-anchor="middle" font-size="13" fill="#000">using closures and FDs</text>
+      <text x="150" y="150" text-anchor="middle" font-size="12" fill="#000">(keep only the minimal ones)</text>
+
+      <line x1="275" y1="110" x2="320" y2="110" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="325" y="55" width="250" height="110" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Step 2</text>
+      <text x="450" y="106" text-anchor="middle" font-size="13" fill="#000">Union the attributes that</text>
+      <text x="450" y="128" text-anchor="middle" font-size="13" fill="#000">appear inside those keys</text>
+      <text x="450" y="150" text-anchor="middle" font-size="12" fill="#000">(any single key is enough)</text>
+
+      <line x1="580" y1="110" x2="625" y2="110" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="630" y="55" width="240" height="110" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="750" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">The Result</text>
+      <text x="750" y="106" text-anchor="middle" font-size="13" fill="#000">Prime = that union</text>
+      <text x="750" y="128" text-anchor="middle" font-size="13" fill="#000">Non-prime = everything else</text>
+      <text x="750" y="150" text-anchor="middle" font-size="12" fill="#000">(could be empty)</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - Classifying attributes is a two-step job. First find the candidate keys, then read off the prime attributes from them. Never try to guess prime attributes before you know the keys.</figcaption>
+  </figure>
+
+  <h3>Question 1</h3>
+  <p>In the relation <code>R(A, B, C, D, E, F)</code> the candidate keys are <code>AB</code> and <code>ACD</code>. List the prime attributes and the non-prime attributes.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <ul>
+      <li>Go through the keys <code>AB</code> and <code>ACD</code> and collect every letter that appears inside them.</li>
+      <li><code>A</code> appears in both keys, so it is prime.</li>
+      <li><code>B</code> appears in <code>AB</code>, so it is prime - even though it does not appear in <code>ACD</code>. One key is enough.</li>
+      <li><code>C</code> and <code>D</code> appear in <code>ACD</code>, so they are prime.</li>
+      <li>The letters left over are <code>E</code> and <code>F</code>. They appear in neither key, so they are non-prime.</li>
+    </ul>
+    <pre>Prime attribute     = { A, B, C, D }
+Non-prime attribute = { E, F }</pre>
+    <p>This is the standard first example. The important habit is the union step: you gather letters from <em>all</em> the keys, not just the first one.</p>
+  </details>
+</section>
+
+<section>
+  <h2>2. Finding Prime Attributes From an FD Set</h2>
+  <p>In real exam questions you are not handed the candidate keys - you are given a set of functional dependencies and you have to find the keys yourself first. Here is the routine that works every time.</p>
+  <ol>
+    <li><strong>Look at the right-hand sides.</strong> Any attribute that never appears on the right of any arrow can never be produced by other attributes, so it must be part of <strong>every</strong> candidate key. This gives you a starting point immediately.</li>
+    <li><strong>Start with that core set and add attributes one at a time.</strong> Compute the closure each time until you reach the whole relation.</li>
+    <li><strong>Throw away any superkey that contains another one.</strong> Whatever survives is your set of candidate keys - the minimal superkeys.</li>
+    <li><strong>Union all the candidate keys</strong> to get the prime attributes; everything else is non-prime.</li>
+  </ol>
+  <p>Step 1 is a huge shortcut. If an attribute never shows up on the right of an arrow, no chain of rules can ever derive it, so it has to be given to you on the left side of your key. Attributes like that are called "not on any RHS" and they are the skeleton of every candidate key.</p>
+
+  <h3>Question 2</h3>
+  <p>The relation <code>R(A, B, C)</code> has <code>F = { A &rarr; B, B &rarr; C }</code>. Find the candidate keys and classify every attribute.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - who is never on the right?</strong> The right-hand sides are <code>B</code> and <code>C</code>. The attribute <code>A</code> never appears there, so <code>A</code> must be part of every candidate key.</p>
+    <p><strong>Step 2 - test <code>A</code> alone.</strong></p>
+    <pre>A+ = {A}          (start)
+   = {A, B}       (using A -> B)
+   = {A, B, C}   (using B -> C)</pre>
+    <p><code>A+</code> is the whole relation, and <code>A</code> is a single attribute so there is nothing smaller to try. Therefore <code>CK = {A}</code>.</p>
+    <pre>Prime attribute     = { A }
+Non-prime attribute = { B, C }</pre>
+    <p>Notice that <code>B</code> and <code>C</code> are still non-prime even though <code>B</code> determines <code>C</code>. Being able to determine something is not the same as being part of a key.</p>
+  </details>
+
+  <h3>Question 3 - the circular case</h3>
+  <p>The relation <code>R(ABC)</code> has <code>F = { A &rarr; B, B &rarr; C, C &rarr; A }</code>. Find the candidate keys, the prime attributes and the non-prime attributes.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Here every attribute appears on a right-hand side, so the "not on any RHS" shortcut gives us nothing. That is fine - we simply test each single attribute.</p>
+    <pre>A+ = {A, B, C}
+B+ = {B, C, A}
+C+ = {C, A, B}</pre>
+    <p>Every single attribute unlocks the whole relation. Each of them is therefore a superkey, and each is minimal because a one-attribute key has nothing smaller inside it.</p>
+    <pre>CK = { A, B, C }
+
+Prime attribute     = { A, B, C }
+Non-prime attribute = &phi;   (the empty set)</pre>
+    <p>This is a nice example to remember. When the attributes form a cycle of dependencies like this, everybody ends up prime and the set of non-prime attributes is empty. We will come back to this in a moment, because it has a direct consequence for 2NF.</p>
+  </details>
+
+  <h3>Question 4 - a slightly bigger one</h3>
+  <p>Determine all the keys, the prime attributes and the non-prime attributes for the relation <code>T(P, Q, R, S)</code> with <code>F = { PQ &rarr; R, R &rarr; S, S &rarr; Q }</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - who is never on the right?</strong> The right-hand sides are <code>R</code>, <code>S</code> and <code>Q</code>. The attribute <code>P</code> never appears there, so <code>P</code> belongs to every candidate key.</p>
+    <p><strong>Step 2 - is <code>P</code> enough on its own?</strong></p>
+    <pre>P+ = {P}     (no rule has P alone on its left side)</pre>
+    <p>No, so we have to add one more attribute. There are only three candidates: <code>Q</code>, <code>R</code> and <code>S</code>.</p>
+    <pre>PQ+ = {P, Q}      start
+    = {P, Q, R}   using PQ -> R
+    = {P, Q, R, S} using R -> S      full table!
+
+PR+ = {P, R}      start
+    = {P, R, S}   using R -> S
+    = {P, R, S, Q} using S -> Q      full table!
+
+PS+ = {P, S}      start
+    = {P, S, Q}   using S -> Q
+    = {P, S, Q, R} using PQ -> R     full table!</pre>
+    <p>All three pairs reach the entire relation, and all three are minimal because <code>P</code> alone does not. So:</p>
+    <pre>CK = { PQ, PR, PS }
+
+Prime attribute     = { P, Q, R, S }
+Non-prime attribute = &phi;</pre>
+    <p>Once again every attribute is prime and the non-prime set is empty. Notice how the union step works: <code>Q</code> comes from <code>PQ</code>, <code>R</code> from <code>PR</code>, <code>S</code> from <code>PS</code>, and <code>P</code> from all three. Collect everything and you get all four attributes.</p>
+  </details>
+</section>
+
+<section>
+  <h2>3. The Exam Trap: "Some" vs. "All"</h2>
+  <p>This idea has been tested directly, and the wording of the options is the whole point of the question. Take a look at this past GATE question.</p>
+
+  <h3>Question 5 - GATE 2014, Set 3</h3>
+  <p>A <em>prime attribute</em> of a relation scheme <code>R</code> is an attribute that appears:</p>
+  <ol type="A">
+    <li>in <em>all</em> candidate keys of <code>R</code></li>
+    <li>in <em>some</em> candidate key of <code>R</code></li>
+    <li>in a foreign key of <code>R</code></li>
+    <li>only in the primary key of <code>R</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The answer is B.</strong></p>
+    <p>The word "some" in mathematics means "at least one". A prime attribute needs to appear in at least one candidate key - it does not need to appear in every one of them. That is exactly the definition we have been using.</p>
+    <p>Option A is the classic trap. It sounds stronger and more impressive, but it is simply false. Look back at Question 1: <code>B</code> is prime because it appears in <code>AB</code>, yet it does not appear in <code>ACD</code> at all. If option A were the definition, <code>B</code> would not be prime, which contradicts the standard definition.</p>
+    <p>Option C is wrong because foreign keys have nothing to do with candidate keys. Option D is wrong because a relation can have several candidate keys, and a prime attribute only needs to be in one of them - it might not be the chosen primary key.</p>
+    <pre>Prime attribute = an attribute that is part of SOME candidate key.</pre>
+  </details>
+</section>
+
+<section>
+  <h2>4. Full vs. Partial Functional Dependencies</h2>
+  <p>Now for the second question: is a given dependency doing real work? This distinction is the heart of 2NF, so it is worth getting comfortable with it now.</p>
+
+  <h3>The formal definitions</h3>
+  <ul>
+    <li><strong>Full functional dependency:</strong> a dependency <code>X &rarr; Y</code> is <em>full</em> if no proper subset <code>Z &subset; X</code> determines <code>Y</code>. In symbols: for every proper subset <code>Z</code> of <code>X</code>, <code>Z &#x219B; Y</code>.</li>
+    <li><strong>Partial functional dependency:</strong> a dependency <code>X &rarr; Y</code> is <em>partial</em> if there is some proper subset <code>Z &subset; X</code> with <code>Z &rarr; Y</code>.</li>
+  </ul>
+  <p>Elmasri and Navathe put it like this: a dependency <code>X &rarr; Y</code> is full if removing any attribute <code>A</code> from <code>X</code> breaks the dependency - that is, <code>(X - {A})</code> no longer determines <code>Y</code>. It is partial if some attribute <code>A</code> can be removed and the dependency still holds.</p>
+
+  <h3>The intuition, in plain English</h3>
+  <p>Think of <code>X &rarr; Y</code> as a team effort, where the team on the left works together to produce the answer on the right.</p>
+  <ul>
+    <li><strong>Full dependency:</strong> every single member of the team is genuinely needed. Kick anyone out, and the team can no longer produce <code>Y</code>.</li>
+    <li><strong>Partial dependency:</strong> there is a free-rider. Some smaller group inside the team can already produce <code>Y</code> all by itself, so at least one member is just standing there taking up space.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 230" role="img" aria-label="Full functional dependency versus partial functional dependency" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Full vs. Partial: does a smaller piece of the left side already do the job?</text>
+
+      <!-- Left panel: FULL -->
+      <rect x="30" y="50" width="390" height="160" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="225" y="78" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">FULL dependency</text>
+      <text x="225" y="104" text-anchor="middle" font-size="13" fill="#000">X &rarr; Y and NO proper subset</text>
+      <text x="225" y="126" text-anchor="middle" font-size="13" fill="#000">of X can produce Y</text>
+      <rect x="90" y="142" width="270" height="46" rx="6" fill="#fff" stroke="#000" stroke-width="1"/>
+      <text x="225" y="160" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">example:  B &rarr; C</text>
+      <text x="225" y="178" text-anchor="middle" font-size="12" fill="#000">(single attribute on the left)</text>
+
+      <!-- Right panel: PARTIAL -->
+      <rect x="480" y="50" width="390" height="160" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="675" y="78" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">PARTIAL dependency</text>
+      <text x="675" y="104" text-anchor="middle" font-size="13" fill="#000">X &rarr; Y but SOME proper subset</text>
+      <text x="675" y="126" text-anchor="middle" font-size="13" fill="#000">of X already produces Y</text>
+      <rect x="540" y="142" width="270" height="46" rx="6" fill="#fff" stroke="#000" stroke-width="1"/>
+      <text x="675" y="160" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">example:  AB &rarr; C</text>
+      <text x="675" y="178" text-anchor="middle" font-size="12" fill="#000">(when B &rarr; C already holds)</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The two cases side by side. On the left, the whole left-hand side is required. On the right, a smaller part of the left-hand side is already enough, so the remaining attributes are dead weight.</figcaption>
+  </figure>
+
+  <h3>Question 6 - a quick warm-up</h3>
+  <p>The relation <code>R(A, B, C)</code> has <code>F = { AB &rarr; C, B &rarr; C }</code>. Classify each of the two dependencies as full or partial.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <ul>
+      <li><strong><code>AB &rarr; C</code> is a partial dependency.</strong> The proper subsets of <code>AB</code> are <code>A</code> and <code>B</code>. The rule <code>B &rarr; C</code> is in <code>F</code>, so <code>B</code> - a proper subset of <code>AB</code> - already determines <code>C</code>. That is the definition of partial.</li>
+      <li><strong><code>B &rarr; C</code> is a full dependency.</strong> <code>B</code> is a single attribute, so it has no non-empty proper subsets to test. There is nothing that could be removed, so the dependency is full by default.</li>
+    </ul>
+    <pre>AB -> C   :  partial  (because B -> C)
+B  -> C   :  full     (single attribute on the left)</pre>
+    <p><strong>Rule of thumb:</strong> any dependency with just <em>one</em> attribute on the left-hand side is automatically a full dependency. You only ever need to do work when the left-hand side has two or more attributes.</p>
+  </details>
+</section>
+
+<section>
+  <h2>5. How to Test a Multi-Attribute Left Side</h2>
+  <p>The general procedure for testing whether <code>X &rarr; Y</code> is partial is very simple, and it reuses the closure tool you already have.</p>
+  <ol>
+    <li>List every proper subset <code>Z</code> of <code>X</code>. (You only need to check the maximal ones - the ones you get by removing exactly one attribute - because a subset of a subset cannot do more than the subset itself.)</li>
+    <li>For each <code>Z</code>, compute <code>Z+</code> using the full set <code>F</code>.</li>
+    <li>If any closure contains <code>Y</code>, then <code>Z &rarr; Y</code> holds, so <code>X &rarr; Y</code> is <strong>partial</strong>.</li>
+    <li>If no closure contains <code>Y</code>, then <code>X &rarr; Y</code> is <strong>full</strong>.</li>
+  </ol>
+  <p>Notice that this is exactly the same test as checking for an extraneous left-hand-side attribute in a minimal cover. In fact, a partial dependency <em>is</em> a dependency with an extraneous left-hand-side attribute. Same idea, different name - and it is worth remembering that connection because it saves you from learning two separate procedures.</p>
+
+  <h3>Question 7</h3>
+  <p>The relation <code>R(A, B, C, D, E)</code> has <code>F = { CD &rarr; E, D &rarr; A, A &rarr; E }</code>. Is <code>CD &rarr; E</code> a partial dependency?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The left-hand side is <code>CD</code>, so the proper subsets we need to test are <code>C</code> and <code>D</code>.</p>
+    <pre>C+ = {C}                      no rule fires from C alone
+D+ = {D}                       start
+   = {D, A}                    using D -> A
+   = {D, A, E}                 using A -> E</pre>
+    <p><code>C+</code> does not contain <code>E</code>, so removing <code>D</code> would break the dependency. But <code>D+</code> <em>does</em> contain <code>E</code>, which means <code>D &rarr; E</code> holds on its own.</p>
+    <p>Since <code>D</code> is a proper subset of <code>CD</code> and <code>D &rarr; E</code>, we conclude:</p>
+    <pre>CD -> E  is a PARTIAL dependency   (C is dead weight)</pre>
+    <p>The chain of reasoning is nice here: <code>D</code> gives <code>A</code>, and <code>A</code> gives <code>E</code>, so <code>D</code> gives <code>E</code> - no need for <code>C</code> at all.</p>
+  </details>
+</section>
+
+<section>
+  <h2>6. A 5-Mark Practice Question</h2>
+  <p>This is the kind of question you get in a mid-term or an assignment: a large FD set, and one dependency to classify. The size is intimidating but the method is identical.</p>
+
+  <h3>Question 8</h3>
+  <p>Consider the relation <code>R = (A, B, C, D, E, F, G, H, I, J)</code> with the functional dependency set</p>
+  <pre>FD = { A &rarr; BC,  AD &rarr; E,  B &rarr; F,  F &rarr; GH,  D &rarr; IJ }</pre>
+  <p>Is <code>ABC &rarr; GH</code> a partial or a full functional dependency? <strong>[5 marks]</strong></p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The left-hand side is <code>ABC</code>, so the proper subsets to test are <code>A</code>, <code>B</code>, <code>C</code>, <code>AB</code>, <code>AC</code> and <code>BC</code>. Start with the smallest one - it is usually the one that pays off.</p>
+    <pre>A+ = {A}                 start
+   = {A, B, C}           using A -> BC
+   = {A, B, C, F}        using B -> F
+   = {A, B, C, F, G, H}  using F -> GH</pre>
+    <p>Look at what we got: <code>A+</code> contains both <code>G</code> and <code>H</code>. That means <code>A &rarr; GH</code> holds all by itself, without any help from <code>B</code> or <code>C</code>.</p>
+    <p>Since <code>A</code> is a proper subset of <code>ABC</code>, and <code>A</code> alone determines <code>GH</code>, the dependency <code>ABC &rarr; GH</code> is <strong>partial</strong>. The attributes <code>B</code> and <code>C</code> are doing nothing here.</p>
+    <pre>ABC -> GH  is a PARTIAL dependency, because A -> GH.</pre>
+    <p>We did not have to test the other subsets. Finding one proper subset that works is enough to prove partiality - the definition only asks for "some" proper subset.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 160" role="img" aria-label="Closure walk for A plus in the ABC to GH question" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The closure walk for A&#8314; in Question 8</text>
+
+      <rect x="20" y="75" width="100" height="60" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="70" y="110" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">{A}</text>
+
+      <line x1="125" y1="105" x2="170" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="147" y="95" text-anchor="middle" font-size="11" font-family="monospace" fill="#000">A&rarr;BC</text>
+
+      <rect x="175" y="75" width="150" height="60" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="250" y="110" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">{A, B, C}</text>
+
+      <line x1="330" y1="105" x2="375" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="352" y="95" text-anchor="middle" font-size="11" font-family="monospace" fill="#000">B&rarr;F</text>
+
+      <rect x="380" y="75" width="190" height="60" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="475" y="110" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">{A, B, C, F}</text>
+
+      <line x1="575" y1="105" x2="620" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="597" y="95" text-anchor="middle" font-size="11" font-family="monospace" fill="#000">F&rarr;GH</text>
+
+      <rect x="625" y="75" width="250" height="60" rx="6" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="750" y="110" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">{A, B, C, F, G, H}</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Starting from <code>A</code> alone, the rules fire one after another until <code>G</code> and <code>H</code> both appear. Once they appear, <code>A &rarr; GH</code> is proven and the dependency <code>ABC &rarr; GH</code> is partial.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>7. Why We Care: This Is Exactly What 2NF Needs</h2>
+  <p>It is worth pausing to see where all this is heading, because otherwise prime attributes and partial dependencies feel like random definitions.</p>
+  <p>A relation is in <strong>Second Normal Form (2NF)</strong> if no non-prime attribute is partially dependent on any candidate key. That definition is made entirely out of the two pieces we just built:</p>
+  <ul>
+    <li>It talks about <strong>non-prime attributes</strong> - so you need the classification from Section 1.</li>
+    <li>It talks about <strong>partial dependencies</strong> - so you need the full/partial distinction from Section 4.</li>
+    <li>It talks about <strong>candidate keys</strong> - so you need the key-finding routine from Section 2.</li>
+  </ul>
+  <p>There is one neat consequence that falls out immediately. If the set of non-prime attributes is empty - like in Questions 3 and 4, where every attribute was prime - then the relation is automatically in 2NF, because there is no non-prime attribute that could be partially dependent on anything. A condition about non-prime attributes is vacuously true when there are none.</p>
+  <p>That is a useful shortcut in exams, and it is also a good sanity check: if a question asks "is this relation in 2NF?" and you find that every attribute is prime, you can stop right there and say yes.</p>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>Prime attribute:</strong> an attribute that is part of at least one candidate key. <strong>Non-prime:</strong> not part of any candidate key.</li>
+    <li><strong>"Some" means "at least one".</strong> A prime attribute does not need to be in every candidate key (GATE 2014 Set 3, option B).</li>
+    <li><strong>Vocabulary:</strong> prime = key attribute; non-prime = non-key attribute; and "key" in a question always means candidate key.</li>
+    <li><strong>How to classify:</strong> find all candidate keys first, then union all the attributes that appear inside them. Anything not in that union is non-prime.</li>
+    <li><strong>Shortcut:</strong> any attribute that never appears on the right-hand side of any FD must be part of every candidate key.</li>
+    <li><strong>Full FD:</strong> <code>X &rarr; Y</code> where no proper subset of <code>X</code> determines <code>Y</code>. <strong>Partial FD:</strong> some proper subset of <code>X</code> already determines <code>Y</code>.</li>
+    <li><strong>Single-attribute LHS is always full.</strong> You only test partiality when the left side has two or more attributes.</li>
+    <li><strong>The test:</strong> compute the closures of the proper subsets of <code>X</code>. If any one of them contains <code>Y</code>, the dependency is partial.</li>
+    <li><strong>Connection to minimal cover:</strong> a partial dependency is the same thing as a dependency with an extraneous left-hand-side attribute. Same test, different name.</li>
+    <li><strong>Connection to 2NF:</strong> a relation is in 2NF if no non-prime attribute is partially dependent on a candidate key. If there are no non-prime attributes, 2NF holds automatically.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) For <code>R(A, B, C, D)</code> with <code>F = { AB &rarr; C, C &rarr; D, D &rarr; A }</code>, find all candidate keys, then list the prime and non-prime attributes.<br>
+     (b) In the same relation, is <code>AB &rarr; C</code> full or partial? Justify your answer with a closure computation.<br>
+     (c) For <code>R(X, Y, Z, W)</code> with <code>F = { X &rarr; Y, Y &rarr; Z, Z &rarr; W }</code>, find the candidate keys and classify each attribute. Then decide whether <code>X &rarr; Z</code> is a full dependency.<br>
+     (d) In your own words, explain why the phrase "appears in all candidate keys" is the wrong definition of a prime attribute.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) RHS of the FDs are C, D, A. The attribute B never appears on a
+    right-hand side, so B is in every candidate key.
+    B+ = {B}                        not enough
+    BA+ = {A, B}                    using AB -> C gives C
+        = {A, B, C}                 using C -> D gives D
+        = {A, B, C, D}              full table
+    BC+ = {B, C}                    using C -> D gives D
+        = {B, C, D}                 using D -> A gives A
+        = {B, C, D, A}              full table
+    BD+ = {B, D}                    using D -> A gives A
+        = {B, D, A}                 using AB -> C gives C
+        = {B, D, A, C}              full table
+    So CK = { AB, BC, BD }.
+    Prime attribute     = { A, B, C, D }
+    Non-prime attribute = empty set
+
+(b) AB -> C. Proper subsets of AB are A and B.
+    A+ = {A}          no rule fires from A alone
+    B+ = {B}          no rule fires from B alone
+    Neither reaches C, so AB -> C is a FULL dependency.
+
+(c) RHS are Y, Z, W, so X is in every candidate key.
+    X+ = {X} then X -> Y gives Y, Y -> Z gives Z, Z -> W gives W.
+    X+ = {X, Y, Z, W}.  CK = { X }.
+    Prime attribute     = { X }
+    Non-prime attribute = { Y, Z, W }
+    X -> Z has a single attribute on the left, so it is always FULL.
+    (Also check: X alone reaches Z, and there is nothing smaller than X.)
+
+(d) Because "all candidate keys" is far too strong. An attribute only
+    needs to be in ONE candidate key to be prime. For example, in
+    R(ABCDEF) with CK = {AB, ACD}, the attribute B is prime because it
+    is in AB, even though it is not in ACD. Using "all" would wrongly
+    classify B as non-prime.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What is a prime attribute?",
+      options: ["An attribute that is part of at least one candidate key", "An attribute that is part of every candidate key", "An attribute that is never part of a key"], answer: 1 },
+    { q: "What is a non-prime attribute?",
+      options: ["An attribute that is not part of any candidate key", "An attribute that is not part of the primary key only", "An attribute that has no functional dependencies"], answer: 1 },
+    { q: "In R(ABCDEF) with CK = {AB, ACD}, which attributes are prime?",
+      options: ["A, B, C and D", "A only", "A, B and C only"], answer: 1 },
+    { q: "In R(ABCDEF) with CK = {AB, ACD}, which attributes are non-prime?",
+      options: ["E and F", "D, E and F", "C, E and F"], answer: 1 },
+    { q: "Does a prime attribute have to appear in every candidate key?",
+      options: ["No - appearing in at least one candidate key is enough", "Yes - it must appear in all of them", "Only if it is the primary key"], answer: 1 },
+    { q: "When an exam question says 'key', what does it mean?",
+      options: ["Candidate key", "Primary key", "Foreign key"], answer: 1 },
+    { q: "Another name for a prime attribute is:",
+      options: ["Key attribute", "Foreign attribute", "Derived attribute"], answer: 1 },
+    { q: "Another name for a non-prime attribute is:",
+      options: ["Non-key attribute", "Super attribute", "Partial attribute"], answer: 1 },
+    { q: "What is the first step in classifying attributes as prime or non-prime?",
+      options: ["Find all candidate keys", "Find all non-prime attributes", "Count the number of FDs"], answer: 1 },
+    { q: "Why must an attribute that never appears on any right-hand side be in every candidate key?",
+      options: ["Because no rule can ever derive it, so it has to be given on the left", "Because it is always a foreign key", "Because it has the largest domain"], answer: 1 },
+    { q: "For R(A,B,C) with F = {A -> B, B -> C}, why is A in every candidate key?",
+      options: ["Because A never appears on the right-hand side of any FD", "Because A is the primary key", "Because A determines nothing"], answer: 1 },
+    { q: "For R(A,B,C) with F = {A -> B, B -> C}, what is the candidate key?",
+      options: ["{A}", "{AB}", "{A, B, C}"], answer: 1 },
+    { q: "For R(A,B,C) with F = {A -> B, B -> C}, what are the prime attributes?",
+      options: ["{A}", "{A, B}", "{A, B, C}"], answer: 1 },
+    { q: "For R(A,B,C) with F = {A -> B, B -> C}, which attributes are non-prime?",
+      options: ["{B, C}", "{C}", "the empty set"], answer: 1 },
+    { q: "For R(ABC) with F = {A -> B, B -> C, C -> A}, what are the candidate keys?",
+      options: ["{A, B, C} - each of them individually", "{A} only", "{AB}"], answer: 1 },
+    { q: "For R(ABC) with F = {A -> B, B -> C, C -> A}, what is the set of non-prime attributes?",
+      options: ["The empty set", "{A}", "{C}"], answer: 1 },
+    { q: "For T(PQRS) with F = {PQ -> R, R -> S, S -> Q}, which attribute must be in every candidate key?",
+      options: ["P, because it never appears on a right-hand side", "Q, because it is the smallest", "S, because it determines Q"], answer: 1 },
+    { q: "For T(PQRS) with F = {PQ -> R, R -> S, S -> Q}, what are the candidate keys?",
+      options: ["{PQ, PR, PS}", "{P} only", "{PQ}"], answer: 1 },
+    { q: "For T(PQRS) with F = {PQ -> R, R -> S, S -> Q}, what are the non-prime attributes?",
+      options: ["The empty set", "{Q, R, S}", "{P}"], answer: 1 },
+    { q: "GATE 2014 Set 3: a prime attribute appears in:",
+      options: ["Some candidate key of R", "All candidate keys of R", "A foreign key of R"], answer: 1 },
+    { q: "Why is 'in all candidate keys' the wrong definition of prime?",
+      options: ["Because an attribute only needs to be in one candidate key to be prime", "Because candidate keys never share attributes", "Because every attribute is in all candidate keys"], answer: 1 },
+    { q: "A full functional dependency X -> Y means:",
+      options: ["No proper subset of X determines Y", "Some proper subset of X determines Y", "X is a candidate key"], answer: 1 },
+    { q: "A partial functional dependency X -> Y means:",
+      options: ["Some proper subset of X determines Y", "No proper subset of X determines Y", "X has only one attribute"], answer: 1 },
+    { q: "For R(A,B,C) with F = {AB -> C, B -> C}, how is AB -> C classified?",
+      options: ["Partial, because B -> C already holds", "Full, because A and B are both needed", "Neither full nor partial"], answer: 1 },
+    { q: "For R(A,B,C) with F = {AB -> C, B -> C}, how is B -> C classified?",
+      options: ["Full, because it has a single attribute on the left", "Partial, because B is part of AB", "Neither full nor partial"], answer: 1 },
+    { q: "Which dependencies can never be partial?",
+      options: ["Dependencies with a single attribute on the left-hand side", "Dependencies with two attributes on the left-hand side", "Dependencies with a single attribute on the right-hand side"], answer: 1 },
+    { q: "In R(A,B,C,D,E) with F = {CD -> E, D -> A, A -> E}, what is D+?",
+      options: ["{D, A, E}", "{D, A}", "{D}"], answer: 1 },
+    { q: "In R(A,B,C,D,E) with F = {CD -> E, D -> A, A -> E}, how is CD -> E classified?",
+      options: ["Partial, because D -> E", "Full, because C is needed", "Neither full nor partial"], answer: 1 },
+    { q: "In the CD -> E example above, what is C+?",
+      options: ["{C}, because no rule fires from C alone", "{C, E}", "{C, D, E}"], answer: 1 },
+    { q: "With F = {A -> BC, AD -> E, B -> F, F -> GH, D -> IJ}, what is A+?",
+      options: ["{A, B, C, F, G, H}", "{A, B, C}", "{A, B, C, F}"], answer: 1 },
+    { q: "With F = {A -> BC, AD -> E, B -> F, F -> GH, D -> IJ}, how is ABC -> GH classified?",
+      options: ["Partial, because A -> GH", "Full, because all three are needed", "Neither full nor partial"], answer: 1 },
+    { q: "Why does A -> GH make ABC -> GH partial?",
+      options: ["Because A is a proper subset of ABC and A alone determines GH", "Because A is the primary key", "Because GH is on the right-hand side"], answer: 1 },
+    { q: "How do you test whether X -> Y is partial?",
+      options: ["Compute the closures of the proper subsets of X and see if any contains Y", "Compute X+ in the full set F", "Check whether X is a superkey"], answer: 1 },
+    { q: "A partial dependency is the same idea as:",
+      options: ["A dependency with an extraneous left-hand-side attribute", "A dependency with an extraneous right-hand-side attribute", "A candidate key"], answer: 1 },
+    { q: "A relation is in 2NF if:",
+      options: ["No non-prime attribute is partially dependent on any candidate key", "Every attribute is partially dependent on a key", "There are no candidate keys"], answer: 1 },
+    { q: "If the set of non-prime attributes is empty, is the relation automatically in 2NF?",
+      options: ["Yes, because the condition is vacuously true", "No, because partial dependencies can still exist", "Only if the relation has two attributes"], answer: 1 },
+    { q: "Which of these is NOT a proper subset of {A, B, C}?",
+      options: ["{A, B, C} itself", "{A}", "{B, C}"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
