@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 5 Functional Dependencies - Definitions, Types, Diagrams & Armstrong's Axioms</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 5: Functional Dependencies - Definitions, Types, Diagrams and Armstrong's Axioms</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "https://www.youtube.com/watch?v=h8t1cSSudVQ";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In the last lecture we looked at integrity constraints that stop bad data from entering a table: wrong types, missing values, duplicate keys, and broken foreign keys.</p>
+  <p>Now imagine a different kind of rule. Suppose you have a student table with columns <code>District</code> and <code>State</code>. If Rahul lives in <code>Mumbai</code>, <code>Maharashtra</code>, and Priya also lives in <code>Mumbai</code>, can her state be <code>Gujarat</code>?</p>
+  <p>Of course not. Every district belongs to only one state. This kind of column-to-column rule is called a <strong>Functional Dependency (FD)</strong> - and it is the foundation of keys and database normalization.</p>
+  <p>This lecture covers:</p>
+  <ul>
+    <li>What a <strong>functional dependency (FD)</strong> is, in plain English</li>
+    <li><strong>Schema vs. instance</strong> - why one lucky table snapshot proves nothing</li>
+    <li><strong>Composite FDs</strong> and how to test them on real rows (including a <strong>GATE 2000</strong> problem)</li>
+    <li><strong>Trivial</strong>, <strong>non-trivial</strong>, and <strong>completely non-trivial</strong> FDs</li>
+    <li>How to read <strong>visual schema diagrams</strong> and solve cardinality questions</li>
+    <li><strong>Armstrong's Axioms</strong>, the <strong>Split/Combine rules</strong>, and step-by-step proofs using real tables</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. What is a functional dependency?</h2>
+  <p>Think of a functional dependency as a <strong>strict rule that connects two columns</strong> in a database table. It is simply another type of integrity constraint (IC) written on the schema.</p>
+  <p><strong>Example schema:</strong> <code>Student(Name, rollNo, district, state)</code></p>
+
+  <table class="tt">
+    <tr><th>Row</th><th>Name</th><th>rollNo</th><th>district</th><th>state</th></tr>
+    <tr><td class="mono">t1</td><td class="mono">xyz</td><td class="mono">1</td><td class="mono">Mumbai</td><td class="mono">Maharashtra</td></tr>
+    <tr><td class="mono">t2</td><td class="mono">pqr</td><td class="mono">10</td><td class="mono">Mumbai</td><td class="mono">Maharashtra</td></tr>
+  </table>
+
+  <p>Because every district belongs to only one state, knowing a student's <code>district</code> automatically tells you their <code>state</code>. If two students live in <code>Mumbai</code>, both rows <strong>must</strong> show <code>Maharashtra</code> as their state.</p>
+  <p>We write this rule with an arrow: <code>District &rarr; State</code>.</p>
+
+  <h3>Formal definition</h3>
+  <p>For any two columns (or sets of columns) <code>A</code> and <code>B</code> in a table, the functional dependency <code>A &rarr; B</code> means:</p>
+  <pre>For any two rows t1 and t2:
+  if  t1.A = t2.A   then   t1.B = t2.B</pre>
+  <p>In plain English: <strong>if two rows match on the left side (<code>A</code>), they are guaranteed to match on the right side (<code>B</code>).</strong></p>
+
+  <h3>Three ways to read <code>A &rarr; B</code> out loud</h3>
+  <ul>
+    <li><code>A</code> <strong>functionally determines</strong> <code>B</code></li>
+    <li><code>B</code> is <strong>functionally dependent on</strong> <code>A</code></li>
+    <li><code>A</code> <strong>implies</strong> <code>B</code></li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 220" role="img" aria-label="Functional dependency A implies B means matching on A guarantees matching on B" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">How to test A &rarr; B on any two rows (t1 and t2)</text>
+      <rect x="40" y="60" width="230" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="155" y="92" text-anchor="middle" font-size="13" fill="#000">Do t1 and t2 have</text>
+      <text x="155" y="114" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">t1.A = t2.A ?</text>
+      <line x1="275" y1="100" x2="355" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="315" y="90" text-anchor="middle" font-size="12" fill="#000">yes</text>
+      <rect x="360" y="60" width="230" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="475" y="92" text-anchor="middle" font-size="13" fill="#000">Check column B:</text>
+      <text x="475" y="114" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">t1.B = t2.B ?</text>
+      <line x1="595" y1="80" x2="665" y2="65" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="595" y1="120" x2="665" y2="135" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="670" y="42" width="190" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="765" y="69" text-anchor="middle" font-size="13" fill="#000">&#10003; same B (valid)</text>
+      <rect x="670" y="114" width="190" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="765" y="141" text-anchor="middle" font-size="13" fill="#000">&#10007; different B (fails)</text>
+      <text x="450" y="195" text-anchor="middle" font-size="13" fill="#000">if t1.A &ne; t2.A, the rule is never violated - skip those pairs</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - A functional dependency only triggers when two rows have the exact same value on the left-hand side.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. Schema vs. instance rules</h2>
+  <p>This is the single most common exam trap. Keep these two words crystal clear:</p>
+  <ul>
+    <li><strong>Schema</strong> = the <strong>permanent blueprint</strong> of the table (column names and rules that must hold forever).</li>
+    <li><strong>Instance</strong> = a <strong>temporary snapshot</strong> of the rows currently stored in the table.</li>
+  </ul>
+  <p>Think of it like testing whether a coin is fair. If you flip a coin twice and get one heads and one tails, you still cannot prove the coin is fair forever - you just haven't seen it break the rule yet. Similarly:</p>
+  <ul>
+    <li>If the <strong>schema</strong> satisfies <code>X &rarr; Y</code> &rarr; <strong>every</strong> legal instance must satisfy <code>X &rarr; Y</code>.</li>
+    <li>If an <strong>instance</strong> satisfies <code>X &rarr; Y</code> &rarr; we <strong>cannot tell</strong> whether it holds on the schema (it might just be a coincidence).</li>
+    <li>If an <strong>instance</strong> does <strong>NOT</strong> satisfy <code>X &rarr; Y</code> &rarr; the schema <strong>definitely does NOT</strong> satisfy <code>X &rarr; Y</code>. One single violation is 100% proof.</li>
+  </ul>
+
+  <h3>Practice example</h3>
+  <p>Consider this snapshot of a relation <code>R(A, B, C)</code>. Which FDs hold on this instance, and which do not?</p>
+  <table class="tt">
+    <tr><th>Row</th><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td class="mono">Row 1</td><td class="mono">0</td><td class="mono">2</td><td class="mono">4</td></tr>
+    <tr><td class="mono">Row 2</td><td class="mono">0</td><td class="mono">3</td><td class="mono">4</td></tr>
+    <tr><td class="mono">Row 3</td><td class="mono">1</td><td class="mono">3</td><td class="mono">5</td></tr>
+    <tr><td class="mono">Row 4</td><td class="mono">0</td><td class="mono">2</td><td class="mono">4</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th>FD</th><th>Holds on instance?</th><th>Why (plain English)</th></tr>
+    <tr><td class="mono">A &rarr; B</td><td><strong>&#10007; No</strong></td><td>Rows 1 and 2 both have <code>A = 0</code>, but <code>B</code> changes from <code>2</code> to <code>3</code>.</td></tr>
+    <tr><td class="mono">B &rarr; A</td><td><strong>&#10007; No</strong></td><td>Rows 2 and 3 both have <code>B = 3</code>, but <code>A</code> changes from <code>0</code> to <code>1</code>.</td></tr>
+    <tr><td class="mono">A &rarr; C</td><td><strong>&#10003; Yes</strong></td><td>Every <code>A = 0</code> gives <code>C = 4</code>; every <code>A = 1</code> gives <code>C = 5</code>. No clash.</td></tr>
+    <tr><td class="mono">C &rarr; A</td><td><strong>&#10003; Yes</strong></td><td>Every <code>C = 4</code> gives <code>A = 0</code>; every <code>C = 5</code> gives <code>A = 1</code>. No clash.</td></tr>
+    <tr><td class="mono">B &rarr; C</td><td><strong>&#10007; No</strong></td><td>Rows 2 and 3 both have <code>B = 3</code>, but <code>C</code> changes from <code>4</code> to <code>5</code>.</td></tr>
+    <tr><td class="mono">C &rarr; B</td><td><strong>&#10007; No</strong></td><td>Rows 1 and 2 both have <code>C = 4</code>, but <code>B</code> changes from <code>2</code> to <code>3</code>.</td></tr>
+  </table>
+
+  <p><strong>Conclusion:</strong> For this snapshot, <code>A &rarr; C</code> and <code>C &rarr; A</code> hold (though we still cannot say they hold on the schema!). The other four definitely do <strong>not</strong> hold on the schema.</p>
+</section>
+
+<section>
+  <h2>3. Composite attributes</h2>
+  <p>A functional dependency does not have to use just one column on the left or right. We can group multiple columns together using set notation:</p>
+  <pre>AB &rarr; C   is shorthand for   {A, B} &rarr; {C}</pre>
+  <p>In plain English: <strong>two rows must match on BOTH <code>A</code> and <code>B</code> together</strong> before we require them to match on <code>C</code>.</p>
+  <p>For example, in a college enrollment table, knowing only <code>StudentID</code> doesn't tell you the grade (a student takes many courses), and knowing only <code>CourseID</code> doesn't tell you the grade (many students take the same course). Knowing <strong>both</strong> <code>(StudentID, CourseID)</code> together determines the exact <code>Grade</code>.</p>
+</section>
+
+<section>
+  <h2>4. Instance practice and GATE 2000</h2>
+  <h3>Question 1</h3>
+  <p>Consider the following relation instance <code>R(A, B, C)</code>:</p>
+  <table class="tt">
+    <tr><th>Row</th><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td class="mono">1</td><td class="mono">1</td><td class="mono">2</td><td class="mono">3</td></tr>
+    <tr><td class="mono">2</td><td class="mono">4</td><td class="mono">2</td><td class="mono">5</td></tr>
+    <tr><td class="mono">3</td><td class="mono">6</td><td class="mono">2</td><td class="mono">3</td></tr>
+    <tr><td class="mono">4</td><td class="mono">6</td><td class="mono">2</td><td class="mono">5</td></tr>
+    <tr><td class="mono">5</td><td class="mono">7</td><td class="mono">8</td><td class="mono">9</td></tr>
+    <tr><td class="mono">6</td><td class="mono">7</td><td class="mono">8</td><td class="mono">5</td></tr>
+  </table>
+  <p>Which of the following functional dependencies hold on this instance, and which do not?</p>
+  <p>
+    1) <code>AB &rarr; C</code><br>
+    2) <code>A &rarr; B</code><br>
+    3) <code>C &rarr; A</code><br>
+    4) <code>BC &rarr; A</code><br>
+    5) <code>ABC &rarr; A</code><br>
+    6) <code>AB &rarr; AC</code>
+  </p>
+
+  <details class="sol-box"><summary>Check answer</summary>
+  <table class="tt">
+    <tr><th>FD</th><th>Result</th><th>Reason</th></tr>
+    <tr><td class="mono">1) AB &rarr; C</td><td><strong>&#10007; No</strong></td><td>Rows 3 and 4 both have <code>(6, 2)</code>, yet <code>C</code> is <code>3</code> and <code>5</code>.</td></tr>
+    <tr><td class="mono">2) A &rarr; B</td><td><strong>&#10003; Yes</strong></td><td>Repeating <code>A</code> values are <code>6</code> (always <code>B=2</code>) and <code>7</code> (always <code>B=8</code>).</td></tr>
+    <tr><td class="mono">3) C &rarr; A</td><td><strong>&#10007; No</strong></td><td>Rows 1 and 3 both have <code>C = 3</code>, yet <code>A</code> is <code>1</code> and <code>6</code>.</td></tr>
+    <tr><td class="mono">4) BC &rarr; A</td><td><strong>&#10007; No</strong></td><td>Rows 1 and 3 both have <code>(B=2, C=3)</code>, yet <code>A</code> is <code>1</code> and <code>6</code>.</td></tr>
+    <tr><td class="mono">5) ABC &rarr; A</td><td><strong>&#10003; Yes</strong></td><td><code>A</code> is already on the left side - always true automatically.</td></tr>
+    <tr><td class="mono">6) AB &rarr; AC</td><td><strong>&#10007; No</strong></td><td>Rows 3 and 4 both have <code>(6, 2)</code>, yet <code>AC</code> is <code>(6, 3)</code> vs <code>(6, 5)</code>.</td></tr>
+  </table>
+  </details>
+
+  <h3>Example 2 - GATE 2000</h3>
+  <p>Given the following relation instance <code>R(X, Y, Z)</code>, which of the following functional dependencies are satisfied by the <strong>instance</strong>?</p>
+  <table class="tt">
+    <tr><th>X</th><th>Y</th><th>Z</th></tr>
+    <tr><td class="mono">1</td><td class="mono">4</td><td class="mono">2</td></tr>
+    <tr><td class="mono">1</td><td class="mono">5</td><td class="mono">3</td></tr>
+    <tr><td class="mono">1</td><td class="mono">6</td><td class="mono">3</td></tr>
+    <tr><td class="mono">3</td><td class="mono">2</td><td class="mono">2</td></tr>
+  </table>
+  <p>
+    (A) <code>XY &rarr; Z</code> and <code>Z &rarr; Y</code><br>
+    (B) <code>YZ &rarr; X</code> and <code>Y &rarr; Z</code><br>
+    (C) <code>YZ &rarr; X</code> and <code>X &rarr; Z</code><br>
+    (D) <code>XZ &rarr; Y</code> and <code>Y &rarr; X</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (B) <code>YZ &rarr; X</code> and <code>Y &rarr; Z</code>.</strong></p>
+  <ul>
+    <li>Look at column <code>Y</code>: the values are <code>4, 5, 6, 2</code>. <strong>Every value is unique!</strong> Since <code>Y</code> never repeats, any rule starting with <code>Y</code> (like <code>Y &rarr; Z</code> or <code>Y &rarr; X</code>) holds automatically.</li>
+    <li>Look at the pairs <code>(Y, Z)</code>: <code>(4,2), (5,3), (6,3), (2,2)</code>. All four pairs are unique, so <code>YZ &rarr; X</code> holds.</li>
+    <li><code>Z &rarr; Y</code> fails: <code>Z = 2</code> maps to <code>Y = 4</code> (row 1) and <code>Y = 2</code> (row 4). So (A) is out.</li>
+    <li><code>X &rarr; Z</code> fails: <code>X = 1</code> maps to <code>Z = 2</code> (row 1) and <code>Z = 3</code> (row 2). So (C) is out.</li>
+    <li><code>XZ &rarr; Y</code> fails: rows 2 and 3 both have <code>(X=1, Z=3)</code>, but <code>Y</code> is <code>5</code> and <code>6</code>. So (D) is out.</li>
+  </ul>
+  <p>Correct option: <strong>(B)</strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>5. Types of functional dependencies</h2>
+  <p>Every functional dependency falls into one of two categories: <strong>trivial</strong> or <strong>non-trivial</strong>.</p>
+
+  <h3>A) Trivial FD</h3>
+  <p>A trivial FD is a rule that is so obvious it holds in <strong>every possible table ever created</strong>, without even looking at the rows.</p>
+  <p><strong>Formal rule:</strong> <code>X &rarr; Y</code> is trivial if and only if <code>Y &sube; X</code> (every attribute on the right is already sitting on the left).</p>
+  <p><strong>Plain-English example:</strong> <code>(FirstName, LastName) &rarr; FirstName</code> says, "If two people have the same first name and last name, then they must have the same first name." Obviously!</p>
+
+  <h3>B) Non-Trivial FD</h3>
+  <p>If an FD is <strong>not</strong> trivial, it is called non-trivial. That means the right side introduces <strong>at least one new attribute</strong> that is not on the left side (<code>Y &nsubseteq; X</code>).</p>
+  <ul>
+    <li><strong>Completely Non-Trivial FD:</strong> There is <strong>zero overlap</strong> between left and right (<code>X &cap; Y = &empty;</code>). Example: <code>AB &rarr; CD</code>.</li>
+    <li><strong>Common misconception:</strong> There is <strong>no such thing as a "semi-trivial" FD</strong>! Even if some letters overlap (like <code>AB &rarr; AC</code>), because <code>C</code> is new on the right, the whole FD is simply classified as <strong>non-trivial</strong>.</li>
+  </ul>
+
+  <p><strong>Practice list on <code>R(A, B, C, D)</code>:</strong></p>
+  <table class="tt">
+    <tr><th>#</th><th>FD</th><th>Type</th><th>Why</th></tr>
+    <tr><td>1</td><td class="mono">A &rarr; A</td><td>Trivial</td><td><code>A</code> is already on the left</td></tr>
+    <tr><td>2</td><td class="mono">A &rarr; B</td><td>Non-Trivial</td><td><code>B</code> is new (also completely non-trivial)</td></tr>
+    <tr><td>3</td><td class="mono">AB &rarr; AC</td><td>Non-Trivial</td><td><code>C</code> is new on the right (no "semi-trivial"!)</td></tr>
+    <tr><td>4</td><td class="mono">A &rarr; BC</td><td>Non-Trivial</td><td><code>B, C</code> are new (completely non-trivial)</td></tr>
+    <tr><td>5</td><td class="mono">A &rarr; AB</td><td>Non-Trivial</td><td><code>B</code> is new on the right</td></tr>
+    <tr><td>6</td><td class="mono">AB &rarr; CD</td><td>Non-Trivial</td><td>Zero overlap: <code>{A,B} &cap; {C,D} = &empty;</code></td></tr>
+    <tr><td>7</td><td class="mono">AB &rarr; A</td><td>Trivial</td><td><code>A &sube; AB</code></td></tr>
+    <tr><td>8</td><td class="mono">ABCD &rarr; AB</td><td>Trivial</td><td><code>AB &sube; ABCD</code></td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>6. Visual schema diagram notation</h2>
+  <p>Textbooks often draw FDs as lines beneath a table's column headers instead of writing arrows with letters. To read them in one second, remember this single rule:</p>
+  <ul>
+    <li><strong>No arrowhead</strong> (plain vertical line going down) = <strong>Left-Hand Side (LHS)</strong>, the determinant.</li>
+    <li><strong>Arrowhead pointing up</strong> into a column box = <strong>Right-Hand Side (RHS)</strong>, the dependent column.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 210" role="img" aria-label="Schema diagram notation: plain lines mark LHS, arrowheads mark RHS" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Reading schema diagrams: AB &rarr; C (Ssn, Pnumber &rarr; Hours)</text>
+      <rect x="130" y="55" width="160" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="210" y="75" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">A (Ssn)</text>
+      <rect x="290" y="55" width="180" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="380" y="75" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">B (Pnumber)</text>
+      <rect x="470" y="55" width="160" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="550" y="75" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">C (Hours)</text>
+      <rect x="630" y="55" width="140" height="40" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="700" y="75" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="monospace" fill="#000">D (Ename)</text>
+      <!-- Plain LHS lines -->
+      <line x1="210" y1="95" x2="210" y2="145" stroke="#000" stroke-width="2"/>
+      <line x1="380" y1="95" x2="380" y2="145" stroke="#000" stroke-width="2"/>
+      <line x1="210" y1="145" x2="550" y2="145" stroke="#000" stroke-width="2"/>
+      <!-- Arrowhead RHS line -->
+      <line x1="550" y1="145" x2="550" y2="98" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="295" y="168" text-anchor="middle" font-size="12" fill="#000">no arrowhead = LHS (A, B)</text>
+      <text x="550" y="168" text-anchor="middle" font-size="12" fill="#000">arrowhead = RHS (C)</text>
+      <text x="450" y="198" text-anchor="middle" font-size="13" fill="#000">Translation: AB &rarr; C (knowing Ssn and Pnumber determines Hours)</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Plain lines mark the determinants (LHS); arrowheads pointing up mark the determined columns (RHS).</figcaption>
+  </figure>
+
+  <h3>Diagram practice summary</h3>
+  <ul>
+    <li><strong>Practice 1</strong> (<code>Ename=A, Ssn=B, Bdate=C, Address=D, Dnumber=E, Dname=F, Dmgr_ssn=G</code>): <code>B &rarr; ACDE</code> (since <code>B</code> trivially determines itself too) and <code>E &rarr; FG</code>.</li>
+    <li><strong>Practice 2</strong> (<code>Ssn=A, Pnumber=B, Hours=C, Ename=D, Pname=E, Plocation=F</code>): FD1: <code>AB &rarr; C</code>, FD2: <code>A &rarr; D</code>, FD3: <code>AD &rarr; EF</code>.</li>
+    <li><strong>Practice 3</strong> (attributes <code>A-G</code>): <code>AB &rarr; CDEFG</code>, <code>A &rarr; D</code>, <code>C &rarr; B</code>, <code>E &rarr; G</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>7. Real-world constraints and cardinality</h2>
+
+  <h3>MCQ 1 - Interpreting a real-world FD</h3>
+  <p>In <code>Apply(SSN, cName, state, date, major)</code>, what does the FD <code>SSN, cName &rarr; date</code> mean in plain English?</p>
+  <p>
+    (A) A student can apply to at most one college.<br>
+    (B) A student can apply to a specific college only once.<br>
+    (C) Every college has only one application date.<br>
+    (D) Every application from a student to a specific college must be on the same date.
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (D).</strong> A student (<code>SSN</code>) could still apply to the same college (<code>cName</code>) multiple times for <em>different majors</em>, so (B) is wrong. What <code>SSN, cName &rarr; date</code> enforces is that if the same student applies to the same college more than once, all of those applications must happen on the <strong>exact same date</strong>.</p>
+  </details>
+
+  <h3>MCQ 2 - Maximum distinct values (cardinality)</h3>
+  <p>Given <code>R(A, B, C, D, E)</code> with <code>AB &rarr; C</code> and <code>CD &rarr; E</code>. If <code>A</code>, <code>B</code>, and <code>D</code> each have at most <strong>3</strong> distinct values, what is the maximum number of distinct values <code>E</code> can have?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: 27.</strong> Solve it like a two-step tree:</p>
+  <ol>
+    <li>Look at <code>AB &rarr; C</code>. Since <code>A</code> has at most 3 values and <code>B</code> has at most 3 values, there are at most <code>3 &times; 3 = 9</code> unique <code>(A, B)</code> pairs. Because each pair determines one <code>C</code> value, <code>C</code> can have at most <strong>9</strong> distinct values.</li>
+    <li>Look at <code>CD &rarr; E</code>. Now <code>C</code> has at most 9 values and <code>D</code> has at most 3 values, giving at most <code>9 &times; 3 = 27</code> unique <code>(C, D)</code> pairs. Therefore <code>E</code> can have at most <strong>27</strong> distinct values.</li>
+  </ol>
+  </details>
+</section>
+
+<section>
+  <h2>8. Armstrong's Axioms and the Split Rule</h2>
+  <p>Armstrong's Axioms are the <strong>three foundational building blocks</strong> used to prove any new functional dependency from a given set of rules. Let's look at every single one with a real-world table example so nothing feels abstract.</p>
+
+  <h3>a) Reflexivity (Law of Trivial FD)</h3>
+  <p><strong>Rule:</strong> If <code>Y &sube; X</code>, then <code>X &rarr; Y</code>.</p>
+  <p><strong>Real-world example:</strong> If two rows have the same <code>(StudentID, Name)</code>, they obviously have the same <code>Name</code>.</p>
+
+  <h3>b) Augmentation</h3>
+  <p><strong>Rule:</strong> If <code>X &rarr; Y</code> holds, you can safely attach the same extra column <code>Z</code> to both sides: <code>XZ &rarr; YZ</code>.</p>
+  <p><strong>Real-world example:</strong> Suppose <code>District &rarr; State</code>. Now attach <code>Year</code> to both sides: <code>(District, Year) &rarr; (State, Year)</code>. Knowing someone's district and year obviously tells you their state and year!</p>
+
+  <h3>c) Transitivity (the chain reaction)</h3>
+  <p><strong>Rule:</strong> If <code>X &rarr; Y</code> and <code>Y &rarr; Z</code>, then <code>X &rarr; Z</code>.</p>
+  <p><strong>Real-world example:</strong> Imagine a table with three columns: <code>A = RollNo</code>, <code>B = Hostel</code>, <code>C = Warden</code>.</p>
+  <ul>
+    <li>Rule 1 (<code>A &rarr; B</code>): Knowing a student's <code>RollNo</code> tells you which <code>Hostel</code> they stay in.</li>
+    <li>Rule 2 (<code>B &rarr; C</code>): Knowing a <code>Hostel</code> tells you who its <code>Warden</code> is.</li>
+  </ul>
+  <table class="tt">
+    <tr><th>Row</th><th>A (RollNo)</th><th>B (Hostel)</th><th>C (Warden)</th></tr>
+    <tr><td class="mono">t1</td><td class="mono">101</td><td class="mono">Amber</td><td class="mono">Mr. Rao</td></tr>
+    <tr><td class="mono">t2</td><td class="mono">101</td><td class="mono">?</td><td class="mono">?</td></tr>
+  </table>
+  <p>Since both rows have <code>RollNo = 101</code>, Rule 1 forces <code>t2</code>'s hostel to be <code>Amber</code>. Now both rows have <code>Hostel = Amber</code>, so Rule 2 forces <code>t2</code>'s warden to be <code>Mr. Rao</code>. Therefore <code>RollNo &rarr; Warden</code> (<code>A &rarr; C</code>) always holds!</p>
+
+  <h3>d) Split Rule (Decomposition) on the RHS</h3>
+  <p><strong>Rule:</strong> If <code>X &rarr; YZ</code>, then <code>X &rarr; Y</code> and <code>X &rarr; Z</code>.</p>
+  <p><strong>Real-world example:</strong> If <code>StudentID &rarr; (Name, Age)</code>, you can cleanly split it into two separate facts: <code>StudentID &rarr; Name</code> and <code>StudentID &rarr; Age</code>.</p>
+  <p><strong>Warning - NEVER split the LHS!</strong> <code>XY &rarr; Z</code> does <strong>NOT</strong> mean <code>X &rarr; Z</code> or <code>Y &rarr; Z</code>. Knowing <code>(StudentID, CourseID) &rarr; Grade</code> does <em>not</em> mean <code>StudentID &rarr; Grade</code> alone gives you the grade.</p>
+</section>
+
+<section>
+  <h2>9. Union rules and pseudotransitivity proof</h2>
+  <h3>e) Combine (Union) on the RHS</h3>
+  <p><strong>Rule:</strong> If <code>X &rarr; Y</code> and <code>X &rarr; Z</code>, then <code>X &rarr; YZ</code>.</p>
+  <p>So on the <strong>RHS</strong>, you can both <strong>split and combine</strong> freely: <code>X &rarr; YZ &hArr; (X &rarr; Y and X &rarr; Z)</code>.</p>
+
+  <h3>f) Combine on the LHS</h3>
+  <p><strong>Rule:</strong> If <code>X &rarr; Z</code> and <code>Y &rarr; Z</code>, then <code>XY &rarr; Z</code>.</p>
+  <p>Summary rule of thumb: on the <strong>RHS</strong> you can split and combine; on the <strong>LHS</strong> you can <strong>only combine</strong> (never split).</p>
+
+  <h3>Question: Pseudotransitivity</h3>
+  <p>Given <code>A &rarr; B</code> and <code>BC &rarr; D</code>, does <code>AC &rarr; D</code> hold?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: True.</strong></p>
+  <p><strong>Real-world analogy:</strong> Let <code>A = StudentID</code>, <code>B = Branch</code>, <code>C = Semester</code>, <code>D = FeeAmount</code>.</p>
+  <ul>
+    <li>Rule 1 (<code>A &rarr; B</code>): A student's ID determines their <code>Branch</code>.</li>
+    <li>Rule 2 (<code>BC &rarr; D</code>): A <code>Branch</code> and <code>Semester</code> together determine the <code>FeeAmount</code>.</li>
+  </ul>
+  <table class="tt">
+    <tr><th>Row</th><th>A (StudentID)</th><th>C (Semester)</th><th>B (Branch)</th><th>D (FeeAmount)</th></tr>
+    <tr><td class="mono">t1</td><td class="mono">101</td><td class="mono">3</td><td class="mono">CSE</td><td class="mono">50000</td></tr>
+    <tr><td class="mono">t2</td><td class="mono">101</td><td class="mono">3</td><td class="mono">?</td><td class="mono">?</td></tr>
+  </table>
+  <p>Step 1: Both rows have <code>StudentID = 101</code>. By Rule 1 (<code>A &rarr; B</code>), <code>t2</code>'s branch must also be <code>CSE</code>.<br>
+     Step 2: Now both rows have <code>(Branch = CSE, Semester = 3)</code>. By Rule 2 (<code>BC &rarr; D</code>), <code>t2</code>'s fee must also be <code>50000</code>.</p>
+  <p><strong>Formal 3-line proof (using Armstrong's Axioms):</strong></p>
+  <ol>
+    <li>Start with <code>A &rarr; B</code>.</li>
+    <li>Apply <strong>Augmentation</strong> (add <code>C</code> to both sides): <code>AC &rarr; BC</code>.</li>
+    <li>Apply <strong>Transitivity</strong> with <code>BC &rarr; D</code>: <code>AC &rarr; BC &rarr; D</code> &rArr; <code>AC &rarr; D</code>.</li>
+  </ol>
+  </details>
+</section>
+
+<section>
+  <h2>10. Composition rule and simplifying mixed FDs</h2>
+
+  <h3>Question 1</h3>
+  <p>If <code>A &rarr; B</code> and <code>C &rarr; D</code> hold on a relation, does <code>AC &rarr; BD</code> always hold?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: True.</strong></p>
+  <p>Suppose you know two separate rules are true:</p>
+  <ol>
+    <li><code>A &rarr; B</code> (Knowing <code>A</code> guarantees you know <code>B</code>)</li>
+    <li><code>C &rarr; D</code> (Knowing <code>C</code> guarantees you know <code>D</code>)</li>
+  </ol>
+  <p><strong>Real-world analogy:</strong> Imagine a school database with four columns:</p>
+  <ul>
+    <li><code>A</code> = Student ID, <code>B</code> = Student Name (Rule 1: Student ID &rarr; Student Name)</li>
+    <li><code>C</code> = Course Code, <code>D</code> = Course Title (Rule 2: Course Code &rarr; Course Title)</li>
+  </ul>
+  <p>Now look at two rows (<code>t1</code> and <code>t2</code>) in an enrollment table that have the exact same Student ID (<code>101</code>) and the exact same Course Code (<code>CS101</code>):</p>
+
+  <table class="tt">
+    <tr><th>Row</th><th>A (Student ID)</th><th>C (Course Code)</th><th>B (Student Name)</th><th>D (Course Title)</th></tr>
+    <tr><td class="mono">t1</td><td class="mono">101</td><td class="mono">CS101</td><td class="mono">Rahul</td><td class="mono">Databases</td></tr>
+    <tr><td class="mono">t2</td><td class="mono">101</td><td class="mono">CS101</td><td class="mono">?</td><td class="mono">?</td></tr>
+  </table>
+
+  <ol>
+    <li><strong>Look at A (101):</strong> Both rows have Student ID <code>101</code>. Because of Rule 1 (<code>A &rarr; B</code>), Student ID <code>101</code> can only belong to one person (<code>Rahul</code>). So <code>t2</code>'s name must also be <strong>Rahul</strong>.</li>
+    <li><strong>Look at C (CS101):</strong> Both rows have Course Code <code>CS101</code>. Because of Rule 2 (<code>C &rarr; D</code>), Course Code <code>CS101</code> can only belong to one course (<code>Databases</code>). So <code>t2</code>'s course title must also be <strong>Databases</strong>.</li>
+  </ol>
+  <p>Because matching on <code>(A, C)</code> forced both rows to match on <code>(B, D)</code>, the combined rule <code>AC &rarr; BD</code> is <strong>always True</strong>.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>Simplify the functional dependency <code>AB &rarr; BC</code> by removing any trivial part.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: <code>AB &rarr; C</code>.</strong></p>
+  <p>Break it apart using the <strong>Split Rule on the RHS</strong>:</p>
+  <ul>
+    <li><code>AB &rarr; BC</code> splits into two separate rules:
+      <ol>
+        <li><code>AB &rarr; B</code> (<strong>Trivial - throw away</strong>)</li>
+        <li><code>AB &rarr; C</code> (<strong>Non-Trivial - keep</strong>)</li>
+      </ol>
+    </li>
+  </ul>
+  <p><strong>Why throw away <code>AB &rarr; B</code>?</strong> In plain English, it says: "If two people have the same First Name (<code>A</code>) and Last Name (<code>B</code>), then they must have the same Last Name (<code>B</code>)." That is completely obvious - a Trivial FD that tells us nothing new. Meanwhile, <code>AB &rarr; C</code> tells us something genuinely useful: "Knowing someone's First Name and Last Name tells you their Age (<code>C</code>)."</p>
+  <p>So whenever you see a repeated letter on both sides like <code>AB &rarr; BC</code>, cross out the repeated letter on the right (<code>B</code>) and keep only <code>AB &rarr; C</code>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>11. Pause and try</h2>
+
+  <p><strong>Question 1:</strong> In a table snapshot, every value of column <code>X</code> is unique. Does <code>X &rarr; Y</code> hold on this instance?</p>
+  <p>
+    (A) Yes - because <code>X</code> never repeats<br>
+    (B) No - we also need <code>Y</code> to be unique<br>
+    (C) Cannot say without checking <code>Y</code><br>
+    (D) Only if <code>X</code> is a foreign key
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>(A) Yes.</strong> A violation of <code>X &rarr; Y</code> requires two rows with the <em>same</em> <code>X</code> and different <code>Y</code>. If <code>X</code> never repeats, no violation can ever happen on this snapshot.</p>
+  </details>
+
+  <p><strong>Question 2:</strong> Which type of FD is <code>AB &rarr; AC</code>?</p>
+  <p>
+    (A) Trivial<br>
+    (B) Semi-trivial<br>
+    (C) Non-trivial<br>
+    (D) Completely non-trivial
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>(C) Non-trivial.</strong> There is no such thing as a "semi-trivial" FD. Because <code>C</code> is not on the left-hand side, the FD is non-trivial (though not completely non-trivial since <code>A</code> overlaps).</p>
+  </details>
+
+  <p><strong>Question 3:</strong> You are given <code>AB &rarr; C</code>. Can you conclude that <code>A &rarr; C</code> and <code>B &rarr; C</code>?</p>
+  <p>
+    (A) Yes, by the Split Rule<br>
+    (B) No - you can never split the LHS<br>
+    (C) Yes, if <code>C</code> is a primary key<br>
+    (D) Only if <code>A = B</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>(B) No.</strong> The Split Rule only works on the <strong>right-hand side (RHS)</strong>. Splitting the left-hand side is invalid.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li>A <strong>functional dependency</strong> <code>A &rarr; B</code> means: if two rows match on <code>A</code>, they must match on <code>B</code>.</li>
+    <li>If an FD holds on an <strong>instance</strong>, we cannot conclude it holds on the <strong>schema</strong>. If it fails on an instance, it definitely fails on the schema.</li>
+    <li><strong>Trivial FD:</strong> <code>Y &sube; X</code> (always true). <strong>Non-trivial FD:</strong> <code>Y &nsubseteq; X</code>. <strong>Completely non-trivial:</strong> <code>X &cap; Y = &empty;</code>. No "semi-trivial" FD exists.</li>
+    <li>In schema diagrams, <strong>plain lines</strong> are LHS and <strong>arrowheads</strong> are RHS.</li>
+    <li><strong>Armstrong's Axioms:</strong> Reflexivity (<code>Y &sube; X &rArr; X &rarr; Y</code>), Augmentation (<code>X &rarr; Y &rArr; XZ &rarr; YZ</code>), Transitivity (<code>X &rarr; Y, Y &rarr; Z &rArr; X &rarr; Z</code>).</li>
+    <li>On the <strong>RHS</strong> you can split and combine; on the <strong>LHS</strong> you can only combine (never split).</li>
+    <li>To simplify mixed FDs like <code>AB &rarr; BC</code>, split the RHS and drop the trivial part to get <code>AB &rarr; C</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Using a real-world table example, explain why <code>XY &rarr; Z</code> does <strong>not</strong> imply <code>X &rarr; Z</code>.<br>
+     (b) Simplify the functional dependency <code>PQ &rarr; PQR</code> by removing trivial attributes.<br>
+     (c) Given <code>R(A, B, C, D)</code> with <code>A &rarr; B</code>, <code>B &rarr; C</code>, and <code>C &rarr; D</code>, prove <code>A &rarr; D</code> in two steps using Transitivity.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) Take Enrollment(StudentID, CourseID, Grade).
+    (StudentID, CourseID) -&gt; Grade is true.
+    But StudentID -&gt; Grade is false, because the same student
+    gets different grades in different courses.
+
+(b) PQ -&gt; PQR splits into PQ -&gt; P (trivial, drop),
+    PQ -&gt; Q (trivial, drop), and PQ -&gt; R (non-trivial, keep).
+    Result: PQ -&gt; R.
+
+(c) Step 1: A -&gt; B and B -&gt; C  =&gt;  A -&gt; C (Transitivity)
+    Step 2: A -&gt; C and C -&gt; D  =&gt;  A -&gt; D (Transitivity)</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What does the functional dependency A -> B formally mean?",
+      options: ["If two rows have the same A value, they must have the same B value", "A and B must have the same data type", "A must be greater than B"], answer: 1 },
+    { q: "Which is NOT a correct way to read A -> B?",
+      options: ["A is functionally dependent on B", "A functionally determines B", "B is functionally dependent on A"], answer: 1 },
+    { q: "If a functional dependency holds on a single table instance, what can we say about the schema?",
+      options: ["We cannot tell whether it holds on the schema or not", "It definitely holds on the schema", "It definitely fails on the schema"], answer: 1 },
+    { q: "If a functional dependency FAILS on even one legal instance, what does that prove?",
+      options: ["It definitely does NOT hold on the schema", "It might still hold on the schema", "Nothing can be concluded"], answer: 1 },
+    { q: "In composite notation, what is AB -> C shorthand for?",
+      options: ["{A, B} -> {C}", "A -> C and B -> C", "A -> B -> C"], answer: 1 },
+    { q: "When is X -> Y called a trivial functional dependency?",
+      options: ["When Y is a subset of X", "When X and Y have no common attributes", "When Y is a primary key"], answer: 1 },
+    { q: "Which of the following is a trivial FD?",
+      options: ["AB -> A", "A -> B", "AB -> AC"], answer: 1 },
+    { q: "What type of FD is AB -> AC?",
+      options: ["Non-trivial", "Trivial", "Semi-trivial"], answer: 1 },
+    { q: "Does the concept of a 'semi-trivial' FD exist in DBMS?",
+      options: ["No - an FD is either trivial or non-trivial", "Yes, when half the attributes overlap", "Yes, only for composite keys"], answer: 1 },
+    { q: "When is X -> Y called completely non-trivial?",
+      options: ["When the intersection of X and Y is empty", "When Y is a subset of X", "When X is empty"], answer: 1 },
+    { q: "In a visual schema diagram, what marks the Right-Hand Side (RHS) of an FD?",
+      options: ["Lines with arrowheads pointing up into a column", "Plain vertical lines with no arrowheads", "Dashed horizontal lines"], answer: 1 },
+    { q: "In Apply(SSN, cName, state, date, major), what does SSN, cName -> date mean?",
+      options: ["Every application from a student to a specific college must be on the same date", "A student can apply to only one college", "Each college has only one application date"], answer: 1 },
+    { q: "Given AB -> C and CD -> E, if A, B, and D each have at most 3 distinct values, what is the max distinct values of E?",
+      options: ["27", "9", "6"], answer: 1 },
+    { q: "Which three rules make up Armstrong's Axioms?",
+      options: ["Reflexivity, Augmentation, Transitivity", "Split, Union, Decomposition", "Domain, Entity, Referential"], answer: 1 },
+    { q: "What does Reflexivity state?",
+      options: ["If Y is a subset of X, then X -> Y", "If X -> Y, then XZ -> YZ", "If X -> Y and Y -> Z, then X -> Z"], answer: 1 },
+    { q: "What does Augmentation state?",
+      options: ["If X -> Y, then XZ -> YZ", "If X -> YZ, then X -> Y and X -> Z", "If X -> Y and X -> Z, then X -> YZ"], answer: 1 },
+    { q: "What does Transitivity state?",
+      options: ["If X -> Y and Y -> Z, then X -> Z", "If X -> Y, then Y -> X", "If XY -> Z, then X -> Z"], answer: 1 },
+    { q: "Which side of a functional dependency can you safely SPLIT?",
+      options: ["Only the right-hand side (RHS)", "Only the left-hand side (LHS)", "Both sides"], answer: 1 },
+    { q: "What does the Split Rule do to X -> YZ?",
+      options: ["Splits it into X -> Y and X -> Z", "Splits it into XY -> Z", "Discards Z"], answer: 1 },
+    { q: "Which side of a functional dependency can you COMBINE (Union)?",
+      options: ["Both the LHS and the RHS", "Only the RHS", "Neither side"], answer: 1 },
+    { q: "Given A -> B and BC -> D, which axiom is applied first to prove AC -> D?",
+      options: ["Augmentation (adding C to A -> B to get AC -> BC)", "Split Rule", "Reflexivity"], answer: 1 },
+    { q: "If A -> B and C -> D, does AC -> BD always hold?",
+      options: ["Yes - it is always true", "No - only if A = C", "No - FDs cannot be combined"], answer: 1 },
+    { q: "What is the simplified form of AB -> BC after removing trivial parts?",
+      options: ["AB -> C", "AB -> B", "A -> C"], answer: 1 },
+    { q: "Why do we discard AB -> B when simplifying AB -> BC?",
+      options: ["Because it is trivial and always true in every table", "Because B cannot appear twice", "Because it violates Augmentation"], answer: 1 },
+    { q: "If column Y has all unique values in a table instance, which FD holds on that instance?",
+      options: ["Y -> Z", "Z -> Y", "None of them"], answer: 1 },
+    { q: "GATE 2000: In R(X,Y,Z) with rows (1,4,2), (1,5,3), (1,6,3), (3,2,2), which option holds?",
+      options: ["YZ -> X and Y -> Z", "XY -> Z and Z -> Y", "XZ -> Y and Y -> X"], answer: 1 },
+    { q: "Are functional dependencies one-way implications?",
+      options: ["Yes - A -> B does not imply B -> A", "No - A -> B always implies B -> A", "Only for trivial FDs"], answer: 1 },
+    { q: "What does the formal rule X -> YZ <=> (X -> Y and X -> Z) express?",
+      options: ["RHS can be both split and combined", "LHS can be split", "Reflexivity"], answer: 1 },
+    { q: "Simplify PQ -> PQR by removing trivial attributes:",
+      options: ["PQ -> R", "PQ -> PQ", "P -> R"], answer: 1 },
+    { q: "If A -> B and B -> C, what is the chain-reaction result?",
+      options: ["A -> C", "C -> A", "AB -> C"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
