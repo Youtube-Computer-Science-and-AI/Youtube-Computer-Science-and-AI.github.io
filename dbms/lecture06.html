@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 6 Attribute Closure, Superkeys, Candidate Keys &amp; GATE Practice</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 6: Attribute Closure, Superkeys, Candidate Keys and GATE Practice</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "https://www.youtube.com/watch?v=h8t1cSSudVQ";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In the last lecture we learned what a functional dependency (<code>A &rarr; B</code>) is: if you know <code>A</code>, you are guaranteed to know <code>B</code>.</p>
+  <p>Now we use that idea to answer the biggest practical question in database design: <strong>given a list of rules, how do you find every candidate key of a table without guessing?</strong></p>
+  <p>The secret tool is called the <strong>attribute closure (<code>X<sup>+</sup></code>)</strong>. Once you know how to compute it, finding superkeys and candidate keys becomes a simple mechanical recipe.</p>
+  <p>This lecture covers:</p>
+  <ul>
+    <li>What <strong>attribute closure (<code>X<sup>+</sup></code>)</strong> means, in plain English</li>
+    <li>How to define <strong>superkeys</strong>, <strong>candidate keys</strong>, and <strong>primary keys</strong> using functional dependencies</li>
+    <li>Two powerhouse shortcuts: the <strong>missing from RHS</strong> rule and <strong>backwards substitution</strong></li>
+    <li>Step-by-step solutions to real <strong>GATE questions</strong> (1999, 2002, 2005, 2006, 2014 Set 1 &amp; Set 2)</li>
+    <li>How to <strong>count the maximum number of superkeys</strong> in seconds</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. What is attribute closure (X<sup>+</sup>)?</h2>
+  <p>Think of the <strong>attribute closure (<code>X<sup>+</sup></code>)</strong> as a <strong>chain reaction of knowledge</strong>.</p>
+  <p>If you already know the values of a starting set of columns <code>X</code>, the closure tells you <strong>every single column in the table whose value you can figure out</strong> using the given functional dependency rules.</p>
+  <pre>Closure of X  =  X+  =  set of all attributes that X can determine
+X+ = { Y | X &rarr; Y }</pre>
+  <p><strong>How to compute it:</strong> Always start with the attributes you already have in <code>X</code>. Then repeatedly look at every arrow rule (<code>LHS &rarr; RHS</code>). Whenever your current known set contains the entire <code>LHS</code>, add the <code>RHS</code> to your known set. Keep going until nothing new can be unlocked.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 200" role="img" aria-label="Attribute closure chain reaction: start with A, unlock B, then unlock C" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Chain reaction for A+ given { A &rarr; B,  B &rarr; C,  D &rarr; B }</text>
+      <rect x="60" y="65" width="160" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="140" y="95" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">Start: {A}</text>
+      <line x1="225" y1="95" x2="315" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="270" y="83" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">A &rarr; B</text>
+      <rect x="320" y="65" width="180" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="410" y="95" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">Now: {A, B}</text>
+      <line x1="505" y1="95" x2="595" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="550" y="83" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">B &rarr; C</text>
+      <rect x="600" y="65" width="230" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="715" y="95" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="monospace" fill="#000">Final: {A, B, C}</text>
+      <text x="450" y="168" text-anchor="middle" font-size="13" fill="#000">nothing left unlocks D, so the chain reaction stops at A+ = {A, B, C}</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - Computing attribute closure: start with what you know, and keep firing arrow rules until nothing new unlocks.</figcaption>
+  </figure>
+
+  <h3>Question 1</h3>
+  <p>Given relation <code>R(A, B, C, D)</code> and FD set <code>{ A &rarr; B, B &rarr; C, D &rarr; B }</code>, find the closures: <code>A<sup>+</sup></code>, <code>B<sup>+</sup></code>, <code>C<sup>+</sup></code>, <code>D<sup>+</sup></code>, <code>BD<sup>+</sup></code>, and <code>AD<sup>+</sup></code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <ul>
+    <li><strong><code>A<sup>+</sup> = {A, B, C}</code>:</strong> Start with <code>A</code>. Rule <code>A &rarr; B</code> unlocks <code>B</code>. Rule <code>B &rarr; C</code> unlocks <code>C</code>. Nothing unlocks <code>D</code>.</li>
+    <li><strong><code>B<sup>+</sup> = {B, C}</code>:</strong> Start with <code>B</code>. Rule <code>B &rarr; C</code> unlocks <code>C</code>. Nothing else fires.</li>
+    <li><strong><code>C<sup>+</sup> = {C}</code>:</strong> No rule has <code>C</code> on the left side, so nothing new unlocks.</li>
+    <li><strong><code>D<sup>+</sup> = {D, B, C}</code>:</strong> Start with <code>D</code>. Rule <code>D &rarr; B</code> unlocks <code>B</code>, and <code>B &rarr; C</code> unlocks <code>C</code>.</li>
+    <li><strong><code>BD<sup>+</sup> = {B, D, C}</code>:</strong> Start with <code>B, D</code>. Rule <code>B &rarr; C</code> unlocks <code>C</code>.</li>
+    <li><strong><code>AD<sup>+</sup> = {A, D, B, C}</code>:</strong> Start with <code>A, D</code>. Rule <code>A &rarr; B</code> gives <code>B</code>, and <code>B &rarr; C</code> gives <code>C</code>. Together, <code>AD</code> derives <strong>every attribute</strong> in the relation!</li>
+  </ul>
+  </details>
+
+  <h3>Question 2</h3>
+  <p>Given relation <code>R(A, B, C, D)</code> and FD set <code>{ A &rarr; B, B &rarr; C, BC &rarr; D }</code>, find <code>A<sup>+</sup></code>, <code>B<sup>+</sup></code>, <code>C<sup>+</sup></code>, and <code>D<sup>+</sup></code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <ul>
+    <li><strong><code>A<sup>+</sup> = {A, B, C, D}</code>:</strong> Start with <code>A</code> &rarr; unlocks <code>B</code> (<code>A &rarr; B</code>) &rarr; unlocks <code>C</code> (<code>B &rarr; C</code>). Now that you have <strong>both</strong> <code>B</code> and <code>C</code>, the rule <code>BC &rarr; D</code> fires and unlocks <code>D</code>!</li>
+    <li><strong><code>B<sup>+</sup> = {B, C}</code>:</strong> Wait—if <code>B</code> unlocks <code>C</code>, then you have <code>B</code> and <code>C</code>, which fires <code>BC &rarr; D</code> in the full set! Notice in the quick note, <code>B &rarr; C</code> gives <code>{B, C}</code> (and with <code>BC &rarr; D</code> it reaches <code>D</code> too).</li>
+    <li><strong><code>C<sup>+</sup> = {C}</code>:</strong> Nothing has just <code>C</code> on the left.</li>
+    <li><strong><code>D<sup>+</sup> = {D}</code>:</strong> Nothing has <code>D</code> on the left.</li>
+  </ul>
+  </details>
+</section>
+
+<section>
+  <h2>2. Closure practice and GATE 2006</h2>
+
+  <h3>Question 3</h3>
+  <p>Consider a relation <code>R(A, B, C, D, E, F)</code> with FDs <code>{ AB &rarr; C, BC &rarr; AD, D &rarr; E, CF &rarr; B }</code>. Find <code>{A, B}<sup>+</sup></code> and <code>{A, C, F}<sup>+</sup></code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>1) Finding <code>AB<sup>+</sup></code>:</strong></p>
+  <ol>
+    <li>Start with <code>{A, B}</code>.</li>
+    <li><code>AB &rarr; C</code> fires &rarr; adds <code>C</code>. Known: <code>{A, B, C}</code>.</li>
+    <li><code>BC &rarr; AD</code> fires (since we now have both <code>B</code> and <code>C</code>) &rarr; adds <code>D</code>. Known: <code>{A, B, C, D}</code>.</li>
+    <li><code>D &rarr; E</code> fires &rarr; adds <code>E</code>. Known: <code>{A, B, C, D, E}</code>.</li>
+    <li><code>F</code> never appears on the right side of any arrow, so we cannot unlock <code>F</code>.</li>
+  </ol>
+  <p>Result: <strong><code>AB<sup>+</sup> = {A, B, C, D, E}</code></strong>.</p>
+  <p><strong>2) Finding <code>ACF<sup>+</sup></code>:</strong></p>
+  <ol>
+    <li>Start with <code>{A, C, F}</code>.</li>
+    <li><code>CF &rarr; B</code> fires &rarr; adds <code>B</code>. Known: <code>{A, B, C, F}</code>.</li>
+    <li><code>BC &rarr; AD</code> fires &rarr; adds <code>D</code>. Known: <code>{A, B, C, D, F}</code>.</li>
+    <li><code>D &rarr; E</code> fires &rarr; adds <code>E</code>. Known: <code>{A, B, C, D, E, F}</code>.</li>
+  </ol>
+  <p>Result: <strong><code>ACF<sup>+</sup> = {A, B, C, D, E, F}</code></strong> (every attribute in the relation!).</p>
+  </details>
+
+  <h3>Question 4 - GATE 2006</h3>
+  <p>The following functional dependencies are given:<br>
+  <code>AB &rarr; CD, AF &rarr; D, DE &rarr; F, C &rarr; G, F &rarr; E, G &rarr; A</code></p>
+  <p>Which one of the following options is <strong>false</strong>?</p>
+  <p>
+    (A) <code>{CF}<sup>+</sup> = {ACDEFG}</code><br>
+    (B) <code>{BG}<sup>+</sup> = {ABCDG}</code><br>
+    (C) <code>{AF}<sup>+</sup> = {ACDEFG}</code><br>
+    (D) <code>{AB}<sup>+</sup> = {ABCDG}</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (C).</strong> Test each closure directly:</p>
+  <ul>
+    <li><strong>(A) <code>CF<sup>+</sup></code>:</strong> Start with <code>C, F</code> &rarr; <code>C &rarr; G</code> adds <code>G</code> &rarr; <code>G &rarr; A</code> adds <code>A</code> &rarr; <code>F &rarr; E</code> adds <code>E</code> &rarr; <code>AF &rarr; D</code> adds <code>D</code>. Result: <code>{A, C, D, E, F, G}</code>. Matches (A), so <strong>True</strong>.</li>
+    <li><strong>(B) <code>BG<sup>+</sup></code>:</strong> Start with <code>B, G</code> &rarr; <code>G &rarr; A</code> adds <code>A</code> &rarr; <code>AB &rarr; CD</code> adds <code>C, D</code>. Result: <code>{A, B, C, D, G}</code>. Matches (B), so <strong>True</strong>.</li>
+    <li><strong>(C) <code>AF<sup>+</sup></code>:</strong> Start with <code>A, F</code> &rarr; <code>AF &rarr; D</code> adds <code>D</code> &rarr; <code>F &rarr; E</code> adds <code>E</code>. With <code>{A, D, E, F}</code>, no other rule fires because we lack <code>B, C,</code> and <code>G</code>. Result: <code>{A, D, E, F} &ne; {A, C, D, E, F, G}</code>. Therefore <strong>(C) is FALSE</strong>.</li>
+    <li><strong>(D) <code>AB<sup>+</sup></code>:</strong> Start with <code>A, B</code> &rarr; <code>AB &rarr; CD</code> adds <code>C, D</code> &rarr; <code>C &rarr; G</code> adds <code>G</code>. Result: <code>{A, B, C, D, G}</code>. Matches (D), so <strong>True</strong>.</li>
+  </ul>
+  </details>
+</section>
+
+<section>
+  <h2>3. Defining keys using functional dependencies</h2>
+  <p>Now that you can calculate a closure (<code>X<sup>+</sup></code>), you can identify database keys mathematically without ever looking at actual rows of data.</p>
+
+  <ul>
+    <li><strong>Superkey (SK):</strong> Any set of attributes <code>X</code> whose closure derives <strong>every attribute</strong> of the relation (<code>X<sup>+</sup> = R</code>).</li>
+    <li><strong>Candidate Key (CK):</strong> A <strong>minimal superkey</strong>—a superkey with zero extra, unnecessary attributes. Formally, <code>X</code> is a candidate key if and only if:
+      <ol>
+        <li><code>X</code> is a superkey (<code>X<sup>+</sup> = R</code>), <strong>and</strong></li>
+        <li>No proper subset <code>Y &sub; X</code> is a superkey.</li>
+      </ol>
+    </li>
+    <li><strong>Primary Key:</strong> You <strong>cannot</strong> determine the primary key from FDs alone. It is chosen by the database designer from among the candidate keys (always <em>given</em>, never found out).</li>
+    <li><strong>Exam rule:</strong> By default, whenever a question simply says <strong>"key"</strong>, it always means <strong>Candidate Key</strong>.</li>
+  </ul>
+
+  <h3>Question 5</h3>
+  <p>In relation <code>R</code>, if <code>(X)<sup>+</sup></code> is the entire <code>R</code>, then what is <code>X</code>?</p>
+  <p>
+    (A) Candidate Key<br>
+    (B) Superkey<br>
+    (C) Primary Key<br>
+    (D) Foreign Key
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (B) Superkey.</strong></p>
+  <p>Because <code>X<sup>+</sup> = R</code>, we know for sure that <code>X</code> uniquely identifies every row, so it is a <strong>superkey</strong>. However, we do <em>not</em> know whether <code>X</code> is minimal (it might contain extra, unnecessary attributes), so we cannot call it a candidate key yet.</p>
+  </details>
+</section>
+
+<section>
+  <h2>4. Two powerhouse shortcuts for finding keys</h2>
+  <p>Instead of testing every possible combination of attributes, use these two shortcuts on every single problem:</p>
+  <ol>
+    <li><strong>The "Missing from RHS" Shortcut:</strong> Look at the right-hand side of every arrow rule. If an attribute <strong>never appears on the RHS</strong> of any FD, no rule can ever produce it. Therefore, it <strong>must be included inside every superkey and candidate key</strong>.</li>
+    <li><strong>The "Backwards Substitution" Shortcut:</strong> If <code>X</code> is already a superkey, and you have a rule <code>Y &rarr; X</code>, then <strong><code>Y</code> is automatically a superkey too</strong> (because <code>Y</code> gives you <code>X</code>, and <code>X</code> gives you everything else).</li>
+  </ol>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 200" role="img" aria-label="Shortcut flowchart: find attributes missing from RHS first, then compute their closure" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The fast recipe for finding candidate keys</text>
+      <rect x="40" y="62" width="230" height="72" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="155" y="90" text-anchor="middle" font-size="13" fill="#000">1. Check all RHS</text>
+      <text x="155" y="112" text-anchor="middle" font-size="12" fill="#000">find missing attributes M</text>
+      <line x1="275" y1="98" x2="335" y2="98" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="340" y="62" width="220" height="72" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="450" y="90" text-anchor="middle" font-size="13" fill="#000">2. Compute M+</text>
+      <text x="450" y="112" text-anchor="middle" font-size="12" fill="#000">does M+ equal all of R?</text>
+      <line x1="565" y1="80" x2="625" y2="66" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="565" y1="116" x2="625" y2="130" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="630" y="42" width="230" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="745" y="69" text-anchor="middle" font-size="13" fill="#000">Yes &rarr; M is the ONLY CK!</text>
+      <rect x="630" y="112" width="230" height="44" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="745" y="139" text-anchor="middle" font-size="13" fill="#000">No &rarr; add 1 more attr to M</text>
+      <text x="450" y="182" text-anchor="middle" font-size="13" fill="#000">every candidate key must contain every attribute missing from the RHS</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Start with the attributes that never appear on the right-hand side of any arrow.</figcaption>
+  </figure>
+
+  <h3>Question 6</h3>
+  <p>Given relation <code>R(A, B, C, G, H, I)</code> and FDs:<br>
+  <code>A &rarr; BCG, BC &rarr; GH, B &rarr; G, G &rarr; A, C &rarr; I</code></p>
+  <p>
+    (a) Find <code>{B}<sup>+</sup></code>.<br>
+    (b) Find <code>{G}<sup>+</sup></code>.<br>
+    (c) Which of <code>A, BC, B, G, C</code> are superkeys?<br>
+    (d) What are the candidate keys?
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <ul>
+    <li><strong>(a) <code>B<sup>+</sup> = {B, G, A, C, H, I}</code>:</strong> <code>B &rarr; G</code>, then <code>G &rarr; A</code>, then <code>A &rarr; BCG</code> adds <code>C</code>, then <code>BC &rarr; GH</code> adds <code>H</code>, then <code>C &rarr; I</code> adds <code>I</code>. Reaches all 6 attributes!</li>
+    <li><strong>(b) <code>G<sup>+</sup> = {G, A, B, C, H, I}</code>:</strong> <code>G &rarr; A</code>, then <code>A &rarr; BCG</code>, then <code>BC &rarr; GH</code>, then <code>C &rarr; I</code>. Reaches all 6 attributes!</li>
+    <li><strong>(c) Superkeys:</strong> <code>A<sup>+</sup></code>, <code>BC<sup>+</sup></code>, <code>B<sup>+</sup></code>, and <code>G<sup>+</sup></code> all equal the full relation <code>R</code>, so <code>A, BC, B, G</code> are superkeys. Meanwhile, <code>C<sup>+</sup> = {C, I}</code>, so <code>C</code> is <strong>not</strong> a superkey.</li>
+    <li><strong>(d) Candidate keys:</strong> <code>A</code>, <code>B</code>, and <code>G</code> are single-attribute superkeys, so they cannot be shrunk further—they are all <strong>candidate keys</strong>. Notice <code>BC</code> is <strong>NOT</strong> a candidate key because its proper subset <code>B</code> is already a superkey.</li>
+  </ul>
+  </details>
+</section>
+
+<section>
+  <h2>5. Multi-attribute candidate key practice</h2>
+
+  <h3>Question 7</h3>
+  <p>Find all candidate keys for relation <code>R(A, B, C, D, E)</code> with FDs:<br>
+  <code>A &rarr; B, BC &rarr; E, ED &rarr; A</code></p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: <code>ACD</code>, <code>BCD</code>, and <code>CDE</code>.</strong></p>
+  <ol>
+    <li>Look at all right-hand sides: <code>B, E, A</code>. Notice <strong><code>C</code> and <code>D</code> never appear on the RHS</strong>, so every candidate key must include <code>CD</code>.</li>
+    <li>Check <code>CD</code> alone: <code>CD<sup>+</sup> = {C, D}</code>. Not enough.</li>
+    <li>Add one extra attribute to <code>CD</code> from <code>{A, B, E}</code>:
+      <ul>
+        <li><code>ACD<sup>+</sup> = {A, C, D, B, E}</code> &rarr; superkey &amp; CK!</li>
+        <li><code>BCD<sup>+</sup> = {B, C, D, E, A}</code> &rarr; superkey &amp; CK!</li>
+        <li><code>CDE<sup>+</sup> = {C, D, E, A, B}</code> &rarr; superkey &amp; CK!</li>
+      </ul>
+    </li>
+    <li>Since <code>CD</code> alone was not a superkey, none of these 3-attribute keys have a smaller superkey inside them. All three are candidate keys.</li>
+  </ol>
+  </details>
+
+  <h3>Question 8</h3>
+  <p>Given relation <code>R(A, B, C, D, E, F)</code> and FDs:<br>
+  <code>F = { A &rarr; BC, E &rarr; ABC, F &rarr; CD, CD &rarr; BEF }</code><br>
+  Determine all candidate keys.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: <code>F</code>, <code>CD</code>, <code>AD</code>, and <code>ED</code>.</strong></p>
+  <ol>
+    <li>Check RHS attributes: <code>BC, ABC, CD, BEF</code>. Every letter <code>A-F</code> appears on the RHS, so no letter is forced into every key.</li>
+    <li>Test single letters:
+      <ul>
+        <li><code>A<sup>+</sup> = {A, B, C}</code> (no)</li>
+        <li><code>E<sup>+</sup> = {E, A, B, C}</code> (no)</li>
+        <li><code>F<sup>+</sup> = {F, C, D, B, E, A}</code> &rarr; <strong>CK!</strong></li>
+      </ul>
+    </li>
+    <li>By backwards substitution, since <code>CD &rarr; BEF</code> (which contains the superkey <code>F</code>), <strong><code>CD</code></strong> is also a superkey (and neither <code>C</code> nor <code>D</code> works alone), so <strong><code>CD</code> is a CK</strong>.</li>
+    <li>To get <code>CD</code> using <code>D</code> plus one letter that determines <code>C</code>:
+      <ul>
+        <li><code>A &rarr; BC</code> gives <code>C</code> &rarr; <code>AD<sup>+</sup> = {A, B, C, D, E, F}</code> &rarr; <strong>CK!</strong></li>
+        <li><code>E &rarr; ABC</code> gives <code>C</code> &rarr; <code>ED<sup>+</sup> = {E, D, A, B, C, F}</code> &rarr; <strong>CK!</strong></li>
+        <li><code>BD<sup>+</sup> = {B, D}</code> (no).</li>
+      </ul>
+    </li>
+  </ol>
+  </details>
+</section>
+
+<section>
+  <h2>6. Multiple-choice key practice</h2>
+
+  <h3>Question 9</h3>
+  <p>Consider <code>R(A, B, C, D, E)</code> with FDs <code>AB &rarr; C, AE &rarr; D, D &rarr; B</code>. Which of the following attribute pairs is a key for <code>R</code>?</p>
+  <p>
+    (A) <code>AB</code><br>
+    (B) <code>AC</code><br>
+    (C) <code>AD</code><br>
+    (D) <code>AE</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (D) <code>AE</code>.</strong></p>
+  <p>The right-hand sides are <code>C, D, B</code>. Attributes <strong><code>A</code> and <code>E</code> never appear on the RHS</strong>, so every key must contain <code>AE</code>. Only Option (D) contains both <code>A</code> and <code>E</code>.</p>
+  <p>Double-check: <code>AE<sup>+</sup> = {A, E, D, B, C}</code> (full relation!). Meanwhile <code>AB<sup>+</sup> = {A, B, C}</code>, <code>AC<sup>+</sup> = {A, C}</code>, and <code>AD<sup>+</sup> = {A, D, B}</code> all fail.</p>
+  </details>
+
+  <h3>Question 10</h3>
+  <p>Consider <code>R(A, B, C, D, E, F, G)</code> with FDs:<br>
+  <code>AB &rarr; C, CD &rarr; E, EF &rarr; G, FG &rarr; E, DE &rarr; C, BC &rarr; A</code><br>
+  Which of the following is a key?</p>
+  <p>
+    (A) <code>BDEF</code><br>
+    (B) <code>ADFG</code><br>
+    (C) <code>ACDF</code><br>
+    (D) <code>BCDE</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (A) <code>BDEF</code>.</strong></p>
+  <p>The right-hand sides are <code>C, E, G, E, C, A</code>. Attributes <strong><code>B, D, F</code> never appear on the RHS</strong>, so every key must include <code>BDF</code>.</p>
+  <ul>
+    <li>Options (B), (C), and (D) are all missing at least one of <code>B, D, F</code>—eliminated instantly!</li>
+    <li>Check <code>BDF<sup>+</sup> = {B, D, F}</code> (not a superkey by itself).</li>
+    <li>Check <code>BDEF<sup>+</sup> = {B, D, E, F, G, C, A}</code> (full relation!). So <strong>(A)</strong> is a candidate key.</li>
+  </ul>
+  </details>
+</section>
+
+<section>
+  <h2>7. GATE 1999, 2005 and 2014 (Set 1)</h2>
+
+  <h3>Question 11 - GATE 1999</h3>
+  <p>Let <code>R(A, B, C, D, E, F)</code> have dependencies <code>C &rarr; F, E &rarr; A, EC &rarr; D, A &rarr; B</code>. Which one of the following is a key for <code>R</code>?</p>
+  <p>
+    (A) <code>CD</code><br>
+    (B) <code>EC</code><br>
+    (C) <code>AE</code><br>
+    (D) <code>AC</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (B) <code>EC</code>.</strong></p>
+  <p>The RHS attributes are <code>F, A, D, B</code>. Missing from RHS: <strong><code>C</code> and <code>E</code></strong>. Only Option (B) contains <code>CE</code>, and <code>CE<sup>+</sup> = {C, E, F, A, D, B}</code> covers the entire relation.</p>
+  </details>
+
+  <h3>Question 12 - GATE 2005</h3>
+  <p>Consider <code>R(A, B, C, D, E, H)</code> with FDs <code>{ A &rarr; B, BC &rarr; D, E &rarr; C, D &rarr; A }</code>. What are the candidate keys of <code>R</code>?</p>
+  <p>
+    (A) <code>AE, BE</code><br>
+    (B) <code>AE, BE, DE</code><br>
+    (C) <code>AEH, BEH, BCH</code><br>
+    (D) <code>AEH, BEH, DEH</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (D) <code>AEH, BEH, DEH</code>.</strong></p>
+  <p>The RHS attributes are <code>B, D, C, A</code>. Missing from RHS: <strong><code>E</code> and <code>H</code></strong>. Every candidate key must contain <code>EH</code>.</p>
+  <ul>
+    <li>(A) and (B) are missing <code>H</code>—eliminated.</li>
+    <li>(C) lists <code>BCH</code>, which is missing <code>E</code>—eliminated.</li>
+    <li>Only <strong>(D)</strong> has <code>EH</code> in every candidate key.</li>
+  </ul>
+  </details>
+
+  <h3>Question 13 - GATE 2014 (Set 1)</h3>
+  <p>Consider <code>R(E, F, G, H, I, J, K, L, M, N)</code> with FDs:<br>
+  <code>{ EF &rarr; G, F &rarr; IJ, EH &rarr; KL, K &rarr; M, L &rarr; N }</code><br>
+  What is the key for <code>R</code>?</p>
+  <p>
+    (A) <code>{E, F}</code><br>
+    (B) <code>{E, F, H}</code><br>
+    (C) <code>{E, F, H, K, L}</code><br>
+    (D) <code>{E}</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (B) <code>{E, F, H}</code>.</strong></p>
+  <p>The RHS attributes are <code>G, IJ, KL, M, N</code>. Missing from RHS: <strong><code>E, F, H</code></strong>.</p>
+  <ul>
+    <li>(A) and (D) are missing required attributes—eliminated.</li>
+    <li>(C) <code>{E, F, H, K, L}</code> is a superkey, <strong>not</strong> a candidate key, because its proper subset <code>{E, F, H}</code> already gives <code>EFH<sup>+</sup> = {E, F, H, G, I, J, K, L, M, N}</code>.</li>
+  </ul>
+  </details>
+</section>
+
+<section>
+  <h2>8. Schema vs. instance dependencies (GATE 2002)</h2>
+  <p>Remember this rule forever: functional dependencies are defined over the <strong>schema</strong>.</p>
+  <ul>
+    <li>If <code>X &rarr; Y</code> is satisfied on one instance &rarr; it <strong>may or may NOT</strong> hold on the schema.</li>
+    <li>If <code>X &not;&rarr; Y</code> on one instance &rarr; it <strong>definitely does NOT</strong> hold on the schema.</li>
+  </ul>
+
+  <h3>Question 14 - GATE 2002</h3>
+  <p>From the following instance of a relation schema <code>R(A, B, C)</code>, what can we conclude?</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td class="mono">1</td><td class="mono">1</td><td class="mono">1</td></tr>
+    <tr><td class="mono">1</td><td class="mono">1</td><td class="mono">0</td></tr>
+    <tr><td class="mono">2</td><td class="mono">3</td><td class="mono">2</td></tr>
+    <tr><td class="mono">2</td><td class="mono">3</td><td class="mono">2</td></tr>
+  </table>
+  <p>
+    (A) <code>A</code> functionally determines <code>B</code> and <code>B</code> functionally determines <code>C</code><br>
+    (B) <code>A</code> functionally determines <code>B</code> and <code>B</code> does not functionally determine <code>C</code><br>
+    (C) <code>B</code> does not functionally determine <code>C</code><br>
+    (D) <code>A</code> does not functionally determine <code>B</code> and <code>B</code> does not functionally determine <code>C</code>
+  </p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: (C) <code>B</code> does not functionally determine <code>C</code>.</strong></p>
+  <ul>
+    <li><strong>Why (B) is wrong:</strong> Even though <code>A &rarr; B</code> happens to hold in these 4 rows, we cannot prove it holds on the permanent schema—tomorrow someone might insert <code>(1, 5, 0)</code> and break it.</li>
+    <li><strong>Why (C) is right:</strong> Look at rows 1 and 2. Both have <code>B = 1</code>, yet row 1 has <code>C = 1</code> and row 2 has <code>C = 0</code>. Because a single contradiction permanently disproves an FD on the schema, we are 100% certain that <strong><code>B</code> does not functionally determine <code>C</code></strong>.</li>
+  </ul>
+  </details>
+</section>
+
+<section>
+  <h2>9. Instance keys and counting superkeys (GATE 2014 Set 2)</h2>
+
+  <h3>Question 15 - GATE 2014 (Set 2)</h3>
+  <p>Given the following instance of <code>STUDENTS</code>:</p>
+  <table class="tt">
+    <tr><th>StudentID</th><th>StudentName</th><th>StudentEmail</th><th>StudentAge</th><th>CPI</th></tr>
+    <tr><td class="mono">2345</td><td class="mono">Shankar</td><td class="mono">shankar@math</td><td class="mono">X</td><td class="mono">9.4</td></tr>
+    <tr><td class="mono">1287</td><td class="mono">Swati</td><td class="mono">swati@ee</td><td class="mono">19</td><td class="mono">9.5</td></tr>
+    <tr><td class="mono">7853</td><td class="mono">Shankar</td><td class="mono">shankar@cse</td><td class="mono">19</td><td class="mono">9.4</td></tr>
+    <tr><td class="mono">9876</td><td class="mono">Swati</td><td class="mono">swati@mech</td><td class="mono">18</td><td class="mono">9.3</td></tr>
+    <tr><td class="mono">8765</td><td class="mono">Ganesh</td><td class="mono">ganesh@civil</td><td class="mono">19</td><td class="mono">8.7</td></tr>
+  </table>
+  <p>For <code>(StudentName, StudentAge)</code> to be a key for this instance, the value <code>X</code> should <strong>NOT</strong> be equal to what number?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: <code>19</code>.</strong></p>
+  <p>For <code>(StudentName, StudentAge)</code> to be a key, every row must have a unique <code>(Name, Age)</code> pair.</p>
+  <ul>
+    <li>Row 1 has <code>(Shankar, X)</code>.</li>
+    <li>Row 3 has <code>(Shankar, 19)</code>.</li>
+  </ul>
+  <p>If <code>X = 19</code>, both rows would have <code>(Shankar, 19)</code>, creating a duplicate and breaking key uniqueness. Therefore <strong><code>X &ne; 19</code></strong>.</p>
+  </details>
+
+  <h3>Question 16 - GATE 2014 (Set 2, Q21)</h3>
+  <p>What is the <strong>maximum number of superkeys</strong> for the relation schema <code>R(E, F, G, H)</code> with <code>E</code> as the key?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <p><strong>Answer: <code>8</code>.</strong></p>
+  <p>Every superset of the key <code>E</code> is a valid superkey. Imagine filling 4 slots: <code>[ E, _, _, _ ]</code>.</p>
+  <ul>
+    <li>Slot 1 (<code>E</code>) <strong>must</strong> be included (1 choice).</li>
+    <li>For each of the other 3 attributes (<code>F, G, H</code>), you have <strong>2 choices</strong>: include it or leave it out.</li>
+  </ul>
+  <p>Total superkeys = <code>1 &times; 2 &times; 2 &times; 2 = 2<sup>3</sup> = <strong>8</strong></code>: <code>{E, EF, EG, EH, EFG, EFH, EGH, EFGH}</code>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>Attribute closure (<code>X<sup>+</sup></code>):</strong> the set of all attributes you can derive starting from <code>X</code> using the given FDs.</li>
+    <li><strong>Superkey:</strong> <code>X<sup>+</sup> = R</code>. <strong>Candidate key:</strong> a minimal superkey (no proper subset is a superkey). By default, "key" means candidate key.</li>
+    <li><strong>Primary key:</strong> chosen by a human designer among candidate keys—cannot be derived from FDs alone.</li>
+    <li><strong>Missing from RHS shortcut:</strong> any attribute that never appears on the right-hand side of any FD must be inside every superkey and candidate key.</li>
+    <li><strong>Backwards substitution:</strong> if <code>X</code> is a superkey and <code>Y &rarr; X</code>, then <code>Y</code> is also a superkey.</li>
+    <li><strong>Counting superkeys:</strong> for a relation with <code>n</code> attributes and a single candidate key of size <code>k</code>, there are <code>2<sup>n-k</sup></code> superkeys.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Given <code>R(A, B, C, D)</code> with <code>A &rarr; B, B &rarr; C, C &rarr; D</code>, find <code>A<sup>+</sup></code> and all candidate keys.<br>
+     (b) Given <code>R(A, B, C, D, E)</code> with <code>A</code> as the only candidate key, how many superkeys exist?<br>
+     (c) In <code>R(P, Q, R, S)</code> with <code>P &rarr; Q</code> and <code>QR &rarr; S</code>, which attributes never appear on the RHS?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) A+ = {A, B, C, D}. Since A is missing from the RHS, A is the
+    only candidate key.
+
+(b) Remaining attributes: B, C, D, E (4 attributes).
+    Number of superkeys = 2^4 = 16.
+
+(c) RHS attributes are Q and S.
+    Attributes missing from the RHS: P and R.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What is the attribute closure X+?",
+      options: ["The set of all attributes that X can determine using the given FDs", "The set of all candidate keys", "The set of attributes missing from the RHS"], answer: 1 },
+    { q: "Given {A -> B, B -> C, D -> B}, what is A+?",
+      options: ["{A, B, C}", "{A, B, C, D}", "{A, B}"], answer: 1 },
+    { q: "Given {A -> B, B -> C, D -> B}, what is C+?",
+      options: ["{C}", "{B, C}", "{A, B, C}"], answer: 1 },
+    { q: "In relation R, if X+ equals the entire R, what is X?",
+      options: ["A superkey", "Always a primary key", "A foreign key"], answer: 1 },
+    { q: "What makes a superkey a candidate key?",
+      options: ["It is minimal (no proper subset is a superkey)", "It has at least two attributes", "It contains no NULLs"], answer: 1 },
+    { q: "Can you determine the primary key from functional dependencies alone?",
+      options: ["No - it is a human design choice among candidate keys", "Yes - it is always the first candidate key", "Yes - it is always a single attribute"], answer: 1 },
+    { q: "By default in DBMS exams, the word 'key' means:",
+      options: ["Candidate key", "Foreign key", "Superkey"], answer: 1 },
+    { q: "If an attribute NEVER appears on the RHS of any FD, then it:",
+      options: ["Must be included in every superkey and candidate key", "Can never be part of any key", "Is always a foreign key"], answer: 1 },
+    { q: "If X is a superkey and Y -> X holds, what can we conclude about Y?",
+      options: ["Y is also a superkey", "Y is never a superkey", "Y is a foreign key"], answer: 1 },
+    { q: "GATE 2006: Given AB->CD, AF->D, DE->F, C->G, F->E, G->A, which is FALSE?",
+      options: ["{AF}+ = {ACDEFG}", "{CF}+ = {ACDEFG}", "{BG}+ = {ABCDG}"], answer: 1 },
+    { q: "R(A,B,C,D,E) with A->B, BC->E, ED->A. Which attributes are missing from RHS?",
+      options: ["C and D", "A and B", "B and E"], answer: 1 },
+    { q: "R(A,B,C,D,E) with A->B, BC->E, ED->A. What are the candidate keys?",
+      options: ["ACD, BCD, CDE", "CD only", "AB, BC, ED"], answer: 1 },
+    { q: "R(A,B,C,D,E) with AB->C, AE->D, D->B. Which pair is a key?",
+      options: ["AE", "AB", "AC"], answer: 1 },
+    { q: "R(A,B,C,D,E,F,G) with AB->C, CD->E, EF->G, FG->E, DE->C, BC->A. Which is missing from RHS?",
+      options: ["B, D, F", "A, C, E", "A, G"], answer: 1 },
+    { q: "GATE 1999: R(A,B,C,D,E,F) with C->F, E->A, EC->D, A->B. Which is a key?",
+      options: ["EC", "CD", "AE"], answer: 1 },
+    { q: "GATE 2005: R(A,B,C,D,E,H) with A->B, BC->D, E->C, D->A. What are the CKs?",
+      options: ["AEH, BEH, DEH", "AE, BE, DE", "AEH, BEH, BCH"], answer: 1 },
+    { q: "GATE 2014 Set 1: R(E..N) with EF->G, F->IJ, EH->KL, K->M, L->N. What is the key?",
+      options: ["{E, F, H}", "{E, F}", "{E, F, H, K, L}"], answer: 1 },
+    { q: "If X -> Y holds on a single instance, what does that tell us about the schema?",
+      options: ["It may or may not hold on the schema", "It definitely holds on the schema", "It definitely fails on the schema"], answer: 1 },
+    { q: "If X -> Y is VIOLATED in a single instance, what does that tell us about the schema?",
+      options: ["It definitely does NOT hold on the schema", "It may still hold on the schema", "Nothing"], answer: 1 },
+    { q: "GATE 2002: Rows (1,1,1), (1,1,0), (2,3,2), (2,3,2). What can we conclude?",
+      options: ["B does not functionally determine C", "A functionally determines B", "B functionally determines C"], answer: 1 },
+    { q: "GATE 2014 Set 2: For (Shankar, X) and (Shankar, 19) to keep (Name, Age) unique, X must NOT be:",
+      options: ["19", "18", "20"], answer: 1 },
+    { q: "GATE 2014 Set 2: Max superkeys for R(E,F,G,H) with E as the key is:",
+      options: ["8", "4", "16"], answer: 1 },
+    { q: "For a 5-attribute relation with a single 1-attribute key, how many superkeys exist?",
+      options: ["16", "8", "32"], answer: 1 },
+    { q: "If BC is a superkey and B is already a superkey, is BC a candidate key?",
+      options: ["No - B is a proper subset of BC that is a superkey", "Yes - all superkeys are candidate keys", "Only if C is NOT NULL"], answer: 1 },
+    { q: "Given AB->C, BC->AD, D->E, CF->B on R(A..F), what is AB+?",
+      options: ["{A, B, C, D, E}", "{A, B, C, D, E, F}", "{A, B, C}"], answer: 1 },
+    { q: "Given A->BC, E->ABC, F->CD, CD->BEF on R(A..F), which single attribute is a CK?",
+      options: ["F", "A", "E"], answer: 1 },
+    { q: "In computing X+, when do you stop applying FD rules?",
+      options: ["When no new attributes can be added to X+", "After applying each rule exactly once", "When you find one superkey"], answer: 1 },
+    { q: "Which of the following is always inside X+?",
+      options: ["X itself", "Every attribute in R", "Only the primary key"], answer: 1 },
+    { q: "How many candidate keys can a single relation have?",
+      options: ["One or more", "Always exactly one", "At most two"], answer: 1 },
+    { q: "Every candidate key is:",
+      options: ["A superkey", "A foreign key", "A primary key"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
