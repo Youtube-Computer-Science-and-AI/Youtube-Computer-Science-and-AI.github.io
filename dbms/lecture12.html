@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 11 Boyce-Codd Normal Form (BCNF) and Advanced Normal Form Testing</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 11: Boyce-Codd Normal Form (BCNF) and Advanced Normal Form Testing</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>We have now climbed from 1NF through 2NF and 3NF. In this lecture we reach the top of the normal-form ladder: <strong>Boyce–Codd Normal Form</strong>, usually written <strong>BCNF</strong>. It is the strictest of the four forms and has the simplest rule of all.</p>
+  <p>But BCNF is not the only topic in this lecture. The handwritten notes also spend a lot of time on a <strong>2NF trap</strong> - a very common exam mistake where people check only the written functional dependencies and wrongly conclude that a table is in 2NF. We will walk through that trap carefully and learn the correct closure-based method.</p>
+  <ul>
+    <li><strong>BCNF definition</strong> - every FD must have a super key on the left</li>
+    <li><strong>A four-part exam question</strong> - the same style of question we saw for 2NF and 3NF, now tested against BCNF</li>
+    <li><strong>Master summary</strong> - all four normal forms side by side in one place</li>
+    <li><strong>The 2NF closure trap</strong> - why checking only the given FDs is not enough for 2NF, and how to fix it</li>
+    <li><strong>A 3NF example</strong> - to reinforce that checking given FDs is enough for 3NF and BCNF</li>
+    <li><strong>GATE 2008</strong> - a seven-column relation whose highest normal form is only 1NF</li>
+    <li><strong>GATE 2004</strong> - two questions: one on a student performance table (highest form: 3NF) and one on an employee details table (highest form: 2NF)</li>
+    <li><strong>Key theorems</strong> - two-attribute relations are always in BCNF; and if a relation is in 3NF but not BCNF, it must have at least two overlapping candidate keys</li>
+  </ul>
+  <p>The tools remain the same: candidate keys, closures, prime and non-prime attributes. BCNF just removes the one escape clause that 3NF allowed.</p>
+</section>
+
+<section>
+  <h2>1. Boyce-Codd Normal Form - Definition</h2>
+  <p>A relation <code>R</code> is in <strong>BCNF</strong> if, for every functional dependency <code>X &rarr; Y</code> in <code>R</code>, <code>X</code> is a <strong>super key</strong>.</p>
+  <pre>For all FD X -> Y:   X is a super key.</pre>
+  <p>That is the entire definition. There is no "or" clause. Compare it with 3NF:</p>
+  <table class="tt">
+    <tr><th>Normal Form</th><th>Rule for every FD X &rarr; Y</th></tr>
+    <tr><td>3NF</td><td>X is a super key <strong>or</strong> Y is a prime attribute</td></tr>
+    <tr><td>BCNF</td><td>X is a super key</td></tr>
+  </table>
+  <p>3NF forgives a dependency whose left side is not a super key, provided the right side is prime. BCNF withdraws that forgiveness. In BCNF, if the left side of any dependency is not a super key, the relation is not in BCNF.</p>
+
+  <h3>The only violation of BCNF</h3>
+  <p>Put negatively, there is exactly one way to break BCNF:</p>
+  <pre>A non-trivial FD  X -> Y  where X is NOT a super key.</pre>
+  <p>If you find even one dependency whose left side is not a super key, the relation is not in BCNF. You can stop immediately.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="BCNF violation pattern: a non-superkey on the left of an FD" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The only pattern that breaks BCNF</text>
+
+      <rect x="60" y="70" width="310" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="215" y="100" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Left side X</text>
+      <text x="215" y="126" text-anchor="middle" font-size="13" fill="#000">is NOT a super key</text>
+      <text x="215" y="148" text-anchor="middle" font-size="12" fill="#000">(X+ is missing at least one attribute of R)</text>
+
+      <line x1="375" y1="115" x2="520" y2="115" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="447" y="100" text-anchor="middle" font-size="13" fill="#000">determines</text>
+
+      <rect x="530" y="70" width="310" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="685" y="100" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Right side Y</text>
+      <text x="685" y="126" text-anchor="middle" font-size="13" fill="#000">any attribute</text>
+      <text x="685" y="148" text-anchor="middle" font-size="12" fill="#000">(prime or not - BCNF does not care)</text>
+
+      <text x="450" y="182" text-anchor="middle" font-size="13" fill="#000">Find this pattern anywhere in F  =&gt;  R is NOT in BCNF</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The one and only BCNF violation. If the left-hand side of any dependency is not a super key, the relation fails BCNF. The right-hand side does not matter.</figcaption>
+  </figure>
+
+  <h3>Question 1</h3>
+  <p>A relation is in BCNF. Is it automatically in 3NF? Is it automatically in 2NF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Yes to both.</strong></p>
+    <p>BCNF is stricter than 3NF, and 3NF is stricter than 2NF. So a BCNF relation satisfies 3NF, 2NF and 1NF automatically. The implication only goes one way, though - a 3NF relation is not necessarily in BCNF, and a 2NF relation is not necessarily in 3NF.</p>
+    <pre>BCNF  =>  3NF  =>  2NF  =>  1NF
+   (left implies right; right does NOT imply left)</pre>
+  </details>
+</section>
+
+<section>
+  <h2>2. Four-Part Exam Question - Which Relations Are in BCNF?</h2>
+
+  <h3>Question 2</h3>
+  <p>Which of the following relations is in Boyce–Codd Normal Form (BCNF)? Justify each part using candidate keys and the BCNF test.</p>
+
+  <table class="tt">
+    <tr><th>Part</th><th>Relation</th><th>Functional dependencies</th></tr>
+    <tr><td>A</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ C &rarr; B, BC &rarr; A, A &rarr; C, BD &rarr; A }</td></tr>
+    <tr><td>B</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ BD &rarr; C, AB &rarr; D, AC &rarr; B, BD &rarr; A }</td></tr>
+    <tr><td>C</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ A &rarr; D, C &rarr; A, D &rarr; B, AC &rarr; B }</td></tr>
+    <tr><td>D</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ A &rarr; C, B &rarr; A, A &rarr; D, AD &rarr; C }</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+
+    <h4>Part A - R(A, B, C, D), F = { C → B, BC → A, A → C, BD → A }</h4>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <p>The right-hand sides are <code>B</code>, <code>A</code>, <code>C</code> and <code>A</code>. The attribute <code>D</code> never appears on any right-hand side, so <code>D</code> is in every candidate key.</p>
+    <pre>D+  = {D}                          no rule fires from D alone
+AD+ = {A, D} -> {A, D, C} -> {A, D, C, B}    using A -> C, then C -> B (and BC -> A)    CK
+BD+ = {B, D} -> {B, D, A} -> {B, D, A, C}    using BD -> A, then A -> C                CK
+CD+ = {C, D} -> {C, D, B} -> {C, D, B, A}    using C -> B, then BC -> A                CK</pre>
+    <p>All three pairs reach the whole relation and none contains another, so <code>CK = { AD, BD, CD }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    </table>
+    <p>Every attribute is prime, so this relation is certainly in 3NF. But BCNF is stricter - we must check that every FD's left side is a super key.</p>
+    <p><strong>Step 2 - check each FD.</strong> Look at <code>C &rarr; B</code>:</p>
+    <ul>
+      <li><code>C+ = {C, B}</code> (using <code>C &rarr; B</code>), which is missing <code>A</code> and <code>D</code>. So <code>C</code> is <strong>not a super key</strong>.</li>
+      <li>That alone is a BCNF violation - the right side does not matter.</li>
+    </ul>
+    <pre>C -> B :  C is NOT a super key  =&gt;  VIOLATION of BCNF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in BCNF.</p>
+    <p>Notice how this relation is a perfect example of 3NF-but-not-BCNF: every attribute is prime, so 3NF passes, but a non-superkey on the left breaks BCNF.</p>
+
+    <h4>Part B - R(A, B, C, D), F = { BD → C, AB → D, AC → B, BD → A }</h4>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <p>Every attribute appears on some right-hand side, so the "not on any RHS" shortcut gives nothing. No single attribute determines anything on its own, so we test all six pairs:</p>
+    <pre>AB+ = {A, B} -> {A, B, D} -> {A, B, D, C}    using AB -> D, then BD -> C    CK
+AC+ = {A, C} -> {A, C, B} -> {A, C, B, D}    using AC -> B, then AB -> D    CK
+AD+ = {A, D}                                  nothing fires  -> not a key
+BC+ = {B, C}                                  nothing fires  -> not a key
+BD+ = {B, D} -> {B, D, C} -> {B, D, C, A}    using BD -> C, then BD -> A    CK
+CD+ = {C, D}                                  nothing fires  -> not a key</pre>
+    <p>The minimal superkeys are <code>AB</code>, <code>AC</code> and <code>BD</code>, so <code>CK = { AB, AC, BD }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    </table>
+    <p><strong>Step 2 - check each FD.</strong> Look at the left sides of all four dependencies:</p>
+    <ul>
+      <li><code>BD &rarr; C</code>: <code>BD</code> is a candidate key (hence a super key). Passes.</li>
+      <li><code>AB &rarr; D</code>: <code>AB</code> is a candidate key. Passes.</li>
+      <li><code>AC &rarr; B</code>: <code>AC</code> is a candidate key. Passes.</li>
+      <li><code>BD &rarr; A</code>: <code>BD</code> is a candidate key. Passes.</li>
+    </ul>
+    <pre>Every FD's left side is a super key  =&gt;  R IS in BCNF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is in <strong>BCNF</strong>.</p>
+
+    <h4>Part C - R(A, B, C, D), F = { A → D, C → A, D → B, AC → B }</h4>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>D</code>, <code>A</code>, <code>B</code> and <code>B</code>. The attribute <code>C</code> never appears on any right-hand side, so <code>C</code> is in every candidate key.</p>
+    <pre>C+ = {C}          start
+   = {C, A}       using C -> A
+   = {C, A, D}    using A -> D
+   = {C, A, D, B} using D -> B</pre>
+    <p><code>C</code> alone reaches everything, so <code>CK = { C }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+    </table>
+    <p><strong>Step 2 - check each FD.</strong> Look at <code>A &rarr; D</code>:</p>
+    <ul>
+      <li><code>A+ = {A, D}</code>, which is missing <code>B</code> and <code>C</code>. So <code>A</code> is <strong>not a super key</strong>.</li>
+    </ul>
+    <pre>A -> D :  A is NOT a super key  =&gt;  VIOLATION of BCNF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in BCNF.</p>
+
+    <h4>Part D - R(A, B, C, D), F = { A → C, B → A, A → D, AD → C }</h4>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>C</code>, <code>A</code>, <code>D</code> and <code>C</code>. The attribute <code>B</code> never appears on any right-hand side, so <code>B</code> is in every candidate key.</p>
+    <pre>B+ = {B}            start
+   = {B, A}         using B -> A
+   = {B, A, C}      using A -> C
+   = {B, A, C, D}   using A -> D</pre>
+    <p><code>B</code> alone reaches everything, so <code>CK = { B }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>No</td><td>Yes</td><td>No</td><td>No</td></tr>
+    </table>
+    <p><strong>Step 2 - check each FD.</strong> Look at <code>A &rarr; C</code>:</p>
+    <ul>
+      <li><code>A+ = {A, C, D}</code>, which is missing <code>B</code>. So <code>A</code> is <strong>not a super key</strong>.</li>
+    </ul>
+    <pre>A -> C :  A is NOT a super key  =&gt;  VIOLATION of BCNF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in BCNF.</p>
+
+    <h4>Overall conclusion</h4>
+    <p>Only <strong>Part B</strong> is in BCNF. Parts A, C and D all have at least one dependency whose left side is not a super key.</p>
+  </details>
+</section>
+
+<section>
+  <h2>3. Shortcut Method and Master Summary</h2>
+  <p>For BCNF, there is a very mechanical way to check a relation: for each FD <code>X &rarr; Y</code>, compute <code>X+</code>. If <code>X+</code> contains every attribute of <code>R</code>, then <code>X</code> is a super key and that FD passes. If every FD passes, the relation is in BCNF.</p>
+  <pre>For each FD X -> Y:
+    compute X+
+    if X+ contains all of R, X is a super key (this FD passes)
+    if any FD fails, R is NOT in BCNF</pre>
+
+  <h3>Master summary of all normal forms</h3>
+  <table class="tt">
+    <tr><th>Form</th><th>Rule</th><th>The violation</th></tr>
+    <tr><td>1NF</td><td>Every attribute's domain is atomic</td><td>A multi-valued or composite attribute</td></tr>
+    <tr><td>2NF</td><td>In 1NF, every non-prime attribute is fully dependent on each candidate key</td><td>A proper subset of a candidate key determines a non-prime attribute</td></tr>
+    <tr><td>3NF</td><td>In 2NF, for every FD <code>X &rarr; Y</code>, <code>X</code> is a super key or <code>Y</code> is prime</td><td>A non-superkey determines a non-prime attribute</td></tr>
+    <tr><td>BCNF</td><td>For every FD <code>X &rarr; Y</code>, <code>X</code> is a super key</td><td>A non-superkey on the left of any FD</td></tr>
+  </table>
+
+  <p>Two structural facts from the notes are worth memorising:</p>
+  <ul>
+    <li><strong>Every relation is in 1NF by default.</strong> 1NF is part of the formal definition of a relation; 2NF, 3NF and BCNF are defined with respect to functional dependencies.</li>
+    <li><strong>Any relation with exactly two attributes is always in BCNF</strong> (and therefore also in 3NF, 2NF and 1NF).</li>
+  </ul>
+
+  <h3>Question 3</h3>
+  <p>Are the following statements true or false?</p>
+  <p><strong>A.</strong> A relation with only two attributes is always in BCNF.</p>
+  <p><strong>B.</strong> A relation can be in 3NF but not in BCNF.</p>
+  <p><strong>C.</strong> A relation can be in 2NF but not in 3NF.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <ul>
+      <li><strong>A is true.</strong> With only two attributes, say <code>R(A, B)</code>, the only possible non-trivial FDs are <code>A &rarr; B</code> and <code>B &rarr; A</code> (and possibly both). In each case the left side is either <code>A</code> or <code>B</code>, and whichever one appears on the left of a non-trivial FD must be a super key, because the relation has only two attributes. If both <code>A &rarr; B</code> and <code>B &rarr; A</code> hold, both are candidate keys and both are super keys. So BCNF always holds.</li>
+      <li><strong>B is true.</strong> Part A of Question 2 is an example: every attribute is prime, so 3NF passes, but <code>C &rarr; B</code> has a non-superkey left side, so BCNF fails.</li>
+      <li><strong>C is true.</strong> We saw an example in the previous lecture: <code>R(A, B, C, D)</code> with <code>F = { AB &rarr; C, C &rarr; D }</code> is in 2NF (the candidate key <code>AB</code> has no proper subsets that determine anything) but not in 3NF (because <code>C &rarr; D</code> has a non-superkey left side and a non-prime right side).</li>
+    </ul>
+  </details>
+</section>
+
+<section>
+  <h2>4. The 2NF Closure Trap</h2>
+  <p>This section is about a subtle but very common exam mistake.Let's see exactly what goes wrong.</p>
+
+  <h3>Question 4</h3>
+  <p>Consider <code>R(A, B, C, D, E)</code> with <code>FD = { ABC &rarr; D, CD &rarr; A, AD &rarr; E }</code>. Is <code>R</code> in 2NF?</p>
+
+  <p>A tempting but <strong>wrong</strong> approach goes like this:</p>
+  <ol>
+    <li>Find candidate keys: <code>ABC</code> and <code>BCD</code> both reach all five attributes, so <code>CK = { ABC, BCD }</code>.</li>
+    <li>Prime attributes: <code>A, B, C, D</code>. Non-prime: <code>E</code>.</li>
+    <li>Look at the three written FDs: none of them has a proper subset of a candidate key on the left determining <code>E</code>. So you conclude 2NF holds.</li>
+  </ol>
+
+  <p><strong>That conclusion is wrong.</strong> Open the answer box to see why, and what the correct method is.</p>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <pre>BC+  = {B, C}                       no rule fires from BC alone
+ABC+ = {A, B, C} -> {A, B, C, D} -> {A, B, C, D, E}    using ABC -> D, then AD -> E   CK
+BCD+ = {B, C, D} -> {B, C, D, A} -> {B, C, D, A, E}    using CD -> A, then AD -> E   CK
+EBC+ = {E, B, C}                    no rule fires from EBC alone</pre>
+    <p>So <code>CK = { ABC, BCD }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B, C, D }
+Non-prime attribute = { E }</pre>
+
+    <p><strong>Step 2 - the mistake.</strong> Looking only at the three written FDs, none of them has a proper subset of a candidate key on the left. So the table looks like it is in 2NF.</p>
+    <p>But that is not enough. To test 2NF properly, you must check what the <strong>maximum-sized proper subsets</strong> of the candidate keys can reach through <em>chains</em> of rules. The written FDs are not the whole story - their closures are.</p>
+
+    <p><strong>Step 3 - the correct check.</strong> The candidate keys are <code>ABC</code> and <code>BCD</code>. Their maximum-sized proper subsets are the two-attribute pieces:</p>
+    <pre>AB, BC, AC, BD, CD</pre>
+    <p>Compute the closure of each of those pairs using the full FD set:</p>
+    <pre>AB+ = {A, B}                 no rule fires
+BC+ = {B, C}                 no rule fires
+AC+ = {A, C}                 no rule fires
+BD+ = {B, D}                 no rule fires
+CD+ = {C, D}                 start
+    = {C, D, A}              using CD -> A
+    = {C, D, A, E}           using AD -> E</pre>
+    <p><code>CD+</code> contains <code>E</code>, which is a non-prime attribute. And <code>CD</code> is a proper subset of the candidate key <code>BCD</code>. That is exactly the 2NF violation pattern.</p>
+    <pre>Proper subset of CK  ->  Non-prime attribute
+       CD              ->        E            VIOLATION of 2NF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in 2NF.</p>
+
+    <p><strong>Why the shortcut fails.</strong> The rule <code>CD &rarr; E</code> is not written explicitly in <code>F</code>. It is a <em>derived</em> dependency: <code>CD &rarr; A</code> and <code>AD &rarr; E</code> together imply <code>CD &rarr; E</code>. For 2NF, you must check the closure of each proper subset of the candidate keys, not just the given FDs. For 3NF and BCNF, checking the given FDs is enough - that is the crucial difference.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 280" role="img" aria-label="Flowchart for checking 2NF: either a violation exists directly, or check closures of maximum-sized proper subsets" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Correct procedure for checking 2NF</text>
+
+      <rect x="360" y="45" width="180" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Relation R</text>
+
+      <line x1="450" y1="91" x2="450" y2="120" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="250" y="125" width="400" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="153" text-anchor="middle" font-size="13" fill="#000">Find all candidate keys and classify attributes</text>
+
+      <line x1="450" y1="171" x2="450" y2="200" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="180" y="205" width="540" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="450" y="230" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Check closures of maximum-sized proper subsets of every CK</text>
+      <text x="450" y="252" text-anchor="middle" font-size="12" fill="#000">If any subset's closure contains a non-prime attribute =&gt; NOT in 2NF</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The correct 2NF test. You do not just read the written FDs; you compute the closures of the largest proper subsets of the candidate keys. Any derived dependency that reaches a non-prime attribute is a violation.</figcaption>
+  </figure>
+
+  <h3>Question 5</h3>
+  <p>Why is checking only the given FDs enough for 3NF and BCNF, but not enough for 2NF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Because 3NF and BCNF are defined directly in terms of every FD that holds in the relation, and the given set <code>F</code> is a basis for all of them. If every FD in <code>F</code> satisfies the 3NF/BCNF condition, then every FD in <code>F+</code> does too (the condition is preserved under implication). So checking the given FDs is enough.</p>
+    <p>2NF, however, is defined in terms of <strong>proper subsets of candidate keys</strong> determining non-prime attributes. That is a statement about the closure of each subset, not about the written FDs. A violation can be hidden inside a chain like <code>CD &rarr; A</code> and <code>AD &rarr; E</code>, which together give <code>CD &rarr; E</code>. You will not see that by scanning the written FDs; you have to compute the closure of <code>CD</code>.</p>
+    <pre>3NF / BCNF : check the given FDs directly
+2NF        : check closures of maximum-sized proper subsets of CKs</pre>
+  </details>
+</section>
+
+<section>
+  <h2>5. A 3NF Example - Checking Given FDs Is Enough</h2>
+
+  <h3>Question 6</h3>
+  <p>Consider <code>R(A, B, C, D, E)</code> with <code>FD = { AB &rarr; C, AD &rarr; BCE, CD &rarr; ABE }</code>. Is <code>R</code> in 3NF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <p>The right-hand sides are <code>C</code>, <code>B</code>, <code>C</code>, <code>E</code>, <code>A</code>, <code>B</code>, <code>E</code>. The attribute <code>D</code> never appears on any right-hand side, so <code>D</code> is in every candidate key.</p>
+    <pre>D+   = {D}                       no rule fires from D alone
+AD+  = {A, D} -> {A, D, B, C, E}  using AD -> BCE                CK
+BD+  = {B, D}                     no rule fires
+CD+  = {C, D} -> {C, D, A, B, E}  using CD -> ABE                CK
+ED+  = {E, D}                     no rule fires
+BED+ = {B, E, D}                  no rule fires</pre>
+    <p>So <code>CK = { AD, CD }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>No</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, C, D }
+Non-prime attribute = { B, E }</pre>
+
+    <p><strong>Step 2 - check each FD.</strong></p>
+    <ul>
+      <li><code>AB &rarr; C</code>: <code>C</code> is a prime attribute. Passes the 3NF condition (<em>Y is prime</em>).</li>
+      <li><code>AD &rarr; BCE</code>: <code>AD</code> is a candidate key, hence a super key. Passes (<em>X is super key</em>).</li>
+      <li><code>CD &rarr; ABE</code>: <code>CD</code> is a candidate key, hence a super key. Passes.</li>
+    </ul>
+    <pre>Every FD passes the 3NF test  =&gt;  R IS in 3NF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is in <strong>3NF</strong>.</p>
+    <p>And here, unlike the 2NF example, we did <em>not</em> need to check closures of proper subsets. Scanning the given FDs was enough - which is exactly the point the notes are making.</p>
+  </details>
+</section>
+
+<section>
+  <h2>6. GATE 2008 - A Relation That Is Not Even in 2NF</h2>
+
+  <h3>Question 7</h3>
+  <p>Let <code>R(A, B, C, D, E, P, G)</code> be a relational schema in which the following functional dependencies hold: <code>AB &rarr; CD</code>, <code>DE &rarr; P</code>, <code>C &rarr; E</code>, <code>P &rarr; C</code>, and <code>B &rarr; G</code>. The relational schema <code>R</code> is:</p>
+  <ol type="A">
+    <li>in BCNF</li>
+    <li>in 3NF, but not in BCNF</li>
+    <li>in 2NF, but not in 3NF</li>
+    <li>not in 2NF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is D: not in 2NF.</strong></p>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>C</code>, <code>D</code>, <code>P</code>, <code>E</code>, <code>C</code>, <code>G</code>. The attributes <code>A</code> and <code>B</code> never appear on any right-hand side, so both are in every candidate key.</p>
+    <pre>AB+ = {A, B}                start
+    = {A, B, C, D}          using AB -> CD
+    = {A, B, C, D, E}       using C -> E
+    = {A, B, C, D, E, P}    using DE -> P
+    = {A, B, C, D, E, P, G} using B -> G</pre>
+    <p><code>AB</code> reaches all seven attributes, and neither <code>A</code> nor <code>B</code> does so alone (no rule fires from <code>A</code>; <code>B+ = {B, G}</code>). So <code>CK = { AB }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>P</th><th>G</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B }
+Non-prime attribute = { C, D, E, P, G }</pre>
+
+    <p><strong>Step 2 - check from the strictest to the simplest.</strong></p>
+    <ul>
+      <li><strong>BCNF:</strong> Look at <code>DE &rarr; P</code>. <code>DE+ = {D, E, P}</code>, which is not the whole relation, so <code>DE</code> is not a super key. Violation of BCNF.</li>
+      <li><strong>3NF:</strong> Look at <code>DE &rarr; P</code>. <code>DE</code> is not a super key, and <code>P</code> is not prime. Violation of 3NF.</li>
+      <li><strong>2NF:</strong> Look at <code>B &rarr; G</code>. <code>B</code> is a proper subset of the candidate key <code>AB</code>, and <code>G</code> is a non-prime attribute. That is the 2NF violation pattern.</li>
+    </ul>
+    <pre>B -> G :  B is a proper subset of CK, G is non-prime  =&gt;  NOT in 2NF</pre>
+    <p><strong>Conclusion:</strong> the relation is not even in 2NF, so the answer is <strong>D</strong>.</p>
+    <p>The closure method for 2NF confirms it: the maximum-sized proper subsets of <code>AB</code> are <code>A</code> and <code>B</code>, and <code>B+ = {B, G}</code> contains the non-prime attribute <code>G</code>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>7. GATE 2004 - Student Performance Table</h2>
+  <p>Here is a real-world style relation. Reading through the attributes makes the dependencies easy to see.</p>
+
+  <h3>Question 8</h3>
+  <p>The relation scheme <code>StudentPerformance(name, courseNo, rollNo, grade)</code> has the following functional dependencies:</p>
+  <ul>
+    <li><code>name, courseNo &rarr; grade</code></li>
+    <li><code>rollNo, courseNo &rarr; grade</code></li>
+    <li><code>name &rarr; rollNo</code></li>
+    <li><code>rollNo &rarr; name</code></li>
+  </ul>
+  <p>The <strong>highest</strong> normal form of this relation scheme is:</p>
+  <ol type="A">
+    <li>2NF</li>
+    <li>3NF</li>
+    <li>BCNF</li>
+    <li>4NF</li>
+  </ol>
+
+  <p>Here is a small sample of what the table would look like:</p>
+  <table class="tt">
+    <tr><th>name</th><th>courseNo</th><th>rollNo</th><th>grade</th></tr>
+    <tr><td>Riya</td><td>CS101</td><td>101</td><td>A</td></tr>
+    <tr><td>Riya</td><td>CS102</td><td>101</td><td>B+</td></tr>
+    <tr><td>Sam</td><td>CS101</td><td>102</td><td>A-</td></tr>
+    <tr><td>Sam</td><td>CS102</td><td>102</td><td>B</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: 3NF.</strong></p>
+    <p><strong>Step 1 - rename attributes for convenience.</strong></p>
+    <pre>c = courseNo,  n = name,  r = rollNo,  g = grade
+F = { nc -> g,  rc -> g,  n -> r,  r -> n }</pre>
+    <p><strong>Step 2 - find the candidate keys.</strong></p>
+    <p>The right-hand sides are <code>g</code>, <code>g</code>, <code>r</code>, <code>n</code>. The attribute <code>c</code> never appears on any right-hand side, so <code>c</code> is in every candidate key.</p>
+    <pre>c+  = {c}                    no rule fires
+rc+ = {r, c} -> {r, c, g, n} using rc -> g, then r -> n     CK
+nc+ = {n, c} -> {n, c, g, r} using nc -> g, then n -> r     CK
+gc+ = {g, c}                 no rule fires</pre>
+    <p>So <code>CK = { rc, nc }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>n</th><th>c</th><th>r</th><th>g</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { n, c, r }
+Non-prime attribute = { g }</pre>
+
+    <p><strong>Step 3 - check each FD for BCNF and 3NF.</strong></p>
+    <table class="tt">
+      <tr><th>FD</th><th>BCNF?</th><th>3NF?</th><th>Why</th></tr>
+      <tr><td><code>nc &rarr; g</code></td><td>Yes</td><td>Yes</td><td><code>nc</code> is a super key</td></tr>
+      <tr><td><code>rc &rarr; g</code></td><td>Yes</td><td>Yes</td><td><code>rc</code> is a super key</td></tr>
+      <tr><td><code>n &rarr; r</code></td><td>No</td><td>Yes</td><td><code>n</code> is not a super key, but <code>r</code> is prime</td></tr>
+      <tr><td><code>r &rarr; n</code></td><td>No</td><td>Yes</td><td><code>r</code> is not a super key, but <code>n</code> is prime</td></tr>
+    </table>
+    <p>The two dependencies <code>n &rarr; r</code> and <code>r &rarr; n</code> break BCNF, because their left sides are not super keys. But they pass 3NF, because their right sides are prime attributes. So the highest normal form is <strong>3NF</strong>.</p>
+    <pre>3NF holds because both offending right sides are prime.
+BCNF fails because neither left side is a super key.
+=&gt; Highest normal form = 3NF (answer B)</pre>
+  </details>
+</section>
+
+<section>
+  <h2>8. GATE 2004 - Employee Details Table</h2>
+
+  <h3>Question 9</h3>
+  <p>A relation <code>Empdtl</code> is defined with attributes <code>empcode</code> (unique), <code>name</code>, <code>street</code>, <code>city</code>, <code>state</code>, and <code>pincode</code>. For any pincode, there is only one city and state. Also, for any given street, city and state, there is just one pincode. In normalization terms, <code>Empdtl</code> is a relation in:</p>
+  <ol type="A">
+    <li>1NF only</li>
+    <li>2NF and hence also in 1NF</li>
+    <li>3NF and hence also in 2NF and 1NF</li>
+    <li>BCNF and hence also in 3NF, 2NF and 1NF</li>
+  </ol>
+
+  <p>Here is a small sample of what the table would look like:</p>
+  <table class="tt">
+    <tr><th>empcode</th><th>name</th><th>street</th><th>city</th><th>state</th><th>pincode</th></tr>
+    <tr><td class="mono">E01</td><td>Asha</td><td>MG Road</td><td>Pune</td><td>MH</td><td class="mono">411001</td></tr>
+    <tr><td class="mono">E02</td><td>Ben</td><td>FC Road</td><td>Pune</td><td>MH</td><td class="mono">411004</td></tr>
+    <tr><td class="mono">E03</td><td>Chen</td><td>Park Street</td><td>Kolkata</td><td>WB</td><td class="mono">700016</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: 2NF and hence also in 1NF.</strong></p>
+    <p><strong>Step 1 - rename attributes and write the FDs.</strong></p>
+    <pre>E = empcode,  N = name,  S = street,
+C = city,     M = state, P = pincode
+
+E is unique, so E determines everything:
+    E -> N S C M P
+
+For any pincode, there is only one city and state:
+    P -> C M
+
+For a given street, city and state, there is just one pincode:
+    S C M -> P</pre>
+    <p>So <code>F = { E &rarr; NSCMP, P &rarr; CM, SCM &rarr; P }</code>.</p>
+
+    <p><strong>Step 2 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>N, S, C, M, P, C, M, P</code>. The attribute <code>E</code> never appears on any right-hand side, so <code>E</code> is in every candidate key. And <code>E+</code> contains all six attributes, so <code>CK = { E }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>E</th><th>N</th><th>S</th><th>C</th><th>M</th><th>P</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { E }
+Non-prime attribute = { N, S, C, M, P }</pre>
+
+    <p><strong>Step 3 - check the normal forms.</strong></p>
+    <ul>
+      <li><strong>BCNF:</strong> Look at <code>P &rarr; CM</code>. <code>P+ = {P, C, M}</code>, which is not the whole relation, so <code>P</code> is not a super key. Violation of BCNF.</li>
+      <li><strong>3NF:</strong> Look at <code>P &rarr; CM</code>. <code>P</code> is not a super key, and <code>C</code> and <code>M</code> are not prime. Violation of 3NF.</li>
+      <li><strong>2NF:</strong> The candidate key is <code>E</code>, a single attribute, so it has no proper subsets. Therefore no partial dependency is possible, and 2NF holds.</li>
+    </ul>
+    <pre>BCNF fails  (P -> CM has non-superkey LHS)
+3NF  fails  (P -> CM has non-prime RHS)
+2NF  holds  (single-attribute CK has no proper subsets)
+=&gt; Highest normal form = 2NF (answer B)</pre>
+    <p><strong>Conclusion:</strong> <code>Empdtl</code> is in 2NF but not in 3NF. The answer is B.</p>
+  </details>
+</section>
+
+<section>
+  <h2>9. Key Theorems and a True/False Question</h2>
+
+  <h3>Two theorems worth memorising</h3>
+  <ul>
+    <li><strong>Theorem 1:</strong> A relation with exactly <strong>two attributes</strong> is always in BCNF (and therefore also in 3NF, 2NF and 1NF).</li>
+    <li><strong>Theorem 2:</strong> If a relation is in <strong>3NF but not in BCNF</strong>, then it must have at least <strong>two overlapping candidate keys</strong>. For example, candidate keys like <code>ABC</code> and <code>BCD</code>, which share <code>BC</code>.</li>
+  </ul>
+  <p>Theorem 2 is particularly useful as a sanity check. If you find a relation that is in 3NF but not BCNF, then you should be able to point to two candidate keys that overlap. Part A of Question 2 is exactly this situation: the candidate keys are <code>AD</code>, <code>BD</code> and <code>CD</code>, and they overlap on <code>D</code>.</p>
+
+  <h3>Question 10</h3>
+  <p>Consider the following statements.</p>
+  <ol>
+    <li>If relation <code>R</code> is in 3NF and every key is simple (each candidate key is a single attribute), then <code>R</code> is in BCNF.</li>
+    <li>If relation <code>R</code> is in 3NF and <code>R</code> has only one key, then <code>R</code> is in BCNF.</li>
+  </ol>
+  <p>Which of the following is correct?</p>
+  <ol type="A">
+    <li>Both 1 and 2 are true</li>
+    <li>1 is true but 2 is false</li>
+    <li>1 is false and 2 is true</li>
+    <li>Both 1 and 2 are false</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A: both statements are true.</strong></p>
+    <p><strong>Why statement 1 is true.</strong> Suppose <code>R</code> is in 3NF and every candidate key is a single attribute. For any FD <code>X &rarr; Y</code> that violates BCNF, <code>X</code> would have to be a non-superkey. But by Theorem 2, a 3NF-but-not-BCNF relation must have at least two overlapping candidate keys. If every candidate key is a single attribute, two candidate keys cannot overlap (a single-attribute key cannot share an attribute with a different single-attribute key without being the same key). So no violation is possible, and <code>R</code> is in BCNF.</p>
+    <p><strong>Why statement 2 is true.</strong> Suppose <code>R</code> is in 3NF and has only one candidate key. Again, Theorem 2 says a 3NF-but-not-BCNF relation needs at least two overlapping candidate keys. With only one candidate key, that cannot happen. So <code>R</code> must be in BCNF.</p>
+    <pre>3NF but NOT BCNF  =&gt;  at least 2 overlapping candidate keys
+
+Every key simple  =&gt; no overlap possible  =&gt; BCNF
+Only one key      =&gt; no overlap possible  =&gt; BCNF</pre>
+    <p>Both statements are therefore true.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>BCNF:</strong> for every FD <code>X &rarr; Y</code>, <code>X</code> is a super key. No exceptions.</li>
+    <li><strong>The only BCNF violation:</strong> a non-superkey on the left side of any FD. The right side does not matter.</li>
+    <li><strong>BCNF vs. 3NF:</strong> 3NF allows <code>Y</code> to be prime; BCNF does not. BCNF is stricter.</li>
+    <li><strong>Normal form ladder:</strong> BCNF &rarr; 3NF &rarr; 2NF &rarr; 1NF. Each form implies the ones to its right.</li>
+    <li><strong>Two-attribute relations</strong> are always in BCNF (and therefore in 3NF, 2NF and 1NF).</li>
+    <li><strong>3NF but not BCNF</strong> requires at least two overlapping candidate keys.</li>
+    <li><strong>The 2NF trap:</strong> checking only the given FDs is not enough for 2NF. You must compute the closures of the maximum-sized proper subsets of the candidate keys.</li>
+    <li><strong>For 3NF and BCNF</strong>, checking the given FDs is enough; for 2NF it is not.</li>
+    <li><strong>GATE 2008:</strong> a relation whose highest normal form is 1NF, because <code>B &rarr; G</code> violates 2NF.</li>
+    <li><strong>GATE 2004 StudentPerformance:</strong> highest normal form 3NF, because <code>n &rarr; r</code> and <code>r &rarr; n</code> break BCNF but pass 3NF.</li>
+    <li><strong>GATE 2004 Empdtl:</strong> highest normal form 2NF, because <code>P &rarr; CM</code> breaks 3NF and BCNF, while the single-attribute key keeps 2NF intact.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) For <code>R(A, B, C, D)</code> with <code>F = { AB &rarr; C, C &rarr; D, D &rarr; A }</code>, find all candidate keys and determine the highest normal form.<br>
+     (b) For <code>R(A, B, C, D, E)</code> with <code>F = { AB &rarr; CDE, CD &rarr; ABE }</code>, determine whether it is in BCNF.<br>
+     (c) Explain why a relation with exactly two attributes is always in BCNF.<br>
+     (d) A relation is in 3NF but not in BCNF. What must be true about its candidate keys?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) R(A,B,C,D), F = { AB -> C, C -> D, D -> A }
+    RHS = C, D, A. The attribute B never appears on any RHS,
+    so B is in every candidate key.
+    B+  = {B}                 no rule fires
+    AB+ = {A, B} -> {A, B, C} -> {A, B, C, D}   CK
+    BC+ = {B, C} -> {B, C, D} -> {B, C, D, A}   CK
+    BD+ = {B, D} -> {B, D, A} -> {B, D, A, C}   CK
+    CK = { AB, BC, BD }
+    Prime = { A, B, C, D }, Non-prime = empty set
+    Check BCNF: C -> D, C is not a super key (C+ = {C, D})
+    => NOT in BCNF. It is in 3NF (all attributes prime).
+    Highest normal form = 3NF.
+
+(b) R(A,B,C,D,E), F = { AB -> CDE, CD -> ABE }
+    CK = { AB, CD }   (from earlier lecture)
+    Prime = { A, B, C, D }, Non-prime = { E }
+    Check BCNF: both FDs have CK on the left (super keys).
+    => R IS in BCNF.
+
+(c) With two attributes R(A,B), the only non-trivial FDs are
+    A -> B and/or B -> A. Whichever attribute is on the left of
+    a non-trivial FD must be a super key, because the relation
+    has only two attributes. So BCNF always holds.
+
+(d) It must have at least two overlapping candidate keys.
+    (Theorem: 3NF but not BCNF => at least 2 overlapping CKs.)</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What is the definition of BCNF?",
+      options: ["For every FD X -> Y, X is a super key", "For every FD X -> Y, Y is prime", "For every FD X -> Y, X is a candidate key"], answer: 1 },
+    { q: "What is the only pattern that violates BCNF?",
+      options: ["A non-superkey on the left side of any FD", "A non-prime attribute on the right side of any FD", "A multi-valued attribute"], answer: 1 },
+    { q: "If a relation is in BCNF, is it automatically in 3NF?",
+      options: ["Yes, BCNF is stricter than 3NF", "No, they are unrelated", "Only if it has no composite keys"], answer: 1 },
+    { q: "If a relation is in 3NF, is it automatically in BCNF?",
+      options: ["No, 3NF allows a prime right side as an exception", "Yes, always", "Only if every attribute is prime"], answer: 1 },
+    { q: "A relation with exactly two attributes is always in:",
+      options: ["BCNF (and therefore also 3NF, 2NF and 1NF)", "1NF only", "2NF but not 3NF"], answer: 1 },
+    { q: "If a relation is in 3NF but not in BCNF, what must be true?",
+      options: ["It has at least two overlapping candidate keys", "It has no candidate keys", "It has exactly one candidate key"], answer: 1 },
+    { q: "Question 2 Part A: R(ABCD) with F = {C -> B, BC -> A, A -> C, BD -> A} - what are the candidate keys?",
+      options: ["AD, BD and CD", "A only", "D only"], answer: 1 },
+    { q: "Question 2 Part A: is R in BCNF?",
+      options: ["No, because C -> B has a non-superkey left side", "Yes, because all attributes are prime", "Yes, because D is in every key"], answer: 1 },
+    { q: "Question 2 Part B: R(ABCD) with F = {BD -> C, AB -> D, AC -> B, BD -> A} - what are the candidate keys?",
+      options: ["AB, AC and BD", "BD only", "AB only"], answer: 1 },
+    { q: "Question 2 Part B: is R in BCNF?",
+      options: ["Yes, because every FD's left side is a super key", "No, because BD -> C violates BCNF", "No, because AC -> B violates BCNF"], answer: 1 },
+    { q: "Question 2 Part C: R(ABCD) with F = {A -> D, C -> A, D -> B, AC -> B} - what is the candidate key?",
+      options: ["C", "AC", "CD"], answer: 1 },
+    { q: "Question 2 Part C: is R in BCNF?",
+      options: ["No, because A -> D has a non-superkey left side", "Yes, because C determines everything", "Yes, because all attributes are prime"], answer: 1 },
+    { q: "Question 2 Part D: R(ABCD) with F = {A -> C, B -> A, A -> D, AD -> C} - what is the candidate key?",
+      options: ["B", "AB", "BC"], answer: 1 },
+    { q: "Question 2 Part D: is R in BCNF?",
+      options: ["No, because A -> C has a non-superkey left side", "Yes, because B determines everything", "Yes, because A is prime"], answer: 1 },
+    { q: "Which part of Question 2 is in BCNF?",
+      options: ["Only Part B", "Only Part A", "All four parts"], answer: 1 },
+    { q: "Question 4: R(ABCDE) with F = {ABC -> D, CD -> A, AD -> E} - what are the candidate keys?",
+      options: ["ABC and BCD", "ABC only", "CD only"], answer: 1 },
+    { q: "Question 4: what is the non-prime attribute?",
+      options: ["E", "D", "A"], answer: 1 },
+    { q: "Question 4: why is R not in 2NF?",
+      options: ["Because CD is a proper subset of CK BCD and CD+ contains the non-prime E", "Because ABC -> D is partial", "Because AD -> E is a full dependency"], answer: 1 },
+    { q: "Why is checking only the given FDs not enough for 2NF?",
+      options: ["Because a violation can be hidden in a derived dependency, so closures of proper subsets of CKs must be checked", "Because 2NF does not use FDs", "Because the given FDs are always wrong"], answer: 1 },
+    { q: "For 3NF and BCNF, is checking the given FDs enough?",
+      options: ["Yes, because those forms are defined directly in terms of every FD", "No, closures of proper subsets must also be checked", "Only if the relation has two attributes"], answer: 1 },
+    { q: "Question 6: R(ABCDE) with F = {AB -> C, AD -> BCE, CD -> ABE} - what are the candidate keys?",
+      options: ["AD and CD", "A only", "D only"], answer: 1 },
+    { q: "Question 6: is R in 3NF?",
+      options: ["Yes, every FD passes the 3NF condition", "No, because AB -> C is partial", "No, because D is non-prime"], answer: 1 },
+    { q: "GATE 2008: R(A,B,C,D,E,P,G) with F = {AB -> CD, DE -> P, C -> E, P -> C, B -> G} - what is the candidate key?",
+      options: ["AB", "A", "B"], answer: 1 },
+    { q: "GATE 2008: which FD violates 2NF?",
+      options: ["B -> G", "AB -> CD", "C -> E"], answer: 1 },
+    { q: "GATE 2008: what is the highest normal form?",
+      options: ["Not in 2NF", "3NF", "BCNF"], answer: 1 },
+    { q: "GATE 2004 StudentPerformance: what are the candidate keys?",
+      options: ["rc and nc", "r and c", "n and c"], answer: 1 },
+    { q: "GATE 2004 StudentPerformance: which FDs break BCNF but pass 3NF?",
+      options: ["n -> r and r -> n", "nc -> g and rc -> g", "nc -> g only"], answer: 1 },
+    { q: "GATE 2004 StudentPerformance: what is the highest normal form?",
+      options: ["3NF", "BCNF", "2NF"], answer: 1 },
+    { q: "GATE 2004 Empdtl: what is the candidate key?",
+      options: ["empcode (E)", "pincode (P)", "street, city, state"], answer: 1 },
+    { q: "GATE 2004 Empdtl: which FD breaks 3NF and BCNF?",
+      options: ["P -> CM", "E -> NSCMP", "SCM -> P"], answer: 1 },
+    { q: "GATE 2004 Empdtl: what is the highest normal form?",
+      options: ["2NF", "3NF", "BCNF"], answer: 1 },
+    { q: "If R is in 3NF and has only one candidate key, is R in BCNF?",
+      options: ["Yes, because 3NF-but-not-BCNF needs at least two overlapping candidate keys", "No, a single key can still break BCNF", "Only if the key is composite"], answer: 1 },
+    { q: "If R is in 3NF and every candidate key is a single attribute, is R in BCNF?",
+      options: ["Yes, because single-attribute keys cannot overlap", "No, because single-attribute keys can still break BCNF", "Only if there are exactly two attributes"], answer: 1 },
+    { q: "Which statement about BCNF is true?",
+      options: ["Every FD's left side must be a super key", "Every FD's right side must be a prime attribute", "Every attribute must be prime"], answer: 1 },
+    { q: "The hierarchy of normal forms is:",
+      options: ["BCNF -> 3NF -> 2NF -> 1NF", "1NF -> 3NF -> 2NF -> BCNF", "BCNF -> 2NF -> 3NF -> 1NF"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
