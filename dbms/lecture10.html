@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 10 Normal Forms: 1NF and 2NF</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 10: Normal Forms - 1NF and 2NF</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>Up to this point we have spent a lot of time on tools: closures, candidate keys, extraneous attributes, minimal covers. In this lecture we finally put those tools to work on the thing they were built for - <strong>normal forms</strong>.</p>
+  <p>A normal form is just a quality standard for a table. Each standard is a little stricter than the one before it, and each one asks a specific question about your table. The first one asks whether your cells hold single values. The second one asks whether your columns depend on entire keys or just pieces of keys. Later ones will ask about chains of dependencies between non-key columns.</p>
+  <ul>
+    <li><strong>The four normal forms</strong> - 1NF, 2NF, 3NF and BCNF, and how they stack up</li>
+    <li><strong>1NF</strong> - atomic values, what "atomic" really means, and how to fix a table that breaks the rule</li>
+    <li><strong>GATE 2024 misconceptions</strong> - multi-attribute keys are fine, multi-valued cells are not</li>
+    <li><strong>Prime and non-prime attributes</strong> - a quick recap, because 2NF is written in terms of them</li>
+    <li><strong>Full vs. partial dependencies</strong> - another quick recap</li>
+    <li><strong>2NF</strong> - four ways of saying the same thing, plus the single pattern you look for to test any table</li>
+    <li><strong>Worked examples</strong> - a table that fails 2NF, a table that passes, a four-part exam question, a diagram-driven one, and two shortcuts</li>
+  </ul>
+  <p>Everything in this lecture is applied, practical material. There is very little new theory - mostly we are learning how to read a question, spot the pattern, and write down an answer that earns the marks.</p>
+</section>
+
+<section>
+  <h2>1. The Four Normal Forms</h2>
+  <p>A relation <code>R</code> can be in any of the following normal forms:</p>
+  <ul>
+    <li><strong>1NF</strong> - First Normal Form</li>
+    <li><strong>2NF</strong> - Second Normal Form</li>
+    <li><strong>3NF</strong> - Third Normal Form</li>
+    <li><strong>BCNF</strong> - Boyce–Codd Normal Form</li>
+  </ul>
+  <p>They form a ladder, and the important thing about the ladder is the direction of the implication.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 200" role="img" aria-label="Hierarchy of normal forms: BCNF implies 3NF implies 2NF implies 1NF" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The normal form ladder - an arrow means the form on the left implies the form on the right</text>
+
+      <text x="110" y="52" text-anchor="middle" font-size="12" fill="#000">strictest</text>
+      <text x="800" y="52" text-anchor="middle" font-size="12" fill="#000">most basic</text>
+
+      <rect x="20" y="65" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="110" y="100" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">BCNF</text>
+      <text x="110" y="124" text-anchor="middle" font-size="12" fill="#000">Boyce-Codd</text>
+
+      <line x1="205" y1="105" x2="245" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="250" y="65" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="340" y="100" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">3NF</text>
+      <text x="340" y="124" text-anchor="middle" font-size="12" fill="#000">Third</text>
+
+      <line x1="435" y1="105" x2="475" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="480" y="65" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="570" y="100" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">2NF</text>
+      <text x="570" y="124" text-anchor="middle" font-size="12" fill="#000">Second</text>
+
+      <line x1="665" y1="105" x2="705" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="710" y="65" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="800" y="100" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">1NF</text>
+      <text x="800" y="124" text-anchor="middle" font-size="12" fill="#000">First</text>
+
+      <text x="450" y="180" text-anchor="middle" font-size="12" fill="#000">A table in BCNF is automatically in 3NF, 2NF and 1NF. The reverse is not true.</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The four normal forms. Read the arrows left to right: the stricter form on the left guarantees every weaker form to its right.</figcaption>
+  </figure>
+
+  <h3>Question 1</h3>
+  <p>A table is in 2NF. Does that mean it is also in 1NF? What about 3NF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Yes to 1NF, no to 3NF.</strong></p>
+    <p>The implication only travels in one direction - from stricter to weaker. Being in 2NF means you have already satisfied 1NF (the definition of 2NF literally begins "a relation R is in 2NF if it is in 1NF and..."). But 2NF says nothing at all about 3NF.</p>
+    <pre>BCNF  =>  3NF  =>  2NF  =>  1NF
+   (left implies right; right does NOT imply left)</pre>
+    <p>This one-way implication is worth keeping in mind, because exam questions love to reverse it and see whether you notice.</p>
+  </details>
+</section>
+
+<section>
+  <h2>2. First Normal Form (1NF)</h2>
+  <p>First Normal Form is the most basic rule in the whole ladder, and it is about the shape of individual cells rather than about dependencies between columns.</p>
+
+  <h3>The definition</h3>
+  <ul>
+    <li>A relation <code>R</code> is in <strong>1NF</strong> if the domain of every attribute of <code>R</code> is <strong>atomic</strong>.</li>
+    <li><strong>Atomic</strong> means the values in the domain are <strong>indivisible</strong> - you cannot split them any further.</li>
+    <li>Every cell in a relation in 1NF holds a single atomic value.</li>
+    <li><strong>Domain:</strong> the set of values from which an attribute draws its values.</li>
+  </ul>
+  <p>So the one-line version is: <em>in 1NF, we put a single atomic value in every cell.</em></p>
+
+  <h3>What is NOT allowed in 1NF</h3>
+  <ul>
+    <li><strong>Multi-valued attributes</strong> - a single cell holding a list of several values.</li>
+    <li><strong>Composite attributes</strong> - a single cell holding a compound value with internal structure.</li>
+    <li>More generally: an attribute must not have any substructure at all. Putting <code>[7, 10]</code> inside one cell is a violation, because that value can clearly be split into two separate numbers.</li>
+  </ul>
+
+  <h3>A real table that breaks 1NF</h3>
+  <p>Take this student–course table. It looks reasonable at a glance, but it is not in 1NF.</p>
+
+  <table class="tt">
+    <tr><th>ID</th><th>Name</th><th>Courses</th></tr>
+    <tr><td>1</td><td>A</td><td class="mono">c1, c2</td></tr>
+    <tr><td>2</td><td>E</td><td class="mono">c3</td></tr>
+    <tr><td>3</td><td>M</td><td class="mono">c2, c3</td></tr>
+  </table>
+
+  <p>Rows 1 and 3 are the problem. Row 1 stores two courses in one cell (<code>c1, c2</code>), and row 3 stores two courses in one cell (<code>c2, c3</code>). The <code>Courses</code> attribute is multi-valued, so this table is <strong>not</strong> in 1NF.</p>
+
+  <h3>How to fix it</h3>
+  <p>The fix is always the same: <strong>give each value its own row</strong>. Split the offending rows so that every cell holds exactly one value.</p>
+
+  <table class="tt">
+    <tr><th>ID</th><th>Name</th><th>Course</th></tr>
+    <tr><td>1</td><td>A</td><td class="mono">c1</td></tr>
+    <tr><td>1</td><td>A</td><td class="mono">c2</td></tr>
+    <tr><td>2</td><td>E</td><td class="mono">c3</td></tr>
+    <tr><td>3</td><td>M</td><td class="mono">c2</td></tr>
+    <tr><td>3</td><td>M</td><td class="mono">c3</td></tr>
+  </table>
+
+  <p>Now every cell contains one atomic value, so this version of the table is in 1NF. Notice that we did not lose any information - student 1 is still associated with courses <code>c1</code> and <code>c2</code>, we just wrote it as two rows instead of one.</p>
+
+  <h3>Question 2</h3>
+  <p>Is this table in 1NF?</p>
+  <table class="tt">
+    <tr><th>Roll</th><th>Student</th><th>Marks</th></tr>
+    <tr><td>1</td><td>Riya</td><td class="mono">78</td></tr>
+    <tr><td>2</td><td>Sam</td><td class="mono">[55, 62]</td></tr>
+    <tr><td>3</td><td>Tom</td><td class="mono">91</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>No, it is not in 1NF.</strong></p>
+    <p>Look at the <code>Marks</code> cell for Sam. It holds <code>[55, 62]</code>, which is a value with internal structure - two numbers bundled into one cell. That attribute is not atomic, so the table violates 1NF.</p>
+    <p>The fix is to split Sam into two rows:</p>
+    <table class="tt">
+      <tr><th>Roll</th><th>Student</th><th>Mark</th></tr>
+      <tr><td>1</td><td>Riya</td><td class="mono">78</td></tr>
+      <tr><td>2</td><td>Sam</td><td class="mono">55</td></tr>
+      <tr><td>2</td><td>Sam</td><td class="mono">62</td></tr>
+      <tr><td>3</td><td>Tom</td><td class="mono">91</td></tr>
+    </table>
+    <p>Riya's <code>78</code> and Tom's <code>91</code> were fine all along - it was only the bracketed pair in Sam's row that caused the problem.</p>
+  </details>
+</section>
+
+<section>
+  <h2>3. The GATE 2024 Question and the 1NF Misconceptions</h2>
+  <p>1NF is a favourite topic for multiple-choice questions, because there are several things people wrongly believe are forbidden. Here is a real past question that tests exactly that.</p>
+
+  <h3>Question 3 - GATE 2024, Set 1</h3>
+  <p>Which of the following statements about a relation <code>R</code> in first normal form (1NF) is/are TRUE?</p>
+  <ol type="A">
+    <li><code>R</code> can have a multi-attribute key</li>
+    <li><code>R</code> cannot have a foreign key</li>
+    <li><code>R</code> cannot have a composite attribute</li>
+    <li><code>R</code> cannot have more than one candidate key</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answers are A and C.</strong></p>
+    <ul>
+      <li><strong>A is TRUE.</strong> A multi-attribute key is simply a key made of two or more attributes. There is nothing in 1NF that forbids this - 1NF is about cells being atomic, not about how many columns a key has. In fact, most of the examples we will solve in this lecture have multi-attribute candidate keys.</li>
+      <li><strong>B is FALSE.</strong> A 1NF relation can absolutely have foreign keys. A foreign key is a relationship between two tables, and 1NF has no opinion about that at all.</li>
+      <li><strong>C is TRUE.</strong> A composite attribute is a value with internal structure stuffed into one cell. That is precisely what 1NF forbids.</li>
+      <li><strong>D is FALSE.</strong> A relation can have as many candidate keys as it likes. What it can have only one of is a <em>primary</em> key - the chosen candidate key - but the number of candidate keys itself is unrestricted.</li>
+    </ul>
+    <pre>Can a 1NF relation have...?
+  multi-attribute key   : YES
+  foreign key           : YES
+  composite attribute   : NO   (this is the 1NF rule)
+  multiple candidate keys: YES
+  multiple primary keys : NO   (exactly one primary key)</pre>
+    <p>The two tempting wrong answers are B and D, because both <em>sound</em> like restrictions. They are not. Remember the summary line: <em>any relation R can have multiple foreign keys and multiple candidate keys, and only one primary key.</em></p>
+  </details>
+
+  <h3>A 1NF table you can inspect</h3>
+  <p>Here is an <code>EMPLOYEE</code> table. Every cell holds one value, so this relation is in 1NF.</p>
+
+  <table class="tt">
+    <tr><th>Name</th><th>Age</th><th>Sex</th><th>Emp#</th></tr>
+    <tr><td>Anderson</td><td>21</td><td>F</td><td class="mono">010110</td></tr>
+    <tr><td>Decker</td><td>22</td><td>M</td><td class="mono">010100</td></tr>
+    <tr><td>Glover</td><td>22</td><td>M</td><td class="mono">101000</td></tr>
+    <tr><td>Jackson</td><td>21</td><td>F</td><td class="mono">201100</td></tr>
+    <tr><td>Moore</td><td>19</td><td>M</td><td class="mono">111100</td></tr>
+    <tr><td>Nakata</td><td>20</td><td>F</td><td class="mono">111101</td></tr>
+  </table>
+
+  <p>This relation is in 1NF because <strong>no tuple stores multiple values</strong>. Each row has one name, one age, one sex and one employee number. Nothing needs to be split.</p>
+
+  <h3>Question 4</h3>
+  <p>Here is another table. Is it in 1NF, and if not, what is the fix?</p>
+  <table class="tt">
+    <tr><th>Dept</th><th>Head</th><th>Phones</th></tr>
+    <tr><td>Sales</td><td>Meera</td><td class="mono">98111, 98112</td></tr>
+    <tr><td>HR</td><td>Arjun</td><td class="mono">98200</td></tr>
+    <tr><td>IT</td><td>Nikhil</td><td class="mono">98300, 98301</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>No, it is not in 1NF.</strong></p>
+    <p>The <code>Phones</code> attribute is multi-valued. The Sales row stores two phone numbers in one cell, and the IT row does the same. Every cell must be atomic, and a list of two numbers is not atomic.</p>
+    <p>Split the rows so that each phone number gets its own row:</p>
+    <table class="tt">
+      <tr><th>Dept</th><th>Head</th><th>Phone</th></tr>
+      <tr><td>Sales</td><td>Meera</td><td class="mono">98111</td></tr>
+      <tr><td>Sales</td><td>Meera</td><td class="mono">98112</td></tr>
+      <tr><td>HR</td><td>Arjun</td><td class="mono">98200</td></tr>
+      <tr><td>IT</td><td>Nikhil</td><td class="mono">98300</td></tr>
+      <tr><td>IT</td><td>Nikhil</td><td class="mono">98301</td></tr>
+    </table>
+    <p>The HR row was already fine - one department, one head, one phone. As always, the fix is to repeat the other columns and give each individual value a row of its own.</p>
+  </details>
+
+  <h3>Quick reference: what 1NF allows</h3>
+  <table class="tt">
+    <tr><th>Feature</th><th>Allowed in 1NF?</th></tr>
+    <tr><td>Multi-attribute key</td><td>Yes</td></tr>
+    <tr><td>Multi-valued attribute</td><td>No</td></tr>
+    <tr><td>Composite attribute</td><td>No</td></tr>
+    <tr><td>Multiple candidate keys</td><td>Yes</td></tr>
+    <tr><td>Multiple foreign keys</td><td>Yes</td></tr>
+    <tr><td>More than one primary key</td><td>No</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>4. Where 1NF Ends and 2NF Begins</h2>
+  <p>There is an important structural point that makes the whole topic much easier to remember.</p>
+  <p>First normal form is considered to be part of the <strong>formal definition of a relation</strong> in the relational model. By definition, an attribute's values in a relation must be atomic. So <strong>every relation is in 1NF by default</strong> - you do not normally get to say "this table is not in 1NF" in a proper relational database, because a table with a multi-valued cell is not really a relation at all.</p>
+  <p>The second point is about what each normal form is defined with respect to:</p>
+  <ul>
+    <li><strong>1NF is defined with respect to the domain of an attribute</strong> - it looks at the shape of individual values, not at dependencies.</li>
+    <li><strong>2NF, 3NF and BCNF are defined with respect to functional dependencies</strong> (specifically non-trivial functional dependencies).</li>
+  </ul>
+  <p>This split explains why 1NF questions are always about cells and values, while 2NF, 3NF and BCNF questions are always about candidate keys, closures and dependency rules. When you see a question, the first thing to work out is which of the two worlds it lives in.</p>
+  <p>To work with 2NF we need two pieces of vocabulary that we already met in the last lecture, so let us restate them briefly.</p>
+</section>
+
+<section>
+  <h2>5. Prime and Non-Prime Attributes (Quick Recap)</h2>
+  <ul>
+    <li><strong>Prime attribute:</strong> an attribute that is a member of <strong>some</strong> candidate key.</li>
+    <li><strong>Non-prime attribute:</strong> an attribute that is <strong>not</strong> a member of any candidate key.</li>
+  </ul>
+  <p>Remember the wording carefully - "some candidate key" means "at least one candidate key". An attribute does not have to appear in every candidate key to be prime.</p>
+
+  <h3>Question 5</h3>
+  <p>In <code>R(A, B, C, D, E)</code> the candidate keys are <code>AB</code> and <code>CD</code>. Classify every attribute.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Collect every letter that appears inside either key:</p>
+    <ul>
+      <li><code>A</code> and <code>B</code> come from the key <code>AB</code>.</li>
+      <li><code>C</code> and <code>D</code> come from the key <code>CD</code>.</li>
+      <li><code>E</code> appears in neither key, so it is the only non-prime attribute.</li>
+    </ul>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B, C, D }
+Non-prime attribute = { E }</pre>
+  </details>
+</section>
+
+<section>
+  <h2>6. Full and Partial Functional Dependencies (Quick Recap)</h2>
+  <ul>
+    <li>A dependency <code>Z &rarr; A</code> is a <strong>full functional dependency</strong> if and only if no proper subset of <code>Z</code> functionally determines <code>A</code>.</li>
+    <li>If <code>Z &rarr; A</code> and <code>X &rarr; A</code> where <code>X</code> is a proper subset of <code>Z</code>, then <code>Z &rarr; A</code> is <strong>not</strong> a full dependency - it is a <strong>partial dependency</strong>.</li>
+  </ul>
+  <p>In plain English: a full dependency needs the whole left-hand side; a partial dependency only needs a part of it. And remember the handy rule of thumb - any dependency with a single attribute on the left is automatically full, because there is nothing smaller to remove.</p>
+
+  <h3>Question 6</h3>
+  <p>In <code>R(A, B, C)</code> with <code>F = { AB &rarr; C, B &rarr; C }</code>, classify both dependencies.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <ul>
+      <li><code>AB &rarr; C</code> is <strong>partial</strong>, because the proper subset <code>B</code> already determines <code>C</code> via <code>B &rarr; C</code>.</li>
+      <li><code>B &rarr; C</code> is <strong>full</strong>, because <code>B</code> is a single attribute and has no non-empty proper subsets.</li>
+    </ul>
+    <pre>AB -> C  :  partial  (B -> C already holds)
+B  -> C  :  full     (single attribute on the left)</pre>
+  </details>
+</section>
+
+<section>
+  <h2>7. Second Normal Form (2NF)</h2>
+  <p>Second Normal Form is defined with respect to <strong>partial functional dependencies</strong>. It is the first normal form that talks about dependencies at all, and it is the one that most exam questions target.</p>
+
+  <h3>Four ways of saying the same thing</h3>
+  <ul>
+    <li><strong>Definition 1:</strong> A relation <code>R</code> is in 2NF if it is in 1NF and every non-prime attribute of <code>R</code> is <strong>fully</strong> dependent on each candidate key. In symbols: (candidate key &rarr; non-prime attribute) is a full FD.</li>
+    <li><strong>Definition 2:</strong> A relation <code>R</code> is in 2NF if <strong>no</strong> non-prime attribute is partially dependent on a candidate key.</li>
+    <li><strong>Definition 3:</strong> If a candidate key partially determines a non-prime attribute, then <code>R</code> is <strong>not</strong> in 2NF.</li>
+    <li><strong>Definition 4 (the important one):</strong> A relation <code>R</code> is <strong>not</strong> in 2NF if there exists some FD such that a <strong>proper subset of a candidate key</strong> determines a <strong>non-prime attribute</strong>.</li>
+  </ul>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 210" role="img" aria-label="The single 2NF violation pattern: a proper subset of a candidate key determines a non-prime attribute" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The only pattern that breaks 2NF</text>
+
+      <rect x="40" y="70" width="290" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="185" y="100" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Proper subset of a CK</text>
+      <text x="185" y="126" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">e.g. A  inside  AC</text>
+      <text x="185" y="148" text-anchor="middle" font-size="12" fill="#000">(just a piece of the key)</text>
+
+      <line x1="335" y1="115" x2="560" y2="115" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="447" y="100" text-anchor="middle" font-size="13" fill="#000">determines</text>
+
+      <rect x="565" y="70" width="290" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="710" y="100" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Non-prime attribute</text>
+      <text x="710" y="126" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">e.g. B</text>
+      <text x="710" y="148" text-anchor="middle" font-size="12" fill="#000">(in no candidate key)</text>
+
+      <text x="450" y="192" text-anchor="middle" font-size="13" fill="#000">Find this pattern anywhere in F  =>  R is NOT in 2NF</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The one and only 2NF violation. If you can point to a proper subset of a candidate key that determines a non-prime attribute, the table fails 2NF. If no such dependency exists, the table passes.</figcaption>
+  </figure>
+
+  <p>Definition 4 is the one to memorise, because it turns 2NF into a search problem rather than a judgement call. You are not asking "does this feel normalised?" - you are looking for one specific pattern in the FD set.</p>
+</section>
+
+<section>
+  <h2>8. Worked Example - A Table That Fails 2NF</h2>
+
+  <h3>Question 7</h3>
+  <p>Suppose <code>R(A, B, C, D, E)</code> is a relational schema with the functional dependencies</p>
+  <pre>F = { A &rarr; B,  B &rarr; E,  C &rarr; D }</pre>
+  <p>Is <code>R</code> in 2NF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>Look at the right-hand sides: <code>B</code>, <code>E</code> and <code>D</code>. The attributes <code>A</code> and <code>C</code> never appear on any right-hand side, so nothing can derive them. Both must be part of every candidate key.</p>
+    <pre>AC+ = {A, C}        start
+    = {A, C, B}     using A -> B
+    = {A, C, B, E}  using B -> E
+    = {A, C, B, E, D} using C -> D</pre>
+    <p><code>AC</code> reaches every attribute, and neither <code>A</code> nor <code>C</code> does so alone, so <code>AC</code> is the only candidate key.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>No</td><td>Yes</td><td>No</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, C }
+Non-prime attribute = { B, D, E }</pre>
+    <p><strong>Step 2 - look for the violation pattern.</strong> We are searching for a proper subset of the candidate key <code>AC</code> that determines a non-prime attribute. The proper subsets are <code>A</code> and <code>C</code>.</p>
+    <ul>
+      <li>Look at <code>A &rarr; B</code>. Here <code>A</code> is a proper subset of the candidate key <code>AC</code>, and <code>B</code> is a non-prime attribute. That is exactly the violation pattern.</li>
+    </ul>
+    <pre>Proper subset of CK  ->  Non-prime attribute
+        A              ->  B           VIOLATION</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in 2NF.</p>
+    <p>Once you have found one violation you can stop. You do not need to check <code>C &rarr; D</code> or any other rule - a single violation is enough to disqualify the table.</p>
+  </details>
+</section>
+
+<section>
+  <h2>9. Worked Example - A Table That Passes 2NF</h2>
+
+  <h3>Question 8</h3>
+  <p>The schema is <code>R(A, B, C, D, E)</code> with <code>F = { AB &rarr; CDE, CD &rarr; ABE }</code>. Is <code>R</code> in 2NF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <pre>(AB)+ = {A, B}          start
+      = {A, B, C, D, E} using AB -> CDE        full table
+
+(CD)+ = {C, D}          start
+      = {C, D, A, B, E} using CD -> ABE        full table</pre>
+    <p>Both pairs reach the whole relation, and neither <code>AB</code> nor <code>CD</code> contains the other, so both are minimal. The candidate keys are <code>AB</code> and <code>CD</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B, C, D }
+Non-prime attribute = { E }</pre>
+    <p><strong>Step 2 - look for the violation pattern.</strong> The only non-prime attribute is <code>E</code>, so the question is: can any proper subset of either candidate key determine <code>E</code>?</p>
+    <p>The proper subsets of <code>AB</code> are <code>A</code> and <code>B</code>. The proper subsets of <code>CD</code> are <code>C</code> and <code>D</code>. In the FD set, the only rules that produce <code>E</code> are <code>AB &rarr; CDE</code> and <code>CD &rarr; ABE</code>, and both of them need the entire key, not a piece of it. Equivalently, all four single-attribute closures are singletons:</p>
+    <pre>A+ = {A},  B+ = {B},  C+ = {C},  D+ = {D}</pre>
+    <p>None of them contains <code>E</code>.</p>
+    <pre>No FD of the form:  proper subset of CK  ->  non-prime attribute
+=> R IS in 2NF</pre>
+    <p>The thing to notice is that this relation has two multi-attribute candidate keys and it still passes. Having composite keys does not automatically mean 2NF is broken - it only means you have more proper subsets to check.</p>
+  </details>
+</section>
+
+<section>
+  <h2>10. A Four-Part Exam Question</h2>
+
+  <h3>Question 9</h3>
+  <p>For each of the following four relations, determine whether it is in 2NF. Justify your answer using candidate keys, prime/non-prime attributes and the partial-dependency test.</p>
+
+  <table class="tt">
+    <tr><th>Part</th><th>Relation</th><th>Functional dependencies</th></tr>
+    <tr><td>I</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ A &rarr; C, B &rarr; A, A &rarr; D, AD &rarr; C }</td></tr>
+    <tr><td>II</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ C &rarr; D, CD &rarr; A, AB &rarr; C, BD &rarr; A }</td></tr>
+    <tr><td>III</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ A &rarr; D, C &rarr; A, D &rarr; B, AC &rarr; B }</td></tr>
+    <tr><td>IV</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ BD &rarr; C, AB &rarr; D, AC &rarr; B, BD &rarr; A }</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+
+    <h4>Part I - R(A, B, C, D), F = { A → C, B → A, A → D, AD → C }</h4>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>C</code>, <code>A</code>, <code>D</code> and <code>C</code>. The attribute <code>B</code> never appears on any right-hand side, so <code>B</code> is in every candidate key.</p>
+    <pre>B+ = {B}            start
+   = {B, A}         using B -> A
+   = {B, A, C}      using A -> C
+   = {B, A, C, D}   using A -> D</pre>
+    <p><code>B</code> alone reaches everything, so <code>CK = { B }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>No</td><td>Yes</td><td>No</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { B }
+Non-prime attribute = { A, C, D }</pre>
+    <p><strong>Step 2 - look for the violation.</strong> The candidate key is a single attribute, so it has <strong>no non-empty proper subsets</strong>. There is literally nothing that could be a partial dependency.</p>
+    <pre>No proper subset of CK exists  =>  no 2NF violation possible
+=> R IS in 2NF</pre>
+    <p>A useful habit: if you find that the candidate key has only one attribute, you can declare 2NF immediately and move on.</p>
+
+    <h4>Part II - R(A, B, C, D), F = { C → D, CD → A, AB → C, BD → A }</h4>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <p>The right-hand sides are <code>D</code>, <code>A</code>, <code>C</code> and <code>A</code>. The attribute <code>B</code> never appears on any right-hand side, so <code>B</code> is in every candidate key.</p>
+    <pre>B+  = {B}                  no rule fires from B alone
+AB+ = {A, B} -> {A, B, C} -> {A, B, C, D}    using AB -> C, then C -> D
+BC+ = {B, C} -> {B, C, D} -> {B, C, D, A}    using C -> D, then CD -> A
+BD+ = {B, D} -> {B, D, A} -> {B, D, A, C}    using BD -> A, then AB -> C</pre>
+    <p>All three pairs reach the whole relation and none contains another, so <code>CK = { AB, BC, BD }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B, C, D }
+Non-prime attribute = &phi;   (empty set)</pre>
+    <p><strong>Step 2 - look for the violation.</strong> There are <strong>no non-prime attributes at all</strong>. A partial dependency needs a non-prime attribute on its right-hand side, and there is nothing available to be one.</p>
+    <pre>No non-prime attributes  =>  no 2NF violation possible
+=> R IS in 2NF</pre>
+    <p>This is the second shortcut, and it shows up constantly in exams. If every attribute is prime, 2NF is automatic.</p>
+
+    <h4>Part III - R(A, B, C, D), F = { A → D, C → A, D → B, AC → B }</h4>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>D</code>, <code>A</code>, <code>B</code> and <code>B</code>. The attribute <code>C</code> never appears on any right-hand side, so <code>C</code> is in every candidate key.</p>
+    <pre>C+ = {C}          start
+   = {C, A}       using C -> A
+   = {C, A, D}    using A -> D
+   = {C, A, D, B} using D -> B</pre>
+    <p><code>C</code> alone reaches everything, so <code>CK = { C }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { C }
+Non-prime attribute = { A, B, D }</pre>
+    <p><strong>Step 2 - look for the violation.</strong> Just like Part I, the candidate key is a single attribute, so there are no proper subsets to test.</p>
+    <pre>Single-attribute CK  =>  no partial dependency possible
+=> R IS in 2NF</pre>
+    <p>The dependency <code>AC &rarr; B</code> in the FD set might look suspicious, but it is harmless here: <code>AC</code> is not a candidate key, it is just some set of attributes that happens to determine <code>B</code>. 2NF only cares about <em>proper subsets of candidate keys</em>.</p>
+
+    <h4>Part IV - R(A, B, C, D), F = { BD → C, AB → D, AC → B, BD → A }</h4>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <p>Here every attribute appears on some right-hand side, so the "not on any RHS" shortcut gives us nothing. No single attribute has a rule that fires from it alone, so no one-attribute key exists either. We test all six pairs:</p>
+    <pre>AB+ = {A, B} -> {A, B, D} -> {A, B, D, C}    using AB -> D, then BD -> C
+AC+ = {A, C} -> {A, C, B} -> {A, C, B, D}    using AC -> B, then AB -> D
+AD+ = {A, D}                                  nothing fires  -> not a key
+BC+ = {B, C}                                  nothing fires  -> not a key
+BD+ = {B, D} -> {B, D, C} -> {B, D, C, A}    using BD -> C, then BD -> A
+CD+ = {C, D}                                  nothing fires  -> not a key</pre>
+    <p>The minimal superkeys are <code>AB</code>, <code>AC</code> and <code>BD</code>, so <code>CK = { AB, AC, BD }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B, C, D }
+Non-prime attribute = &phi;   (empty set)</pre>
+    <p><strong>Step 2 - look for the violation.</strong> There are no non-prime attributes, so there is nothing for a partial dependency to determine.</p>
+    <pre>No non-prime attributes  =>  R IS in 2NF</pre>
+
+    <h4>Overall conclusion</h4>
+    <p>All four relations are in 2NF. They get there by the two shortcuts we will make explicit in Section 12:</p>
+    <ul>
+      <li><strong>Parts I and III</strong> pass because the candidate key has a single attribute, so there are no proper subsets to test.</li>
+      <li><strong>Parts II and IV</strong> pass because there are no non-prime attributes at all.</li>
+    </ul>
+    <p>Each shortcut is used twice, which is a nice reminder that these are not exotic edge cases - they are the normal way most exam questions resolve.</p>
+  </details>
+</section>
+
+<section>
+  <h2>11. A Diagram-Driven Example</h2>
+  <p>Some questions draw the relation as a row of attribute boxes with arrows above and below them. Reading the arrows is all it takes to recover the FD set.</p>
+
+  <h3>Question 10</h3>
+  <p>The schema is <code>R(A, B, C, D, E)</code> with the dependencies read from the diagram: <code>AB &rarr; D</code>, <code>C &rarr; B</code> and <code>E &rarr; A</code>. Is <code>R</code> in 2NF?</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="Relation R(A, B, C, D, E) with AB to D above, and C to B and E to A below" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <!-- R ( -->
+      <text x="215" y="126" text-anchor="end" font-size="20" font-family="monospace" fill="#000">R (</text>
+
+      <!-- A -->
+      <rect x="225" y="90" width="90" height="54" fill="#e6e6e6" stroke="#000" stroke-width="2"/>
+      <text x="270" y="125" text-anchor="middle" font-size="20" font-family="monospace" fill="#000">A</text>
+
+      <!-- B -->
+      <rect x="315" y="90" width="90" height="54" fill="#e6e6e6" stroke="#000" stroke-width="2"/>
+      <text x="360" y="125" text-anchor="middle" font-size="20" font-family="monospace" fill="#000">B</text>
+
+      <!-- C -->
+      <rect x="405" y="90" width="90" height="54" fill="#e6e6e6" stroke="#000" stroke-width="2"/>
+      <text x="450" y="125" text-anchor="middle" font-size="20" font-family="monospace" fill="#000">C</text>
+
+      <!-- D -->
+      <rect x="495" y="90" width="90" height="54" fill="#e6e6e6" stroke="#000" stroke-width="2"/>
+      <text x="540" y="125" text-anchor="middle" font-size="20" font-family="monospace" fill="#000">D</text>
+
+      <!-- E -->
+      <rect x="585" y="90" width="90" height="54" fill="#e6e6e6" stroke="#000" stroke-width="2"/>
+      <text x="630" y="125" text-anchor="middle" font-size="20" font-family="monospace" fill="#000">E</text>
+
+      <!-- ) -->
+      <text x="685" y="126" text-anchor="start" font-size="20" font-family="monospace" fill="#000">)</text>
+
+      <!-- Top arrow: AB -> D (stem from B up, bar from above A to above D, arrow down into D) -->
+      <polyline points="350,90 350,52 540,52 540,85" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="270" y1="52" x2="350" y2="52" stroke="#000" stroke-width="2"/>
+
+      <!-- Bottom arrow 1: C -> B -->
+      <polyline points="450,144 450,174 360,174 360,148" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <!-- Bottom arrow 2: E -> A -->
+      <polyline points="630,144 630,214 270,214 270,148" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - The relation <code>R(A, B, C, D, E)</code> with the dependencies read from the arrows: <code>AB &rarr; D</code> (top arrow), <code>C &rarr; B</code> and <code>E &rarr; A</code> (bottom arrows).</figcaption>
+  </figure>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>D</code>, <code>B</code> and <code>A</code>. The attributes <code>C</code> and <code>E</code> never appear on any right-hand side, so both are in every candidate key.</p>
+    <pre>CE+ = {C, E}           start
+    = {C, E, B}        using C -> B
+    = {C, E, B, A}     using E -> A
+    = {C, E, B, A, D}  using AB -> D</pre>
+    <p><code>CE</code> reaches every attribute, and neither <code>C</code> nor <code>E</code> does so alone, so <code>CK = { CE }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>Prime?</td><td>No</td><td>No</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+    </table>
+    <pre>Prime attribute     = { C, E }
+Non-prime attribute = { A, B, D }</pre>
+    <p><strong>Step 2 - look for the violation.</strong> The proper subsets of the candidate key <code>CE</code> are <code>C</code> and <code>E</code>.</p>
+    <ul>
+      <li>Look at <code>C &rarr; B</code>. Here <code>C</code> is a proper subset of the candidate key <code>CE</code>, and <code>B</code> is a non-prime attribute. That is the violation pattern.</li>
+      <li>(<code>E &rarr; A</code> is a second violation, since <code>A</code> is also non-prime - but we do not need it.)</li>
+    </ul>
+    <pre>Proper subset of CK  ->  Non-prime attribute
+        C              ->  B           VIOLATION</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in 2NF.</p>
+    <p>The chain of reasoning is the whole point of this example: <code>C</code> gives <code>B</code>, <code>E</code> gives <code>A</code>, and then <code>AB</code> together gives <code>D</code>. The key <code>CE</code> is only needed for <code>D</code> - everything else leaks out of the individual pieces, which is exactly what 2NF is designed to catch.</p>
+  </details>
+</section>
+
+<section>
+  <h2>12. Two Shortcuts Worth Memorising</h2>
+  <p>There are two situations where you can declare a table to be in 2NF without doing the full check. Both of them appeared in the four-part question, and both of them show up in exams as true/false statements.</p>
+
+  <h3>Shortcut 1: no non-prime attributes</h3>
+  <p>If a relation <code>R</code> has <strong>no non-prime attribute</strong>, then <code>R</code> must be in 2NF. The reason is simple: a 2NF violation is a proper subset of a candidate key determining a <strong>non-prime attribute</strong>. If there are no non-prime attributes, the violation cannot exist.</p>
+
+  <h3>Shortcut 2: no composite candidate key</h3>
+  <p>If a relation <code>R</code> has <strong>no composite candidate key</strong> - that is, every candidate key consists of a single attribute - then <code>R</code> must be in 2NF. The reason here is that a single-attribute key has no non-empty proper subsets, so there is nothing that could form a partial dependency.</p>
+
+  <h3>Question 11</h3>
+  <p>Are the following statements true or false?</p>
+  <p><strong>A.</strong> If a relation <code>R</code> has no non-prime attribute, then <code>R</code> must be in 2NF.</p>
+  <p><strong>B.</strong> If a relation <code>R</code> has no composite candidate key (i.e., every candidate key has a single attribute), then <code>R</code> must be in 2NF.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Both statements are TRUE.</strong></p>
+    <ul>
+      <li><strong>A is true.</strong> There is no non-prime attribute, so no 2NF violation can exist. The condition is vacuously satisfied.</li>
+      <li><strong>B is true.</strong> Every candidate key has one attribute, and a one-attribute key has no proper subsets to test. Again, no violation is possible.</li>
+    </ul>
+    <pre>No non-prime attributes  =>  2NF holds
+No composite CK          =>  2NF holds</pre>
+    <p>Notice that these are one-way implications only. A relation can be in 2NF while having non-prime attributes (Question 7 had <code>B, D, E</code> and Question 8 had <code>E</code>) and while having composite keys (Question 8 had <code>AB</code> and <code>CD</code>). The shortcuts let you say "yes" quickly; they do not let you say "no".</p>
+  </details>
+</section>
+
+<section>
+  <h2>13. The Complete 2NF Checklist</h2>
+  <p>Here is the whole procedure in one place. Every example in this lecture followed these three steps, and every exam question can be solved with them.</p>
+  <ol>
+    <li><strong>Find all candidate keys, and classify every attribute as prime or non-prime.</strong> Use the "not on any RHS" shortcut to get a starting core, then take closures until you reach the whole relation, then discard any superkey that contains another one.</li>
+    <li><strong>List the proper subsets of each candidate key.</strong> These are the sets you get by removing one attribute from the key. (If a key has only one attribute, this list is empty - you are done, and the relation is in 2NF.)</li>
+    <li><strong>Check whether any proper subset determines a non-prime attribute.</strong> If yes, <code>R</code> is <strong>not</strong> in 2NF. If no, <code>R</code> <strong>is</strong> in 2NF.</li>
+  </ol>
+  <p>Two practical notes on Step 3. First, you only need to find <em>one</em> violation to stop and declare failure. Second, the test uses the full FD set <code>F</code> - you are asking whether the subset logically determines the attribute, which is the same as checking whether the attribute appears inside the subset's closure.</p>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>Four normal forms:</strong> 1NF, 2NF, 3NF, BCNF, arranged as BCNF &rarr; 3NF &rarr; 2NF &rarr; 1NF. An arrow means "implies" - stricter on the left guarantees weaker on the right, but not the other way round.</li>
+    <li><strong>1NF:</strong> the domain of every attribute must be atomic (indivisible). Every cell holds one value. Multi-valued and composite attributes are forbidden.</li>
+    <li><strong>Fixing a 1NF violation:</strong> split the offending rows so each value gets its own row.</li>
+    <li><strong>1NF allows</strong> multi-attribute keys, multiple candidate keys and multiple foreign keys. It forbids composite attributes and allows only one primary key.</li>
+    <li><strong>1NF is defined with respect to domains.</strong> 2NF, 3NF and BCNF are defined with respect to functional dependencies.</li>
+    <li><strong>Every relation is in 1NF by default</strong>, because atomic domains are part of the formal definition of a relation.</li>
+    <li><strong>Prime attribute:</strong> member of some candidate key. <strong>Non-prime:</strong> member of no candidate key.</li>
+    <li><strong>Full FD:</strong> no proper subset of the left side determines the right. <strong>Partial FD:</strong> some proper subset does.</li>
+    <li><strong>2NF:</strong> <code>R</code> is in 2NF if it is in 1NF and no non-prime attribute is partially dependent on a candidate key.</li>
+    <li><strong>The violation pattern:</strong> proper subset of a candidate key &rarr; non-prime attribute. Find it once and the table fails 2NF.</li>
+    <li><strong>Shortcut 1:</strong> no non-prime attributes &rArr; 2NF holds.</li>
+    <li><strong>Shortcut 2:</strong> no composite candidate key &rArr; 2NF holds.</li>
+    <li><strong>The three-step checklist:</strong> find CKs and classify attributes; list proper subsets of the CKs; check whether any of them determines a non-prime attribute.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) For <code>R(A, B, C, D)</code> with <code>F = { A &rarr; B, BC &rarr; D, A &rarr; C }</code>, find all candidate keys, classify every attribute, and decide whether <code>R</code> is in 2NF.<br>
+     (b) For <code>R(A, B, C, D, E)</code> with <code>F = { AB &rarr; C, C &rarr; D, D &rarr; E }</code>, find the candidate key and decide whether <code>R</code> is in 2NF.<br>
+     (c) For <code>R(A, B, C, D)</code> with <code>F = { A &rarr; B, C &rarr; D, AC &rarr; B }</code>, find the candidate key and decide whether <code>R</code> is in 2NF.<br>
+     (d) In your own words, explain why having no non-prime attributes guarantees 2NF.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) R(A,B,C,D), F = { A -> B, BC -> D, A -> C }
+    RHS = B, D, C. The attribute A never appears on any RHS,
+    so A is in every candidate key.
+    A+ = {A} -> {A, B} (A->B) -> {A, B, C} (A->C) -> {A, B, C, D} (BC->D)
+    A+ is the whole relation, and A is a single attribute,
+    so CK = { A }.
+    Prime attribute     = { A }
+    Non-prime attribute = { B, C, D }
+    The CK has one attribute, so it has no proper subsets.
+    => R IS in 2NF.
+
+(b) R(A,B,C,D,E), F = { AB -> C, C -> D, D -> E }
+    RHS = C, D, E. Neither A nor B ever appears on an RHS,
+    so both are in every candidate key.
+    AB+ = {A, B} -> {A, B, C} -> {A, B, C, D} -> {A, B, C, D, E}
+    CK = { AB }
+    Prime attribute     = { A, B }
+    Non-prime attribute = { C, D, E }
+    Proper subsets of AB are A and B.
+    A+ = {A}  (nothing fires)      does not reach any non-prime attribute
+    B+ = {B}  (nothing fires)      does not reach any non-prime attribute
+    No proper subset of the CK determines a non-prime attribute
+    => R IS in 2NF.
+
+(c) R(A,B,C,D), F = { A -> B, C -> D, AC -> B }
+    RHS = B, D, B. Neither A nor C appears on any RHS,
+    so both are in every candidate key.
+    AC+ = {A, C} -> {A, C, B} (A->B) -> {A, C, B, D} (C->D)
+    CK = { AC }
+    Prime attribute     = { A, C }
+    Non-prime attribute = { B, D }
+    Proper subsets of AC are A and C.
+    Look at A -> B: A is a proper subset of CK, B is non-prime.
+    => VIOLATION  =>  R is NOT in 2NF.
+
+(d) A 2NF violation requires a proper subset of a candidate key to
+    determine a NON-PRIME attribute. If the set of non-prime
+    attributes is empty, there is nothing on the right-hand side
+    that could complete the pattern, so no violation can exist.
+    The condition is vacuously satisfied and the relation is in 2NF.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "Which normal form is the strictest?",
+      options: ["BCNF", "1NF", "2NF"], answer: 1 },
+    { q: "If a relation is in BCNF, is it automatically in 3NF?",
+      options: ["Yes, because BCNF implies 3NF", "No, they are unrelated", "Only if it has one attribute"], answer: 1 },
+    { q: "If a relation is in 2NF, is it automatically in 3NF?",
+      options: ["No - the implication only goes from stricter to weaker", "Yes, always", "Only if there are no foreign keys"], answer: 1 },
+    { q: "1NF is defined with respect to:",
+      options: ["The domain of attributes", "Functional dependencies", "Candidate keys"], answer: 1 },
+    { q: "2NF, 3NF and BCNF are defined with respect to:",
+      options: ["Functional dependencies", "Domains of attributes", "Foreign keys"], answer: 1 },
+    { q: "What does atomic mean in the context of 1NF?",
+      options: ["The value is indivisible", "The value is a number", "The value is unique"], answer: 1 },
+    { q: "A relation is in 1NF if:",
+      options: ["The domain of all attributes is atomic", "Every attribute is prime", "It has no partial dependencies"], answer: 1 },
+    { q: "A cell containing c1, c2 violates which rule?",
+      options: ["1NF, because the attribute is multi-valued", "2NF, because of a partial dependency", "3NF, because of a transitive dependency"], answer: 1 },
+    { q: "A cell containing [7, 10] is an example of:",
+      options: ["A violation of 1NF, because the attribute has substructure", "A valid atomic value", "A multi-attribute key"], answer: 1 },
+    { q: "How do you fix a cell that holds multiple values?",
+      options: ["Create multiple rows, one per value", "Delete the column", "Merge it with another column"], answer: 1 },
+    { q: "GATE 2024 S1: Can a relation in 1NF have a multi-attribute key?",
+      options: ["Yes - 1NF places no restriction on key size", "No - keys must be single attributes", "Only if it has no foreign keys"], answer: 1 },
+    { q: "GATE 2024 S1: Can a relation in 1NF have a composite attribute?",
+      options: ["No - composite attributes are exactly what 1NF forbids", "Yes - 1NF allows them", "Only in the primary key"], answer: 1 },
+    { q: "GATE 2024 S1: Can a relation in 1NF have multiple candidate keys?",
+      options: ["Yes - the number of candidate keys is unrestricted", "No - only one is allowed", "Only if all are single attributes"], answer: 1 },
+    { q: "GATE 2024 S1: Can a relation in 1NF have multiple foreign keys?",
+      options: ["Yes - 1NF says nothing about foreign keys", "No - foreign keys break 1NF", "Only one per relation"], answer: 1 },
+    { q: "How many primary keys can a relation have?",
+      options: ["Exactly one", "As many as it has candidate keys", "Zero"], answer: 1 },
+    { q: "Is the EMPLOYEE table (Name, Age, Sex, Emp#) in 1NF?",
+      options: ["Yes, because no tuple stores multiple values", "No, because it has no primary key", "No, because Age is numeric"], answer: 1 },
+    { q: "Is every relation in the relational model automatically in 1NF?",
+      options: ["Yes - atomic domains are part of the definition of a relation", "No - some relations are not in 1NF", "Only if it has a primary key"], answer: 1 },
+    { q: "A prime attribute is an attribute that is a member of:",
+      options: ["Some candidate key", "Every candidate key", "The primary key only"], answer: 1 },
+    { q: "A non-prime attribute is an attribute that is a member of:",
+      options: ["No candidate key", "Some candidate key", "At least one foreign key"], answer: 1 },
+    { q: "A dependency Z -> A is a full functional dependency if:",
+      options: ["No proper subset of Z determines A", "Some proper subset of Z determines A", "Z has only one attribute on the right"], answer: 1 },
+    { q: "A dependency Z -> A is a partial functional dependency if:",
+      options: ["Some proper subset of Z determines A", "No proper subset of Z determines A", "Z is a candidate key"], answer: 1 },
+    { q: "A relation R is in 2NF if:",
+      options: ["It is in 1NF and no non-prime attribute is partially dependent on a candidate key", "It has no multi-valued attributes", "Every attribute is prime"], answer: 1 },
+    { q: "What is the single pattern that violates 2NF?",
+      options: ["A proper subset of a candidate key determines a non-prime attribute", "A non-prime attribute determines a prime attribute", "A candidate key determines a non-prime attribute"], answer: 1 },
+    { q: "Question 7: R(A,B,C,D,E) with F = {A -> B, B -> E, C -> D} - what is the candidate key?",
+      options: ["AC", "A", "CE"], answer: 1 },
+    { q: "Question 7: R(A,B,C,D,E) with F = {A -> B, B -> E, C -> D} - is R in 2NF?",
+      options: ["No - A is a proper subset of the CK and A -> B", "Yes - it has a composite key", "Yes - it has no non-prime attributes"], answer: 1 },
+    { q: "Question 8: R(A,B,C,D,E) with F = {AB -> CDE, CD -> ABE} - what are the candidate keys?",
+      options: ["AB and CD", "AB only", "CD only"], answer: 1 },
+    { q: "Question 8: R(A,B,C,D,E) with F = {AB -> CDE, CD -> ABE} - is R in 2NF?",
+      options: ["Yes - no proper subset of either CK determines the non-prime attribute E", "No - AB is a proper subset of the key", "No - E is not prime"], answer: 1 },
+    { q: "Question 9 Part I: R(ABCD) with F = {A -> C, B -> A, A -> D, AD -> C} - what is the candidate key?",
+      options: ["B", "AB", "BC"], answer: 1 },
+    { q: "Question 9 Part I: is R in 2NF?",
+      options: ["Yes - the CK has a single attribute, so there are no proper subsets to test", "No - A -> C violates 2NF", "No - AD -> C violates 2NF"], answer: 1 },
+    { q: "Question 9 Part II: R(ABCD) with F = {C -> D, CD -> A, AB -> C, BD -> A} - what are the candidate keys?",
+      options: ["AB, BC and BD", "AB only", "B only"], answer: 1 },
+    { q: "Question 9 Part II: what is the set of non-prime attributes?",
+      options: ["The empty set", "{C, D}", "{A}"], answer: 1 },
+    { q: "Question 9 Part II: is R in 2NF?",
+      options: ["Yes - there are no non-prime attributes", "No - C -> D violates 2NF", "No - AB -> C violates 2NF"], answer: 1 },
+    { q: "Question 9 Part III: R(ABCD) with F = {A -> D, C -> A, D -> B, AC -> B} - what is the candidate key?",
+      options: ["C", "AC", "CD"], answer: 1 },
+    { q: "Question 9 Part III: is R in 2NF?",
+      options: ["Yes - the CK is a single attribute, so no proper subsets exist", "No - C -> A violates 2NF", "No - A -> D violates 2NF"], answer: 1 },
+    { q: "Question 9 Part IV: R(ABCD) with F = {BD -> C, AB -> D, AC -> B, BD -> A} - what are the candidate keys?",
+      options: ["AB, AC and BD", "BD only", "AB only"], answer: 1 },
+    { q: "Question 9 Part IV: is R in 2NF?",
+      options: ["Yes - there are no non-prime attributes", "No - BD -> C violates 2NF", "No - AC -> B violates 2NF"], answer: 1 },
+    { q: "Question 9: how many of the four parts (I-IV) are in 2NF?",
+      options: ["All four", "Only Parts I and II", "Only Parts III and IV"], answer: 1 },
+    { q: "Question 10: R(A,B,C,D,E) with F = {AB -> D, C -> B, E -> A} - what is the candidate key?",
+      options: ["CE", "C", "E"], answer: 1 },
+    { q: "Question 10: is R(A,B,C,D,E) with F = {AB -> D, C -> B, E -> A} in 2NF?",
+      options: ["No - C is a proper subset of the CK and C -> B", "Yes - CE is a composite key", "Yes - every attribute is prime"], answer: 1 },
+    { q: "If a relation has NO non-prime attribute, is it in 2NF?",
+      options: ["Yes - the 2NF violation pattern cannot exist", "No - partial dependencies can still occur", "Only if it has a single candidate key"], answer: 1 },
+    { q: "If every candidate key has a single attribute, is the relation in 2NF?",
+      options: ["Yes - a single-attribute key has no proper subsets", "No - partial dependencies can still occur", "Only if it has no foreign keys"], answer: 1 },
+    { q: "Which attribute must be part of every candidate key?",
+      options: ["One that never appears on the right-hand side of any FD", "One that never appears on the left-hand side", "One with the largest domain"], answer: 1 },
+    { q: "What is the first step of the 2NF checklist?",
+      options: ["Find all candidate keys and classify every attribute as prime or non-prime", "List the proper subsets of every FD", "Split the RHS of every FD"], answer: 1 },
+    { q: "In the 2NF test, once you find one violation, what should you do?",
+      options: ["Stop - one violation is enough to say R is not in 2NF", "Keep checking every other rule", "Delete the violating rule"], answer: 1 },
+    { q: "Why does the 2NF test use the full FD set F?",
+      options: ["Because you are checking logical determination, which is the same as containment in the closure", "Because hiding a rule would give the wrong key", "Because F must be minimal first"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
