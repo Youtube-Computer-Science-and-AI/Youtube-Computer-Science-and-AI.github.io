@@ -646,8 +646,10 @@ Non-prime attribute = &phi;   (empty set)</pre>
       <text x="685" y="126" text-anchor="start" font-size="20" font-family="monospace" fill="#000">)</text>
 
       <!-- Top arrow: AB -> D (stem from B up, bar from above A to above D, arrow down into D) -->
-      <polyline points="350,90 350,52 540,52 540,85" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
-      <line x1="270" y1="52" x2="350" y2="52" stroke="#000" stroke-width="2"/>
+      <!-- Top arrow: AB -> D (stems from both A and B up to the bar, arrow down into D) -->
+      <polyline points="270,90 270,52 540,52 540,85" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="360" y1="90" x2="360" y2="52" stroke="#000" stroke-width="2"/>
+
 
       <!-- Bottom arrow 1: C -> B -->
       <polyline points="450,144 450,174 360,174 360,148" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
