@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 11 Third Normal Form (3NF)</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 11: Third Normal Form (3NF)</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In the last lecture we climbed the first two rungs of the normal-form ladder. 1NF asked whether our cells hold single atomic values. 2NF asked whether every non-prime attribute depends on the <em>whole</em> candidate key rather than just a piece of it. Both of those questions are about the shape of the keys.</p>
+  <p>Third Normal Form asks a different question. It asks whether a non-prime attribute depends on another non-prime attribute. In other words, it looks for a <strong>chain</strong> of dependencies: the key determines one column, and that column determines another. That chain is what we call a <strong>transitive dependency</strong>, and it is exactly what 3NF is designed to catch.</p>
+  <ul>
+    <li><strong>The two definitions of 3NF</strong> - the traditional one in terms of transitive dependencies, and the working one you use in exams</li>
+    <li><strong>Transitive dependencies in plain English</strong> - with a real student–advisor table that is in 2NF but fails 3NF</li>
+    <li><strong>The working rule</strong> - for every FD, the left side must be a super key <em>or</em> the right side must be prime</li>
+    <li><strong>The single violation pattern</strong> - the one shape you look for to disqualify a table</li>
+    <li><strong>The four-step checklist</strong> - the exact procedure we will follow for every example</li>
+    <li><strong>A four-part exam question</strong> - the same question we solved for 2NF, now tested against 3NF</li>
+    <li><strong>Shortcuts and connections</strong> - how 3NF relates to 2NF, and a first look at BCNF</li>
+  </ul>
+  <p>The tools are the same as before: candidate keys, closures, prime and non-prime attributes. The only new thing is the pattern we are looking for.</p>
+</section>
+
+<section>
+  <h2>1. Third Normal Form - Two Definitions</h2>
+  <p>There are two ways to state 3NF, and they mean exactly the same thing. The first one is the traditional textbook definition, and the second one is the one we will actually use to solve problems.</p>
+
+  <h3>Definition 1 (the traditional one)</h3>
+  <p>A relation <code>R</code> is in <strong>3NF</strong> if:</p>
+  <ol>
+    <li>It is in <strong>2NF</strong>, and</li>
+    <li>Every non-prime attribute is <strong>non-transitively</strong> dependent on each candidate key of <code>R</code>.</li>
+  </ol>
+  <p>So 3NF starts by requiring 2NF. You cannot be in 3NF without first being in 2NF. The new condition is on top of that: no chain of dependencies where a non-key column determines another non-key column.</p>
+
+  <h3>Definition 2 (the working definition)</h3>
+  <p>A relation <code>R</code> is in <strong>3NF</strong> if, for every functional dependency <code>X &rarr; Y</code> in <code>R</code>:</p>
+  <pre>X is a super key   OR   Y is a prime attribute</pre>
+  <p>In words: look at each dependency in the relation. Either the left-hand side is a super key (it determines everything in the relation), or the right-hand side is a prime attribute (it is part of some candidate key). If every dependency satisfies at least one of those two conditions, the relation is in 3NF.</p>
+  <p>This is the definition the handwritten notes flag with <em>"we will use this to solve problems"</em>, and for good reason. It turns the 3NF test into a simple scan of the FD list. No need to hunt for chains; you just check each rule against the two conditions.</p>
+
+  <h3>Why the two definitions are equivalent</h3>
+  <p>Suppose a relation is in 2NF and some FD <code>X &rarr; Y</code> fails both conditions of Definition 2. That means <code>X</code> is not a super key, and <code>Y</code> is not prime. Since the relation is in 2NF, <code>X</code> cannot be a proper subset of a candidate key (that would be a partial dependency). So <code>X</code> is neither a key nor a piece of a key. Now take any candidate key <code>K</code>: since <code>K</code> determines everything, <code>K &rarr; X</code> holds, and we already know <code>X &rarr; Y</code>. The chain <code>K &rarr; X &rarr; Y</code> is a transitive dependency on the non-prime attribute <code>Y</code>. That is exactly what Definition 1 forbids.</p>
+  <p>So the two definitions describe the same class of relations. Definition 2 is just easier to apply.</p>
+
+  <h3>What "non-trivial" means</h3>
+  <p>Throughout this lecture, when we say "for every FD <code>X &rarr; Y</code>", we mean every <strong>non-trivial</strong> FD. A dependency is trivial if the right-hand side is already part of the left-hand side (for example <code>AB &rarr; A</code>). Trivial dependencies are always true and never cause any violations, so we can ignore them.</p>
+</section>
+
+<section>
+  <h2>2. Transitive Dependencies in Plain English</h2>
+  <p>A <strong>transitive dependency</strong> is a chain of two arrows. You have a key that determines some attribute, and that attribute determines another attribute. The second attribute is not really depending on the key - it is depending on the first attribute, which happens to depend on the key.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="A transitive dependency chain: key determines Z, and Z determines Y, where Z is not a key and Y is non-prime" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="26" text-anchor="middle" font-size="15" fill="#000">A transitive dependency is a chain of two arrows</text>
+
+      <rect x="40" y="70" width="160" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="102" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Candidate key</text>
+      <text x="120" y="124" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">K</text>
+
+      <line x1="205" y1="105" x2="330" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="335" y="70" width="230" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="98" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Attribute Z</text>
+      <text x="450" y="118" text-anchor="middle" font-size="12" fill="#000">not a super key,</text>
+      <text x="450" y="132" text-anchor="middle" font-size="12" fill="#000">not a piece of a key</text>
+
+      <line x1="570" y1="105" x2="695" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="700" y="70" width="170" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="785" y="98" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Attribute Y</text>
+      <text x="785" y="120" text-anchor="middle" font-size="12" fill="#000">non-prime</text>
+
+      <text x="450" y="174" text-anchor="middle" font-size="13" fill="#000">K &#8594; Z and Z &#8594; Y, with Y non-prime  =  transitive dependency</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The shape of a transitive dependency. The candidate key <code>K</code> reaches <code>Z</code>, and <code>Z</code> reaches <code>Y</code>. Because <code>Z</code> is not a key, the real dependency is between two non-key columns, not between the key and <code>Y</code>.</figcaption>
+  </figure>
+
+  <h3>A real example - the Student–Advisor table</h3>
+  <p>Here is a small table that looks perfectly normal at first glance:</p>
+
+  <table class="tt">
+    <tr><th>StudentID</th><th>StudentName</th><th>AdvisorID</th><th>AdvisorName</th></tr>
+    <tr><td class="mono">S01</td><td>Riya</td><td class="mono">A10</td><td>Dr. Mehta</td></tr>
+    <tr><td class="mono">S02</td><td>Sam</td><td class="mono">A10</td><td>Dr. Mehta</td></tr>
+    <tr><td class="mono">S03</td><td>Tom</td><td class="mono">A11</td><td>Dr. Rao</td></tr>
+    <tr><td class="mono">S04</td><td>Uma</td><td class="mono">A11</td><td>Dr. Rao</td></tr>
+  </table>
+
+  <p>The dependencies are obvious from the meaning of the columns:</p>
+  <ul>
+    <li><code>StudentID &rarr; StudentName</code> - each student has one name.</li>
+    <li><code>StudentID &rarr; AdvisorID</code> - each student has one advisor.</li>
+    <li><code>AdvisorID &rarr; AdvisorName</code> - each advisor has one name.</li>
+  </ul>
+  <p>So we have a chain: <code>StudentID &rarr; AdvisorID &rarr; AdvisorName</code>. The advisor's name is repeated for every student of that advisor - <code>Dr. Mehta</code> appears twice, <code>Dr. Rao</code> appears twice. If Dr. Rao changes their name, you have to update two rows, and if you miss one you now have a table that contradicts itself.</p>
+  <p>This is exactly the problem 3NF catches. And notice: this table is in 2NF, because the candidate key is <code>StudentID</code> alone, and a single-attribute key has no proper subsets - so no partial dependency can exist. 2NF is happy with this table. 3NF is not.</p>
+</section>
+
+<section>
+  <h2>3. The Working Definition - Super Key or Prime</h2>
+  <p>Now let's turn Definition 2 into something we can apply mechanically. For every dependency <code>X &rarr; Y</code> in the relation, we ask two questions:</p>
+  <ol>
+    <li><strong>Is <code>X</code> a super key?</strong> That is, does <code>X+</code> contain every attribute of the relation?</li>
+    <li><strong>Is <code>Y</code> a prime attribute?</strong> That is, does <code>Y</code> appear inside some candidate key?</li>
+  </ol>
+  <p>If the answer to at least one of those questions is yes, that dependency is fine. If the answer to <em>both</em> is no, that dependency violates 3NF.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 360" role="img" aria-label="Decision flow for checking a single FD in 3NF: is X a super key, or is Y a prime attribute" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="26" text-anchor="middle" font-size="15" fill="#000">Checking one FD in 3NF - the decision path</text>
+
+      <rect x="20" y="110" width="150" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="95" y="140" text-anchor="middle" font-size="13" fill="#000">For each FD</text>
+      <text x="95" y="162" text-anchor="middle" font-size="15" font-family="monospace" fill="#000">X &#8594; Y</text>
+
+      <line x1="170" y1="138" x2="216" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="220" y="50" width="230" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="335" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Is X a super key?</text>
+      <text x="335" y="106" text-anchor="middle" font-size="12" fill="#000">(does X+ = all of R?)</text>
+
+      <line x1="450" y1="90" x2="515" y2="90" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="482" y="80" text-anchor="middle" font-size="12" fill="#000">yes</text>
+
+      <rect x="520" y="50" width="150" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="595" y="86" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">PASS</text>
+      <text x="595" y="108" text-anchor="middle" font-size="12" fill="#000">this FD is fine</text>
+
+      <line x1="335" y1="130" x2="335" y2="185" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="352" y="162" text-anchor="start" font-size="12" fill="#000">no</text>
+
+      <rect x="200" y="190" width="290" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="345" y="222" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Is Y a prime attribute?</text>
+      <text x="345" y="246" text-anchor="middle" font-size="12" fill="#000">(part of some candidate key?)</text>
+
+      <line x1="490" y1="230" x2="555" y2="230" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="522" y="220" text-anchor="middle" font-size="12" fill="#000">yes</text>
+
+      <rect x="560" y="190" width="150" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="635" y="226" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">PASS</text>
+      <text x="635" y="248" text-anchor="middle" font-size="12" fill="#000">this FD is fine</text>
+
+      <line x1="345" y1="270" x2="345" y2="298" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="362" y="290" text-anchor="start" font-size="12" fill="#000">no</text>
+
+      <rect x="170" y="302" width="560" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="450" y="330" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">VIOLATION: X is not a super key AND Y is not prime &#8658; R is NOT in 3NF</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The decision path for a single dependency. A dependency passes if either the left side is a super key or the right side is prime. It fails only if both checks come back no.</figcaption>
+  </figure>
+
+  <h3>The only violation of 3NF</h3>
+  <p>Put negatively, the working definition says there is exactly one way to break 3NF:</p>
+  <pre>A non-trivial FD  X &#8594; Y  where
+     X is NOT a super key
+AND  Y is NOT a prime attribute.</pre>
+  <p>This is the only violation. If you find even one dependency of that shape anywhere in the FD set, the relation is not in 3NF. If you check every dependency and none of them has that shape, the relation is in 3NF.</p>
+</section>
+
+<section>
+  <h2>4. The Complete 3NF Checklist</h2>
+  <p>Here is the procedure in one place. Every example in the rest of the lecture will follow these four steps in this order.</p>
+  <ol>
+    <li><strong>Find all candidate keys, and classify every attribute as prime or non-prime.</strong> Same routine as before: use "not on any RHS" to get a starting core, take closures until you reach the whole relation, then discard any superkey that contains another.</li>
+    <li><strong>Go through the given FD set, one dependency at a time.</strong> For each FD <code>X &rarr; Y</code>, check whether <code>X</code> is a super key and whether <code>Y</code> is prime.</li>
+    <li><strong>If any non-trivial FD has a non-superkey left side and a non-prime right side, the relation is not in 3NF.</strong> You can stop as soon as you find one - one violation is enough to disqualify the table.</li>
+    <li><strong>Otherwise, the relation is in 3NF.</strong></li>
+  </ol>
+  <p>Two practical notes on Step 3. First, you only need <em>one</em> violation to fail. Second, the relation must already be in 2NF for the test to make sense - 3NF is defined on top of 2NF, so a relation that fails 2NF is automatically not in 3NF either.</p>
+</section>
+
+<section>
+  <h2>5. Worked Example - A Real Table That Fails 3NF</h2>
+
+  <h3>Question 1</h3>
+  <p>The <code>Student</code> table below has the functional dependencies <code>StudentID &rarr; StudentName</code>, <code>StudentID &rarr; AdvisorID</code>, and <code>AdvisorID &rarr; AdvisorName</code>. Is the table in 3NF? If not, how would you fix it?</p>
+
+  <table class="tt">
+    <tr><th>StudentID</th><th>StudentName</th><th>AdvisorID</th><th>AdvisorName</th></tr>
+    <tr><td class="mono">S01</td><td>Riya</td><td class="mono">A10</td><td>Dr. Mehta</td></tr>
+    <tr><td class="mono">S02</td><td>Sam</td><td class="mono">A10</td><td>Dr. Mehta</td></tr>
+    <tr><td class="mono">S03</td><td>Tom</td><td class="mono">A11</td><td>Dr. Rao</td></tr>
+    <tr><td class="mono">S04</td><td>Uma</td><td class="mono">A11</td><td>Dr. Rao</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key and classify attributes.</strong></p>
+    <p>Look at the right-hand sides: <code>StudentName</code>, <code>AdvisorID</code> and <code>AdvisorName</code>. The attribute <code>StudentID</code> never appears on any right-hand side, so it must be part of every candidate key.</p>
+    <pre>StudentID+ = {StudentID}                start
+           = {StudentID, StudentName}   using StudentID -> StudentName
+           = {StudentID, StudentName, AdvisorID}   using StudentID -> AdvisorID
+           = {StudentID, StudentName, AdvisorID, AdvisorName}  full table</pre>
+    <p><code>StudentID</code> alone reaches everything, so <code>CK = { StudentID }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>StudentID</th><th>StudentName</th><th>AdvisorID</th><th>AdvisorName</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { StudentID }
+Non-prime attribute = { StudentName, AdvisorID, AdvisorName }</pre>
+
+    <p><strong>Step 2 - check every FD.</strong></p>
+    <ul>
+      <li><code>StudentID &rarr; StudentName</code>: the left side <code>StudentID</code> is the candidate key, so it is a super key. Passes.</li>
+      <li><code>StudentID &rarr; AdvisorID</code>: same reason, the left side is a super key. Passes.</li>
+      <li><code>AdvisorID &rarr; AdvisorName</code>: compute <code>AdvisorID+</code>. No rule fires from <code>AdvisorID</code> alone except <code>AdvisorID &rarr; AdvisorName</code>, so <code>AdvisorID+ = {AdvisorID, AdvisorName}</code>. That is not the whole relation, so <code>AdvisorID</code> is <strong>not a super key</strong>. And <code>AdvisorName</code> is <strong>not a prime attribute</strong>. Both checks fail - that is a 3NF violation.</li>
+    </ul>
+    <pre>Not a super key  ->  Not a prime attribute
+     AdvisorID     ->       AdvisorName        VIOLATION</pre>
+    <p><strong>Conclusion:</strong> the table is <strong>not</strong> in 3NF.</p>
+    <p>(It is, however, in 2NF - because the candidate key is a single attribute, so it has no proper subsets to test. That is exactly why we needed 3NF on top of 2NF.)</p>
+
+    <p><strong>How to fix it.</strong> Pull the advisor information out into its own table, and keep only a reference to it in the student table.</p>
+    <table class="tt">
+      <tr><th colspan="2">Advisors</th></tr>
+      <tr><th>AdvisorID</th><th>AdvisorName</th></tr>
+      <tr><td class="mono">A10</td><td>Dr. Mehta</td></tr>
+      <tr><td class="mono">A11</td><td>Dr. Rao</td></tr>
+    </table>
+    <table class="tt">
+      <tr><th colspan="3">Students</th></tr>
+      <tr><th>StudentID</th><th>StudentName</th><th>AdvisorID</th></tr>
+      <tr><td class="mono">S01</td><td>Riya</td><td class="mono">A10</td></tr>
+      <tr><td class="mono">S02</td><td>Sam</td><td class="mono">A10</td></tr>
+      <tr><td class="mono">S03</td><td>Tom</td><td class="mono">A11</td></tr>
+      <tr><td class="mono">S04</td><td>Uma</td><td class="mono">A11</td></tr>
+    </table>
+    <p>Now Dr. Rao's name appears only once. Both tables are in 3NF: in <code>Advisors</code>, the only FD is <code>AdvisorID &rarr; AdvisorName</code> and the left side is the key; in <code>Students</code>, the only FDs have <code>StudentID</code> on the left, which is again the key.</p>
+  </details>
+</section>
+
+<section>
+  <h2>6. A Four-Part Exam Question</h2>
+
+  <h3>Question 2</h3>
+  <p>For each of the following four relations, determine whether it is in 3NF. Justify your answer using candidate keys, prime and non-prime attributes, and the 3NF violation test.</p>
+
+  <table class="tt">
+    <tr><th>Part</th><th>Relation</th><th>Functional dependencies</th></tr>
+    <tr><td>I</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ A &rarr; C, B &rarr; A, A &rarr; D, AD &rarr; C }</td></tr>
+    <tr><td>II</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ C &rarr; D, CD &rarr; A, AB &rarr; C, BD &rarr; A }</td></tr>
+    <tr><td>III</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ A &rarr; D, C &rarr; A, D &rarr; B, AC &rarr; B }</td></tr>
+    <tr><td>IV</td><td class="mono">R(A, B, C, D)</td><td class="mono">{ BD &rarr; C, AB &rarr; D, AC &rarr; B, BD &rarr; A }</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+
+    <h4>Part I - R(A, B, C, D), F = { A → C, B → A, A → D, AD → C }</h4>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>C</code>, <code>A</code>, <code>D</code> and <code>C</code>. The attribute <code>B</code> never appears on any right-hand side, so <code>B</code> is in every candidate key.</p>
+    <pre>B+ = {B}            start
+   = {B, A}         using B -> A
+   = {B, A, D}      using A -> D
+   = {B, A, D, C}   using A -> C</pre>
+    <p><code>B</code> alone reaches everything, so <code>CK = { B }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>No</td><td>Yes</td><td>No</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { B }
+Non-prime attribute = { A, C, D }</pre>
+    <p><strong>Step 2 - check each FD.</strong> Look at <code>A &rarr; C</code>:</p>
+    <ul>
+      <li><code>A</code> is <strong>not a super key</strong> - <code>A+ = {A, C, D}</code>, which is missing <code>B</code>.</li>
+      <li><code>C</code> is <strong>not a prime attribute</strong> - the only prime attribute is <code>B</code>.</li>
+    </ul>
+    <pre>Not a super key  ->  Not a prime attribute
+      A           ->        C              VIOLATION</pre>
+    <p>(<code>A &rarr; D</code> and <code>AD &rarr; C</code> are also violations, but one is enough.)</p>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in 3NF.</p>
+
+    <h4>Part II - R(A, B, C, D), F = { C → D, CD → A, AB → C, BD → A }</h4>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <p>The right-hand sides are <code>D</code>, <code>A</code>, <code>C</code> and <code>A</code>. The attribute <code>B</code> never appears on any right-hand side, so <code>B</code> is in every candidate key.</p>
+    <pre>B+  = {B}                    no rule fires from B alone
+AB+ = {A, B} -> {A, B, C} -> {A, B, C, D}    using AB -> C, then C -> D
+BC+ = {B, C} -> {B, C, D} -> {B, C, D, A}    using C -> D, then CD -> A
+BD+ = {B, D} -> {B, D, A} -> {B, D, A, C}    using BD -> A, then AB -> C</pre>
+    <p>All three pairs reach the whole relation and none contains another, so <code>CK = { AB, BC, BD }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B, C, D }
+Non-prime attribute = &phi;   (empty set)</pre>
+    <p><strong>Step 2 - check each FD.</strong> Every attribute of the relation is prime, so the right-hand side of every FD is automatically a prime attribute. The second condition of the 3NF test holds for every dependency, so no violation is possible.</p>
+    <pre>Every FD's RHS is prime  =>  every FD passes  =>  R IS in 3NF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> <strong>is</strong> in 3NF.</p>
+
+    <h4>Part III - R(A, B, C, D), F = { A → D, C → A, D → B, AC → B }</h4>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>D</code>, <code>A</code>, <code>B</code> and <code>B</code>. The attribute <code>C</code> never appears on any right-hand side, so <code>C</code> is in every candidate key.</p>
+    <pre>C+ = {C}          start
+   = {C, A}       using C -> A
+   = {C, A, D}    using A -> D
+   = {C, A, D, B} using D -> B</pre>
+    <p><code>C</code> alone reaches everything, so <code>CK = { C }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { C }
+Non-prime attribute = { A, B, D }</pre>
+    <p><strong>Step 2 - check each FD.</strong> Look at <code>D &rarr; B</code>:</p>
+    <ul>
+      <li><code>D</code> is <strong>not a super key</strong> - <code>D+ = {D, B}</code>, which is missing <code>A</code> and <code>C</code>.</li>
+      <li><code>B</code> is <strong>not a prime attribute</strong> - the only prime attribute is <code>C</code>.</li>
+    </ul>
+    <pre>Not a super key  ->  Not a prime attribute
+      D           ->        B              VIOLATION</pre>
+    <p>(<code>A &rarr; D</code> is a second violation, but again one is enough.)</p>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in 3NF.</p>
+
+    <h4>Part IV - R(A, B, C, D), F = { BD → C, AB → D, AC → B, BD → A }</h4>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <p>Every attribute appears on some right-hand side, so the "not on any RHS" shortcut gives us nothing, and no single attribute determines anything on its own. We test all six pairs:</p>
+    <pre>AB+ = {A, B} -> {A, B, D} -> {A, B, D, C}    using AB -> D, then BD -> C   CK
+AC+ = {A, C} -> {A, C, B} -> {A, C, B, D}    using AC -> B, then AB -> D   CK
+AD+ = {A, D}                                  nothing fires  -> not a key
+BC+ = {B, C}                                  nothing fires  -> not a key
+BD+ = {B, D} -> {B, D, C} -> {B, D, C, A}    using BD -> C, then BD -> A   CK
+CD+ = {C, D}                                  nothing fires  -> not a key</pre>
+    <p>The minimal superkeys are <code>AB</code>, <code>AC</code> and <code>BD</code>, so <code>CK = { AB, AC, BD }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B, C, D }
+Non-prime attribute = &phi;   (empty set)</pre>
+    <p><strong>Step 2 - check each FD.</strong> Every attribute is prime, so the right-hand side of every FD is prime. Every dependency passes the 3NF test.</p>
+    <pre>No non-prime attributes  =>  every RHS is prime  =>  R IS in 3NF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> <strong>is</strong> in 3NF.</p>
+
+    <h4>Overall conclusion</h4>
+    <p>Parts II and IV are in 3NF, and Parts I and III are not. The two passing parts pass for the simplest possible reason - they have no non-prime attributes at all. The two failing parts both fail because some dependency has a non-superkey on the left and a non-prime attribute on the right.</p>
+  </details>
+</section>
+
+<section>
+  <h2>7. Another Worked Example - In 2NF But Not In 3NF</h2>
+  <p>This next question is worth doing carefully, because it shows the exact case where 2NF says yes and 3NF says no. It is the textbook example of a transitive dependency.</p>
+
+  <h3>Question 3</h3>
+  <p>Consider <code>R(A, B, C, D)</code> with <code>F = { AB &rarr; C, C &rarr; D }</code>. Is <code>R</code> in 2NF? Is <code>R</code> in 3NF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>C</code> and <code>D</code>. The attributes <code>A</code> and <code>B</code> never appear on any right-hand side, so both are in every candidate key.</p>
+    <pre>(AB)+ = {A, B}          start
+      = {A, B, C}       using AB -> C
+      = {A, B, C, D}    using C -> D</pre>
+    <p><code>AB</code> reaches the whole relation, and neither <code>A</code> nor <code>B</code> does so alone (no rule fires from either one), so <code>CK = { AB }</code>.</p>
+    <table class="tt">
+      <tr><th>Attribute</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>Prime?</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+    </table>
+    <pre>Prime attribute     = { A, B }
+Non-prime attribute = { C, D }</pre>
+
+    <p><strong>Step 2 - is it in 2NF?</strong> The proper subsets of the candidate key <code>AB</code> are <code>A</code> and <code>B</code>. Neither has any rule that fires from it, so neither determines any non-prime attribute. No partial dependency exists, so <code>R</code> <strong>is</strong> in 2NF.</p>
+
+    <p><strong>Step 3 - is it in 3NF?</strong> Check the dependency <code>C &rarr; D</code>:</p>
+    <ul>
+      <li><code>C</code> is <strong>not a super key</strong> - <code>C+ = {C, D}</code>.</li>
+      <li><code>D</code> is <strong>not a prime attribute</strong> - the prime attributes are <code>A</code> and <code>B</code>.</li>
+    </ul>
+    <pre>Not a super key  ->  Not a prime attribute
+      C           ->        D              VIOLATION</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is in 2NF, but <strong>not</strong> in 3NF. The dependency <code>C &rarr; D</code> is a transitive dependency: the key <code>AB</code> gives <code>C</code>, and <code>C</code> gives <code>D</code>.</p>
+    <p>This is the cleanest possible illustration of the difference between the two forms. 2NF only checks dependencies where part of a key determines something. 3NF additionally checks dependencies between the non-prime columns themselves, and <code>C &rarr; D</code> is exactly one of those.</p>
+  </details>
+</section>
+
+<section>
+  <h2>8. Shortcuts and Connections</h2>
+  <p>A couple of quick observations that will save you time in the exam.</p>
+
+  <h3>Shortcut: no non-prime attributes</h3>
+  <p>If a relation has <strong>no non-prime attributes</strong>, then it is automatically in 3NF. The reason is simple: the 3NF test says that every FD must have either a super key on the left or a prime attribute on the right. If every attribute is prime, the right side is <em>always</em> prime, so the test passes no matter what the left side is.</p>
+  <p>Parts II and IV of Question 2 are examples of this shortcut. Both have <code>&phi;</code> as their set of non-prime attributes, and both are in 3NF without needing to check a single dependency.</p>
+
+  <h3>Shortcut: every FD has a prime right side</h3>
+  <p>More generally, if every FD's right-hand side happens to be a prime attribute, then every FD passes the second condition of the test, and the relation is in 3NF. You will not always be able to check this without knowing all the FDs, but if you have already computed the prime attributes and every RHS you can see is prime, you are done.</p>
+
+  <h3>3NF versus 2NF versus BCNF</h3>
+  <p>Here is how the three normal forms line up. We have not covered BCNF in detail yet, but a preview helps place 3NF in context.</p>
+
+  <table class="tt">
+    <tr><th>Form</th><th>Rule</th><th>The violation</th></tr>
+    <tr><td>2NF</td><td>In 1NF, every non-prime attribute is fully dependent on each candidate key</td><td>A proper subset of a candidate key determines a non-prime attribute</td></tr>
+    <tr><td>3NF</td><td>In 2NF, for every FD <code>X &rarr; Y</code>, <code>X</code> is a super key or <code>Y</code> is prime</td><td>A non-superkey determines a non-prime attribute</td></tr>
+    <tr><td>BCNF</td><td>For every FD <code>X &rarr; Y</code>, <code>X</code> is a super key</td><td>A non-superkey determines anything</td></tr>
+  </table>
+
+  <p>The key difference between 3NF and BCNF is the "or <code>Y</code> is prime" escape clause. In 3NF, a dependency with a non-superkey on the left is forgiven if its right side is prime. In BCNF that forgiveness is withdrawn - every dependency's left side must be a super key. So BCNF is stricter than 3NF, and 3NF is stricter than 2NF.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Hierarchy of normal forms: BCNF implies 3NF implies 2NF implies 1NF" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Where 3NF sits on the ladder</text>
+
+      <rect x="20" y="60" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="110" y="95" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">BCNF</text>
+      <text x="110" y="119" text-anchor="middle" font-size="12" fill="#000">strictest</text>
+
+      <line x1="205" y1="100" x2="245" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="250" y="60" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="340" y="95" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">3NF</text>
+      <text x="340" y="119" text-anchor="middle" font-size="12" fill="#000">this lecture</text>
+
+      <line x1="435" y1="100" x2="475" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="480" y="60" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="570" y="95" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">2NF</text>
+      <text x="570" y="119" text-anchor="middle" font-size="12" fill="#000">last lecture</text>
+
+      <line x1="665" y1="100" x2="705" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="710" y="60" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="800" y="95" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">1NF</text>
+      <text x="800" y="119" text-anchor="middle" font-size="12" fill="#000">most basic</text>
+
+      <text x="450" y="176" text-anchor="middle" font-size="12" fill="#000">3NF implies 2NF and 1NF, but is implied only by BCNF (not the other way round).</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - 3NF in the normal-form ladder. A 3NF relation is automatically in 2NF and 1NF. A BCNF relation is automatically in 3NF, but a 3NF relation is not necessarily in BCNF.</figcaption>
+  </figure>
+
+  <h3>Question 4</h3>
+  <p>Answer true or false, and justify briefly.</p>
+  <p><strong>A.</strong> If a relation has no non-prime attributes, then it is automatically in 3NF.</p>
+  <p><strong>B.</strong> If a relation is in 3NF, then it is automatically in 2NF.</p>
+  <p><strong>C.</strong> If a relation is in 2NF, then it is automatically in 3NF.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <ul>
+      <li><strong>A is true.</strong> With no non-prime attributes, every FD's right-hand side is prime, so the "or Y is prime" branch of the 3NF test always holds.</li>
+      <li><strong>B is true.</strong> 3NF is defined as "in 2NF and ...". Being in 3NF means you have already satisfied 2NF.</li>
+      <li><strong>C is false.</strong> Question 3 gives a counterexample: <code>R(A, B, C, D)</code> with <code>F = { AB &rarr; C, C &rarr; D }</code> is in 2NF but fails 3NF because of the transitive dependency <code>C &rarr; D</code>.</li>
+    </ul>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>3NF - Definition 1:</strong> <code>R</code> is in 2NF and every non-prime attribute is non-transitively dependent on each candidate key.</li>
+    <li><strong>3NF - Definition 2 (the working one):</strong> for every non-trivial FD <code>X &rarr; Y</code>, <code>X</code> is a super key or <code>Y</code> is a prime attribute.</li>
+    <li><strong>Transitive dependency:</strong> a chain <code>K &rarr; Z &rarr; Y</code> where <code>Z</code> is not a super key (or piece of one) and <code>Y</code> is non-prime.</li>
+    <li><strong>The only violation:</strong> a non-trivial FD <code>X &rarr; Y</code> where <code>X</code> is not a super key <em>and</em> <code>Y</code> is not a prime attribute.</li>
+    <li><strong>The checklist:</strong> find candidate keys and prime/non-prime attributes; check every FD against the two conditions; if one violation exists, not in 3NF; otherwise in 3NF.</li>
+    <li><strong>One violation is enough</strong> to disqualify a relation - you can stop the moment you find it.</li>
+    <li><strong>Shortcut:</strong> if there are no non-prime attributes, the relation is automatically in 3NF.</li>
+    <li><strong>Real table example:</strong> the <code>Student</code> table with <code>StudentID &rarr; AdvisorID</code> and <code>AdvisorID &rarr; AdvisorName</code> is in 2NF but fails 3NF.</li>
+    <li><strong>3NF vs. 2NF:</strong> 2NF catches partial dependencies on a candidate key; 3NF catches dependencies between non-prime attributes.</li>
+    <li><strong>3NF vs. BCNF:</strong> BCNF drops the "or <code>Y</code> is prime" escape clause, so every dependency's left side must be a super key.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) For <code>R(A, B, C, D)</code> with <code>F = { A &rarr; B, B &rarr; C, C &rarr; D }</code>, find the candidate key and decide whether <code>R</code> is in 3NF.<br>
+     (b) For <code>R(A, B, C, D)</code> with <code>F = { AB &rarr; C, CD &rarr; A }</code>, find all candidate keys and decide whether <code>R</code> is in 3NF.<br>
+     (c) The <code>Employee</code> table below has <code>EmployeeID &rarr; EmployeeName, DepartmentID</code> and <code>DepartmentID &rarr; DepartmentName</code>. Is it in 3NF? If not, split it into two tables that are.<br>
+     (d) Explain in your own words why a relation with no non-prime attributes is automatically in 3NF.</p>
+
+  <table class="tt">
+    <tr><th>EmployeeID</th><th>EmployeeName</th><th>DepartmentID</th><th>DepartmentName</th></tr>
+    <tr><td class="mono">E01</td><td>Asha</td><td class="mono">D1</td><td>Sales</td></tr>
+    <tr><td class="mono">E02</td><td>Ben</td><td class="mono">D1</td><td>Sales</td></tr>
+    <tr><td class="mono">E03</td><td>Chen</td><td class="mono">D2</td><td>HR</td></tr>
+    <tr><td class="mono">E04</td><td>Divya</td><td class="mono">D2</td><td>HR</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) R(A,B,C,D), F = { A -> B, B -> C, C -> D }
+    RHS = B, C, D. The attribute A never appears on an RHS,
+    so A is in every candidate key.
+    A+ = {A} -> {A, B} (A->B) -> {A, B, C} (B->C) -> {A, B, C, D} (C->D)
+    A+ is the whole relation, so CK = { A }.
+    Prime attribute     = { A }
+    Non-prime attribute = { B, C, D }
+    Check B -> C:  B is not a super key (B+ = {B, C, D}),
+                   C is not prime  =>  VIOLATION.
+    => R is NOT in 3NF.
+
+(b) R(A,B,C,D), F = { AB -> C, CD -> A }
+    RHS = C, A. The attributes B and D never appear on an RHS,
+    so both B and D are in every candidate key.
+    BD+  = {B, D}           nothing fires
+    ABD+ = {A, B, D} -> {A, B, D, C} (AB -> C)     CK
+    BCD+ = {B, C, D} -> {B, C, D, A} (CD -> A)     CK
+    CK = { ABD, BCD }
+    Prime attribute     = { A, B, C, D }
+    Non-prime attribute = empty set
+    Every attribute is prime, so the RHS of every FD is prime
+    => R IS in 3NF.
+
+(c) Employee table:
+    CK = { EmployeeID }
+    Prime = { EmployeeID }
+    Non-prime = { EmployeeName, DepartmentID, DepartmentName }
+    Check DepartmentID -> DepartmentName:
+        DepartmentID is not a super key (DepartmentID+ = {DepartmentID, DepartmentName}),
+        DepartmentName is not prime   =>  VIOLATION.
+    => NOT in 3NF.
+    Fix: split into two tables.
+
+        Departments(DepartmentID, DepartmentName)
+        Employees(EmployeeID, EmployeeName, DepartmentID)
+
+    Both new tables are in 3NF.
+
+(d) The 3NF test says every FD must have either a super key on
+    the left or a prime attribute on the right. If every attribute
+    is prime, then the right side is always prime, so every FD
+    automatically passes the test. Hence 3NF holds.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What is the working definition of 3NF?",
+      options: ["For every FD X -> Y, X is a super key or Y is a prime attribute", "For every FD X -> Y, Y is a super key", "For every FD X -> Y, X is a prime attribute"], answer: 1 },
+    { q: "A relation R is in 3NF if it is in 2NF and:",
+      options: ["Every non-prime attribute is non-transitively dependent on each candidate key", "Every attribute is prime", "Every FD has a single attribute on the right"], answer: 1 },
+    { q: "What is the only pattern that violates 3NF?",
+      options: ["A non-trivial FD X -> Y where X is not a super key and Y is not a prime attribute", "A non-trivial FD X -> Y where X is a super key", "A partial dependency on a candidate key"], answer: 1 },
+    { q: "What does 'non-trivial' mean for an FD X -> Y?",
+      options: ["Y is not a subset of X", "X is not a subset of Y", "X and Y are disjoint"], answer: 1 },
+    { q: "What is a super key?",
+      options: ["A set of attributes that determines every attribute of R", "Any attribute of R", "A key with more than one attribute"], answer: 1 },
+    { q: "A transitive dependency is best described as:",
+      options: ["A chain K -> Z -> Y where Z is not a candidate key (or piece of one) and Y is non-prime", "A dependency where both sides are single attributes", "A dependency where the RHS is part of the LHS"], answer: 1 },
+    { q: "In the Student-Advisor table (StudentID, StudentName, AdvisorID, AdvisorName) with CK = {StudentID}, why is it not in 3NF?",
+      options: ["AdvisorID -> AdvisorName violates 3NF: AdvisorID is not a super key and AdvisorName is not prime", "StudentID -> StudentName violates 3NF", "It is not in 1NF"], answer: 1 },
+    { q: "Is the Student-Advisor table in 2NF?",
+      options: ["Yes, because the candidate key is a single attribute, so there are no proper subsets to check", "No, because AdvisorID -> AdvisorName breaks 2NF", "No, because StudentName is not prime"], answer: 1 },
+    { q: "For R(A, B, C) with F = {A -> B, B -> C}, what is the candidate key?",
+      options: ["A", "B", "AB"], answer: 1 },
+    { q: "For R(A, B, C) with F = {A -> B, B -> C}, is R in 3NF?",
+      options: ["No, because B -> C has a non-superkey on the left and a non-prime attribute on the right", "Yes, because A determines everything", "Yes, because there are no partial dependencies"], answer: 1 },
+    { q: "For R(A, B, C) with F = {A -> B, B -> C}, which FD is the 3NF violation?",
+      options: ["B -> C", "A -> B", "Both A -> B and B -> C"], answer: 1 },
+    { q: "If every attribute of R is prime, is R automatically in 3NF?",
+      options: ["Yes, because the right side Y of every FD is always prime, so the test always passes", "No, because prime attributes can still cause violations", "Only if R is in BCNF"], answer: 1 },
+    { q: "If R is in 3NF, is it necessarily in 2NF?",
+      options: ["Yes, because 3NF is defined on top of 2NF", "No, they are independent", "Only if R has no composite keys"], answer: 1 },
+    { q: "If R is in 2NF, is it necessarily in 3NF?",
+      options: ["No, a 2NF relation can still have a transitive dependency", "Yes, always", "Only if every attribute is prime"], answer: 1 },
+    { q: "Question 2 Part I: R(ABCD) with F = {A -> C, B -> A, A -> D, AD -> C} - what is the candidate key?",
+      options: ["B", "AB", "AC"], answer: 1 },
+    { q: "Question 2 Part I: is R in 3NF?",
+      options: ["No, because A -> C has a non-superkey on the left and a non-prime attribute on the right", "Yes, because B determines everything", "Yes, because there are no partial dependencies"], answer: 1 },
+    { q: "Question 2 Part II: R(ABCD) with F = {C -> D, CD -> A, AB -> C, BD -> A} - what are the candidate keys?",
+      options: ["AB, BC and BD", "AB only", "B only"], answer: 1 },
+    { q: "Question 2 Part II: what is the set of non-prime attributes?",
+      options: ["The empty set", "{C, D}", "{A}"], answer: 1 },
+    { q: "Question 2 Part II: is R in 3NF?",
+      options: ["Yes, because every attribute is prime, so the right side of every FD is prime", "No, because C -> D violates 3NF", "No, because CD -> A violates 3NF"], answer: 1 },
+    { q: "Question 2 Part III: R(ABCD) with F = {A -> D, C -> A, D -> B, AC -> B} - what is the candidate key?",
+      options: ["C", "AC", "CD"], answer: 1 },
+    { q: "Question 2 Part III: which FD is a 3NF violation?",
+      options: ["D -> B (and also A -> D)", "C -> A", "AC -> B"], answer: 1 },
+    { q: "Question 2 Part IV: R(ABCD) with F = {BD -> C, AB -> D, AC -> B, BD -> A} - what are the candidate keys?",
+      options: ["AB, AC and BD", "BD only", "AB only"], answer: 1 },
+    { q: "Question 2 Part IV: is R in 3NF?",
+      options: ["Yes, because there are no non-prime attributes", "No, because BD -> C violates 3NF", "No, because AC -> B violates 3NF"], answer: 1 },
+    { q: "Question 3: R(A, B, C, D) with F = {AB -> C, C -> D} - what is the candidate key?",
+      options: ["AB", "A", "C"], answer: 1 },
+    { q: "Question 3: is R(A, B, C, D) with F = {AB -> C, C -> D} in 2NF?",
+      options: ["Yes, because neither A nor B alone determines any non-prime attribute", "No, because AB -> C is partial", "No, because C -> D is partial"], answer: 1 },
+    { q: "Question 3: is R(A, B, C, D) with F = {AB -> C, C -> D} in 3NF?",
+      options: ["No, because C -> D has a non-superkey on the left and a non-prime attribute on the right", "Yes, because it is in 2NF", "Yes, because AB is a composite key"], answer: 1 },
+    { q: "Which statement about 3NF is true?",
+      options: ["If R has no non-prime attributes, R is automatically in 3NF", "If R is in 3NF, it must have no non-prime attributes", "3NF is weaker than 2NF"], answer: 1 },
+    { q: "What is the key difference between 3NF and BCNF?",
+      options: ["BCNF drops the 'or Y is a prime attribute' escape clause, so every FD's LHS must be a super key", "BCNF is weaker than 3NF", "BCNF only applies to relations with composite keys"], answer: 1 },
+    { q: "What is the correct procedure to check 3NF?",
+      options: ["Find all candidate keys and prime/non-prime attributes, then check each FD: if one has a non-superkey LHS and a non-prime RHS, not in 3NF", "Check only the first FD", "Check only the candidate keys"], answer: 1 },
+    { q: "In the 3NF test, once you find one violation, what should you do?",
+      options: ["Stop - one violation disqualifies the relation", "Keep checking every other FD to count them", "Remove the violating FD"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
