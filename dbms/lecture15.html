@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 15 Redundancy, 3NF vs BCNF Trade-offs, and 2NF Decomposition</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 15: Redundancy, 3NF vs. BCNF Trade-offs, and 2NF Decomposition</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In the last few lectures we built the tools to detect when a table is not in 2NF, 3NF or BCNF, and we learned how to split tables using the Chase Test and dependency preservation checks. This lecture answers the "why" behind all of that. Why do we normalize? What exactly is the redundancy we are trying to remove? When does a functional dependency create redundancy and when does it not? And if we have to choose between 3NF and BCNF, which one do we pick?</p>
+  <ul>
+    <li><strong>Data redundancy and normalization</strong> - what redundancy is, why it is bad, and what normalization does about it</li>
+    <li><strong>A real table with redundancy</strong> - the <code>NEW_ALBUM</code> table, where the same album price and stock repeat over and over</li>
+    <li><strong>When FDs cause redundancy</strong> - trivial FDs never do, non-trivial FDs with a superkey on the left never do, but non-trivial FDs with a non-superkey on the left can</li>
+    <li><strong>BCNF and redundancy</strong> - BCNF is 100% free from FD-caused redundancy, but not from all redundancy</li>
+    <li><strong>GATE 2002, 2005 and 1998</strong> - three past-year questions on redundancy, normal form guarantees and the "adequate" normal form</li>
+    <li><strong>The 3NF vs. BCNF trade-off</strong> - 3NF always gives lossless join plus dependency preservation; BCNF always gives lossless join but may lose dependency preservation</li>
+    <li><strong>2NF decomposition</strong> - the violation pattern, a concrete instance showing redundancy, and the general formula <code>R1 = (R − X⁺) ∪ X</code>, <code>R2 = X⁺</code></li>
+  </ul>
+  <p>Everything is practical. We will build real tables, point at the duplicate rows, and then show the exact decomposition that removes them.</p>
+</section>
+
+<section>
+  <h2>1. Data Redundancy and Normalization</h2>
+  <p><strong>Redundancy</strong> means storing duplicate or repeated data in a database. Think of writing a supplier's full address and phone number on every single invoice row instead of storing it once in a <code>Suppliers</code> table. That repeated information wastes storage and causes update, insert and delete anomalies - if the supplier moves, you have to update hundreds of rows instead of one.</p>
+  <p>A <strong>bad database design</strong> is one that stores the same data at multiple locations. The cure is <strong>normalization</strong>:</p>
+  <ul>
+    <li>Normalization is a method to reduce data redundancy.</li>
+    <li>It is a process of converting a database design into higher normal forms by dividing (decomposing) large tables into smaller tables.</li>
+  </ul>
+  <p>The normal forms in order are <strong>1NF</strong>, <strong>2NF</strong>, <strong>3NF</strong> and <strong>BCNF</strong>. As you go higher up the ladder, redundancy reduces. The first rung, 1NF, simply says: every cell should contain only one value.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Normal forms ladder from 1NF to BCNF with redundancy decreasing as you go higher" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Higher normal forms, lower redundancy</text>
+
+      <rect x="40" y="60" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="92" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">1NF</text>
+      <text x="130" y="114" text-anchor="middle" font-size="12" fill="#000">single value per cell</text>
+
+      <line x1="225" y1="95" x2="255" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="260" y="60" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="350" y="92" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">2NF</text>
+      <text x="350" y="114" text-anchor="middle" font-size="12" fill="#000">no partial dependencies</text>
+
+      <line x1="445" y1="95" x2="475" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="480" y="60" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="570" y="92" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">3NF</text>
+      <text x="570" y="114" text-anchor="middle" font-size="12" fill="#000">no transitive deps on non-prime</text>
+
+      <line x1="665" y1="95" x2="695" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="700" y="60" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="790" y="92" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">BCNF</text>
+      <text x="790" y="114" text-anchor="middle" font-size="12" fill="#000">every LHS is a superkey</text>
+
+      <text x="450" y="170" text-anchor="middle" font-size="13" fill="#000">Redundancy decreases as we move up the ladder</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The normal form ladder from the redundancy perspective. Higher normal forms mean less repeated data.</figcaption>
+  </figure>
+
+  <h3>Question 1</h3>
+  <p>Define data redundancy. What is normalization, and how does it help reduce redundancy?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Data redundancy</strong> is storing duplicate or repeated data across multiple locations in a database. For example, writing the same supplier address on every invoice row.</p>
+    <p><strong>Normalization</strong> is the process of converting a database design into higher normal forms (1NF, 2NF, 3NF, BCNF) by dividing large tables into smaller tables. Each smaller table stores one set of related facts.</p>
+    <p>It reduces redundancy because, once a fact is isolated in its own table, it is stored only once instead of being repeated across many rows. The higher the normal form, the fewer the repeated facts and the fewer update/insert/delete anomalies.</p>
+    <pre>Redundancy  = repeated / duplicate data
+Normalization = divide large tables into smaller tables to remove redundancy
+Higher normal form  ->  less redundancy</pre>
+  </details>
+</section>
+
+<section>
+  <h2>2. A Real Table With Redundancy - NEW_ALBUM</h2>
+  <p>Here is a table that is in 1NF (every cell holds a single value), yet it has obvious redundancy. It is called <code>NEW_ALBUM</code>.</p>
+
+  <table class="tt">
+    <tr><th colspan="4">NEW_ALBUM</th></tr>
+    <tr><th>Album_no</th><th>Artist_nm</th><th>Price</th><th>Stock</th></tr>
+    <tr><td class="mono">BS123</td><td>Britney Spears</td><td class="mono">17.95</td><td class="mono">1000</td></tr>
+    <tr><td class="mono">JT111</td><td>Justin Timberlake</td><td class="mono">17.95</td><td class="mono">1200</td></tr>
+    <tr><td class="mono">BTL007</td><td>John Lennon</td><td class="mono">23.95</td><td>-</td></tr>
+    <tr><td class="mono">BTL007</td><td>Paul McCartney</td><td class="mono">23.95</td><td>-</td></tr>
+    <tr><td class="mono">BTL007</td><td>George Harrison</td><td class="mono">23.95</td><td>-</td></tr>
+    <tr><td class="mono">BTL007</td><td>Ringo Starr</td><td class="mono">23.95</td><td>-</td></tr>
+    <tr><td class="mono">MJ100</td><td>Michael Jackson</td><td class="mono">17.95</td><td>-</td></tr>
+    <tr><td class="mono">JM456</td><td>John Mayer</td><td class="mono">16.95</td><td class="mono">1000</td></tr>
+    <tr><td class="mono">JM151</td><td>John Mayer</td><td class="mono">16.95</td><td class="mono">1000</td></tr>
+    <tr><td class="mono">MX789</td><td>Madonna</td><td class="mono">11.95</td><td class="mono">500</td></tr>
+    <tr><td class="mono">DJM237</td><td>John Denver</td><td class="mono">11.95</td><td class="mono">2000</td></tr>
+    <tr><td class="mono">DJM237</td><td>Michael Jackson</td><td class="mono">11.95</td><td class="mono">2000</td></tr>
+    <tr><td class="mono">DJM237</td><td>Madonna</td><td class="mono">11.95</td><td class="mono">2000</td></tr>
+    <tr><td class="mono">DR711</td><td>Diana Ross</td><td class="mono">12.95</td><td class="mono">1000</td></tr>
+    <tr><td class="mono">PM137</td><td>Paul McCartney</td><td class="mono">19.95</td><td>-</td></tr>
+  </table>
+
+  <p>Look at album <code>BTL007</code>: it appears in four rows, once for each of the four Beatles. The price <code>23.95</code> repeats four times. Look at <code>DJM237</code>: it appears in three rows, and the price <code>11.95</code> and stock <code>2000</code> repeat three times. That repetition is data redundancy.</p>
+
+  <h3>Question 2</h3>
+  <p>The <code>NEW_ALBUM</code> table above is in 1NF. Find its primary key, identify why redundancy occurs, and decompose it so the redundancy is removed.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the primary key.</strong></p>
+    <p>Check whether <code>Album_no</code> alone is unique: no, <code>BTL007</code> appears four times and <code>DJM237</code> appears three times. Check whether <code>Artist_nm</code> alone is unique: no, <code>John Mayer</code> appears twice (under <code>JM456</code> and <code>JM151</code>) and <code>Michael Jackson</code> appears twice (under <code>MJ100</code> and <code>DJM237</code>).</p>
+    <p>The pair <code>(Album_no, Artist_nm)</code> is unique across all fifteen rows. So the primary key is:</p>
+    <pre>PK = (Album_no, Artist_nm)</pre>
+
+    <p><strong>Step 2 - identify the redundancy and its cause.</strong></p>
+    <p>Because <code>Album_no</code> is only <em>part</em> of the primary key, and <code>Album_no → Price, Stock</code> holds (the same album always has the same price and stock), every time an album appears with multiple artists, its price and stock are repeated on every row. This is a <strong>partial dependency</strong>, which is a 2NF violation.</p>
+    <pre>Album_no → Price, Stock
+Album_no is a proper subset of PK (Album_no, Artist_nm)
+⇒ partial dependency  ⇒ 2NF violation  ⇒ redundancy</pre>
+
+    <p><strong>Step 3 - decompose into two tables.</strong></p>
+    <p>Pull the album details into their own table with <code>Album_no</code> as the key, and keep the album-artist pairs in a separate table.</p>
+
+    <table class="tt">
+      <tr><th colspan="3">ALBUM_INFO</th></tr>
+      <tr><th>Album_no</th><th>Price</th><th>Stock</th></tr>
+      <tr><td class="mono">BS123</td><td class="mono">17.95</td><td class="mono">1000</td></tr>
+      <tr><td class="mono">JT111</td><td class="mono">17.95</td><td class="mono">1200</td></tr>
+      <tr><td class="mono">BTL007</td><td class="mono">23.95</td><td>-</td></tr>
+      <tr><td class="mono">MJ100</td><td class="mono">17.95</td><td>-</td></tr>
+      <tr><td class="mono">JM456</td><td class="mono">16.95</td><td class="mono">1000</td></tr>
+      <tr><td class="mono">JM151</td><td class="mono">16.95</td><td class="mono">1000</td></tr>
+      <tr><td class="mono">MX789</td><td class="mono">11.95</td><td class="mono">500</td></tr>
+      <tr><td class="mono">DJM237</td><td class="mono">11.95</td><td class="mono">2000</td></tr>
+      <tr><td class="mono">DR711</td><td class="mono">12.95</td><td class="mono">1000</td></tr>
+      <tr><td class="mono">PM137</td><td class="mono">19.95</td><td>-</td></tr>
+    </table>
+
+    <table class="tt">
+      <tr><th colspan="2">ALBUM_ARTIST</th></tr>
+      <tr><th>Album_no</th><th>Artist_nm</th></tr>
+      <tr><td class="mono">BS123</td><td>Britney Spears</td></tr>
+      <tr><td class="mono">JT111</td><td>Justin Timberlake</td></tr>
+      <tr><td class="mono">BTL007</td><td>John Lennon</td></tr>
+      <tr><td class="mono">BTL007</td><td>Paul McCartney</td></tr>
+      <tr><td class="mono">BTL007</td><td>George Harrison</td></tr>
+      <tr><td class="mono">BTL007</td><td>Ringo Starr</td></tr>
+      <tr><td class="mono">MJ100</td><td>Michael Jackson</td></tr>
+      <tr><td class="mono">JM456</td><td>John Mayer</td></tr>
+      <tr><td class="mono">JM151</td><td>John Mayer</td></tr>
+      <tr><td class="mono">MX789</td><td>Madonna</td></tr>
+      <tr><td class="mono">DJM237</td><td>John Denver</td></tr>
+      <tr><td class="mono">DJM237</td><td>Michael Jackson</td></tr>
+      <tr><td class="mono">DJM237</td><td>Madonna</td></tr>
+      <tr><td class="mono">DR711</td><td>Diana Ross</td></tr>
+      <tr><td class="mono">PM137</td><td>Paul McCartney</td></tr>
+    </table>
+
+    <p><strong>Step 4 - verify the result.</strong></p>
+    <ul>
+      <li><code>ALBUM_INFO</code> has 10 rows (one per album). The only FD is <code>Album_no → Price, Stock</code>, and the left side is the key → BCNF.</li>
+      <li><code>ALBUM_ARTIST</code> has 15 rows. It is a two-attribute table with no non-trivial FDs (neither <code>Album_no</code> nor <code>Artist_nm</code> determines the other) → BCNF.</li>
+      <li>The join back is lossless: <code>ALBUM_INFO ∩ ALBUM_ARTIST = {Album_no}</code>, and <code>Album_no</code> is the key of <code>ALBUM_INFO</code>.</li>
+    </ul>
+    <p>Price and stock are now stored once per album, and the redundancy is gone. Both relations are in BCNF and free from redundancy caused by functional dependencies.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="NEW_ALBUM decomposed into ALBUM_INFO and ALBUM_ARTIST on the common key Album_no" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Decomposing NEW_ALBUM removes the repeated price and stock</text>
+
+      <rect x="290" y="45" width="320" height="56" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="68" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">NEW_ALBUM</text>
+      <text x="450" y="88" text-anchor="middle" font-size="12" fill="#000">(Album_no, Artist_nm, Price, Stock)</text>
+
+      <text x="450" y="120" text-anchor="middle" font-size="12" fill="#000">PK = (Album_no, Artist_nm) | Album_no → Price, Stock repeats</text>
+
+      <line x1="450" y1="126" x2="450" y2="140" stroke="#000" stroke-width="2"/>
+      <line x1="230" y1="140" x2="670" y2="140" stroke="#000" stroke-width="2"/>
+      <line x1="230" y1="140" x2="230" y2="160" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="670" y1="140" x2="670" y2="160" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="70" y="165" width="320" height="56" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="188" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">ALBUM_INFO</text>
+      <text x="230" y="208" text-anchor="middle" font-size="12" fill="#000">(Album_no, Price, Stock) - 10 rows</text>
+
+      <rect x="510" y="165" width="320" height="56" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="670" y="188" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">ALBUM_ARTIST</text>
+      <text x="670" y="208" text-anchor="middle" font-size="12" fill="#000">(Album_no, Artist_nm) - 15 rows</text>
+
+      <text x="450" y="242" text-anchor="middle" font-size="12" fill="#000">Both tables in BCNF | join back on Album_no is lossless</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Splitting <code>NEW_ALBUM</code> into <code>ALBUM_INFO</code> and <code>ALBUM_ARTIST</code>. The common attribute is <code>Album_no</code>, which is the key of <code>ALBUM_INFO</code>, so the join is lossless.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>3. When Does an FD Cause Redundancy?</h2>
+  <p>Not every functional dependency creates redundancy. There are three cases, and only one of them is the culprit.</p>
+  <ul>
+    <li><strong>Trivial FDs never create redundancy.</strong> A trivial FD is one where the right side is already inside the left side (for example <code>AB → A</code>). It is just stating the obvious and holds in every database.</li>
+    <li><strong>Non-trivial FDs may create redundancy.</strong> For example, in <code>NEW_ALBUM</code>, the FD <code>Album_no → Price</code> repeats price on every row where the same album appears with multiple artists.</li>
+    <li><strong>Non-trivial FDs whose left side is a superkey never create redundancy.</strong> In BCNF, every FD <code>X → Y</code> has <code>X</code> as a superkey. Since a superkey is unique across rows, the same <code>X</code> value never repeats - so <code>Y</code> can never be forced to repeat either.</li>
+  </ul>
+  <p>The upshot is that <strong>BCNF is 100% free from redundancies caused by functional dependencies</strong>. But that does <em>not</em> mean BCNF is free from all redundancies - redundancies from other sources (such as multi-valued dependencies, which 4NF handles) can still exist.</p>
+  <p>In 3NF, some redundancy due to FDs can still be present, because 3NF allows an FD <code>X → Y</code> with <code>X</code> not a superkey, provided <code>Y</code> is a prime attribute.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="Decision flow for whether a functional dependency causes redundancy" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Does this FD cause redundancy?</text>
+
+      <rect x="30" y="70" width="180" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="96" text-anchor="middle" font-size="13" fill="#000">FD X → Y</text>
+      <text x="120" y="114" text-anchor="middle" font-size="12" fill="#000">in a table</text>
+
+      <line x1="215" y1="100" x2="260" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="265" y="70" width="210" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="370" y="96" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Is it trivial?</text>
+      <text x="370" y="114" text-anchor="middle" font-size="12" fill="#000">(Y ⊆ X)</text>
+
+      <line x1="480" y1="90" x2="540" y2="90" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="510" y="80" text-anchor="middle" font-size="12" fill="#000">yes</text>
+
+      <rect x="545" y="60" width="150" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="620" y="82" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Never</text>
+      <text x="620" y="102" text-anchor="middle" font-size="12" fill="#000">causes redundancy</text>
+
+      <line x1="370" y1="130" x2="370" y2="160" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="386" y="152" text-anchor="start" font-size="12" fill="#000">no</text>
+
+      <rect x="230" y="165" width="290" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="375" y="190" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Is X a superkey?</text>
+      <text x="375" y="210" text-anchor="middle" font-size="12" fill="#000">(X+ covers all of R)</text>
+
+      <line x1="525" y1="195" x2="585" y2="195" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="555" y="185" text-anchor="middle" font-size="12" fill="#000">yes</text>
+
+      <rect x="590" y="165" width="170" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="675" y="188" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Never</text>
+      <text x="675" y="208" text-anchor="middle" font-size="12" fill="#000">causes redundancy</text>
+
+      <text x="450" y="246" text-anchor="middle" font-size="12" fill="#000">Non-trivial, non-superkey LHS: X can repeat → Y repeats → redundancy possible</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Only one path leads to redundancy: a non-trivial FD whose left-hand side is not a superkey.</figcaption>
+  </figure>
+
+  <h3>Question 3</h3>
+  <p>For the <code>NEW_ALBUM</code> table with primary key <code>(Album_no, Artist_nm)</code>, classify each of the following FDs as causing redundancy or not: <code>Album_no → Price, Stock</code>, <code>(Album_no, Artist_nm) → Price</code>, and <code>(Album_no, Artist_nm) → Album_no</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <ul>
+      <li><strong><code>(Album_no, Artist_nm) → Album_no</code></strong> - trivial (the RHS is inside the LHS). Never causes redundancy.</li>
+      <li><strong><code>(Album_no, Artist_nm) → Price</code></strong> - non-trivial, and its left side is the primary key (a superkey). Never causes redundancy by itself.</li>
+      <li><strong><code>Album_no → Price, Stock</code></strong> - non-trivial, and its left side <code>Album_no</code> is <em>not</em> a superkey (it is only part of the primary key). This FD is the cause of the redundancy: every time <code>Album_no</code> repeats for a multi-artist album, <code>Price</code> and <code>Stock</code> repeat identically.</li>
+    </ul>
+    <pre>Trivial FD                     : no redundancy
+Non-trivial, LHS is superkey   : no redundancy
+Non-trivial, LHS not superkey  : CAN cause redundancy</pre>
+    <p>In <code>NEW_ALBUM</code>, <code>Album_no → Price, Stock</code> is the only one of the three that falls in the third category, so it is the one responsible for the repeated prices and stock counts.</p>
+  </details>
+</section>
+
+<section>
+  <h2>4. GATE 2002 and Database-Level Normal Forms</h2>
+
+  <h3>Question 4</h3>
+  <p><strong>GATE 2002.</strong> Relation <code>R</code> with an associated set of functional dependencies <code>F</code> is decomposed into BCNF. The redundancy (arising out of functional dependencies) in the resulting set of relations is:</p>
+  <ol type="A">
+    <li>Zero</li>
+    <li>More than zero but less than that of an equivalent 3NF decomposition</li>
+    <li>Proportional to the size of <code>F⁺</code></li>
+    <li>Indeterminate</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A: Zero.</strong></p>
+    <p>The question specifically asks about redundancy <em>arising out of functional dependencies</em>. In BCNF, every non-trivial FD <code>X → Y</code> has <code>X</code> as a superkey. A superkey is unique in every row, so the same <code>X</code> value never appears twice - which means <code>Y</code> can never be forced to repeat. Therefore, no functional dependency in a BCNF relation can cause redundancy.</p>
+    <pre>BCNF: every FD X → Y has X as a superkey
+⇒ X never repeats in any row
+⇒ Y never forced to repeat
+⇒ FD-based redundancy = 0</pre>
+    <p>Note the careful wording. Redundancy arising out of <em>functional dependencies</em> is zero in BCNF. But BCNF is not 100% free from <em>all</em> redundancy - redundancy from other sources, such as multi-valued dependencies, can still exist and is handled by 4NF.</p>
+  </details>
+
+  <h3>Question 5</h3>
+  <p>When can we say that our database (a collection of tables) is in BCNF? And if a relation <code>R</code> is not in BCNF, how do we make it BCNF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Database-level normal form:</strong> a database is in BCNF if and only if <em>every relation in it</em> is in BCNF. The same rule applies to the weaker forms: a database is in 3NF if every relation is in 3NF, in 2NF if every relation is in 2NF, and in 1NF if every relation is in 1NF.</p>
+    <pre>Database in BCNF  ⇔  every relation in the database is in BCNF
+Database in 3NF   ⇔  every relation is in 3NF
+Database in 2NF   ⇔  every relation is in 2NF
+Database in 1NF   ⇔  every relation is in 1NF</pre>
+    <p><strong>How to convert R into BCNF:</strong> divide the table into smaller tables, such that every resulting table is in BCNF. Each violation is handled by splitting off the offending determinant's closure into its own table and keeping the rest in another table.</p>
+    <p>The normal form of a database is determined by its weakest table - one non-BCNF relation means the database as a whole is not in BCNF.</p>
+  </details>
+</section>
+
+<section>
+  <h2>5. The 3NF vs. BCNF Decomposition Trade-off</h2>
+  <p>There are two fundamental theorems about decomposition that every database designer must know.</p>
+  <ul>
+    <li><strong>Theorem (3NF):</strong> For every relation <code>R</code>, there <em>always</em> exists a decomposition into 3NF that is <strong>lossless</strong> and <strong>dependency preserving</strong>.</li>
+    <li><strong>Theorem (BCNF):</strong> For every relation <code>R</code>, there <em>always</em> exists a decomposition into BCNF that is <strong>lossless</strong>, but it <strong>may or may not be dependency preserving</strong>.</li>
+  </ul>
+  <p>In other words, 3NF gives you both guarantees. BCNF gives you lossless join for free but may force you to give up dependency preservation.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 220" role="img" aria-label="3NF always gives lossless and dependency preserving; BCNF always gives lossless but may lose dependency preservation" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The 3NF vs. BCNF guarantee</text>
+
+      <rect x="30" y="50" width="400" height="140" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="80" text-anchor="middle" font-size="15" font-weight="bold" fill="#000">3NF Decomposition</text>
+      <text x="230" y="112" text-anchor="middle" font-size="13" fill="#000">Always lossless</text>
+      <text x="230" y="136" text-anchor="middle" font-size="13" fill="#000">Always dependency preserving</text>
+      <text x="230" y="168" text-anchor="middle" font-size="12" fill="#000">Guaranteed for every relation R</text>
+
+      <rect x="470" y="50" width="400" height="140" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="670" y="80" text-anchor="middle" font-size="15" font-weight="bold" fill="#000">BCNF Decomposition</text>
+      <text x="670" y="112" text-anchor="middle" font-size="13" fill="#000">Always lossless</text>
+      <text x="670" y="136" text-anchor="middle" font-size="13" fill="#000">May or may not be dependency preserving</text>
+      <text x="670" y="168" text-anchor="middle" font-size="12" fill="#000">Guaranteed for every relation R</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - The two fundamental guarantees. 3NF always delivers both lossless join and dependency preservation. BCNF always delivers lossless join, but dependency preservation is not guaranteed.</figcaption>
+  </figure>
+
+  <h3>Question 6</h3>
+  <p><strong>GATE 2005.</strong> Which one of the following statements about normal forms is FALSE?</p>
+  <ol type="A">
+    <li>BCNF is stricter than 3NF</li>
+    <li>Lossless, dependency-preserving decomposition into 3NF is always possible</li>
+    <li>Lossless, dependency-preserving decomposition into BCNF is always possible</li>
+    <li>Any relation with two attributes is in BCNF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is C - this is the FALSE statement.</strong></p>
+    <ul>
+      <li><strong>A is true.</strong> Every BCNF relation is in 3NF, but not every 3NF relation is in BCNF. So BCNF is stricter.</li>
+      <li><strong>B is true.</strong> The 3NF synthesis theorem guarantees that for every relation <code>R</code>, a lossless and dependency-preserving decomposition into 3NF always exists.</li>
+      <li><strong>C is FALSE.</strong> While a <em>lossless</em> decomposition into BCNF always exists, preserving every functional dependency at the same time is not always possible. There are relations where every lossless BCNF decomposition loses at least one dependency.</li>
+      <li><strong>D is true.</strong> In a two-attribute relation <code>R(A, B)</code>, any non-trivial FD is either <code>A → B</code> or <code>B → A</code>, and whichever attribute is on the left is automatically a superkey. So BCNF always holds.</li>
+    </ul>
+    <pre>3NF decomposition : lossless + dependency preserving = always possible
+BCNF decomposition: lossless = always possible
+                   dependency preserving = MAY NOT be possible</pre>
+  </details>
+</section>
+
+<section>
+  <h2>6. Why 3NF Is Considered Adequate, and the 2NF Violation Pattern</h2>
+
+  <h3>Question 7</h3>
+  <p><strong>GATE 1998.</strong> Which normal form is considered adequate for normal relational database design?</p>
+  <ol type="A">
+    <li>2NF</li>
+    <li>5NF</li>
+    <li>4NF</li>
+    <li>3NF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is D: 3NF.</strong></p>
+    <p>3NF is considered adequate (overall good) for practical relational database design because, for every relation <code>R</code>, we are guaranteed both a lossless join decomposition and dependency preservation when we decompose into 3NF.</p>
+    <ul>
+      <li>2NF still allows transitive dependencies on non-prime attributes, so redundancies remain.</li>
+      <li>BCNF is stricter but may lose dependency preservation.</li>
+      <li>4NF and 5NF deal with multi-valued and join dependencies and are usually overkill in practice.</li>
+    </ul>
+    <pre>3NF = lossless join + dependency preservation (always possible)
+⇒ adequate for normal relational database design</pre>
+  </details>
+
+  <h3>The 2NF violation pattern</h3>
+  <p>A relation <code>R</code> is <strong>not</strong> in 2NF if there exists a functional dependency where a <strong>proper subset of a candidate key</strong> determines a <strong>non-prime attribute</strong>:</p>
+  <pre>Proper subset of CK  →  Non-prime attribute
+        (that is a 2NF violation)</pre>
+  <p>This is the only way to break 2NF. If a smaller piece of the key is enough to determine a non-key column, then the rest of the key is being carried along for no reason - and every time that smaller piece repeats in the table, the non-key column repeats too, which is exactly the redundancy.</p>
+
+  <h3>Question 8</h3>
+  <p>The relation <code>R(a, b, c)</code> has the functional dependency set <code>FD = {b → c}</code>. Is <code>R</code> in 2NF?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand side of the only FD is <code>c</code>. Attributes <code>a</code> and <code>b</code> never appear on any right-hand side, so both are in every candidate key.</p>
+    <pre>a+ = {a}          no rule fires
+b+ = {b, c}       using b -> c
+ab+ = {a, b, c}   whole relation</pre>
+    <p>The pair <code>ab</code> is the unique candidate key, and neither <code>a</code> nor <code>b</code> alone determines the whole relation. So:</p>
+    <pre>CK = { ab }
+Prime attribute     = { a, b }
+Non-prime attribute = { c }</pre>
+
+    <p><strong>Step 2 - check for the 2NF violation pattern.</strong></p>
+    <p>The proper subsets of the candidate key <code>ab</code> are <code>a</code> and <code>b</code>. Look at the given FD <code>b → c</code>:</p>
+    <ul>
+      <li><code>b</code> is a proper subset of the candidate key <code>ab</code>.</li>
+      <li><code>c</code> is a non-prime attribute.</li>
+    </ul>
+    <pre>Proper subset of CK  →  Non-prime attribute
+        b              →        c           VIOLATION of 2NF</pre>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in 2NF.</p>
+  </details>
+</section>
+
+<section>
+  <h2>7. Seeing 2NF Redundancy in the Data</h2>
+  <p>Why do we want to convert a relation into 2NF? Because of redundancy. The violation pattern <em>proper subset of a candidate key → non-prime attribute</em> is exactly what causes data to repeat. Here is a concrete instance of <code>R(a, b, c)</code> with <code>FD = {b → c}</code> that shows it clearly.</p>
+
+  <table class="tt">
+    <tr><th colspan="3">R(a, b, c)</th></tr>
+    <tr><th>a</th><th>b</th><th>c</th></tr>
+    <tr><td>1</td><td>2</td><td>10</td></tr>
+    <tr><td>2</td><td>2</td><td>10</td></tr>
+    <tr><td>3</td><td>2</td><td>10</td></tr>
+    <tr><td>10</td><td>5</td><td>40</td></tr>
+    <tr><td>11</td><td>5</td><td>40</td></tr>
+    <tr><td>12</td><td>5</td><td>40</td></tr>
+  </table>
+
+  <h3>Question 9</h3>
+  <p>In the instance above, explain why the data is redundant. Then decompose <code>R(a, b, c)</code> into 2NF tables and verify the join is lossless.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - see the redundancy.</strong></p>
+    <p>The candidate key is <code>ab</code> and the FD <code>b → c</code> is a 2NF violation. In the table, <code>b = 2</code> appears in three rows, and because <code>b → c</code>, the value <code>c = 10</code> repeats in all three. Similarly, <code>b = 5</code> appears in three rows and forces <code>c = 40</code> to repeat three times.</p>
+
+    <table class="tt">
+      <tr><th>a</th><th>b</th><th>c</th><th>Note</th></tr>
+      <tr><td>1</td><td>2</td><td>10</td><td rowspan="3">c = 10 repeats for b = 2</td></tr>
+      <tr><td>2</td><td>2</td><td>10</td></tr>
+      <tr><td>3</td><td>2</td><td>10</td></tr>
+      <tr><td>10</td><td>5</td><td>40</td><td rowspan="3">c = 40 repeats for b = 5</td></tr>
+      <tr><td>11</td><td>5</td><td>40</td></tr>
+      <tr><td>12</td><td>5</td><td>40</td></tr>
+    </table>
+
+    <p><strong>Step 2 - decompose into R1(a, b) and R2(b, c).</strong></p>
+    <p>Put the violating determinant and its right side into their own table <code>R2(b, c)</code>, and keep the remaining attributes together with the key attribute <code>b</code> in <code>R1(a, b)</code>.</p>
+
+    <table class="tt">
+      <tr><th colspan="2">R₁(a, b)</th></tr>
+      <tr><th>a</th><th>b</th></tr>
+      <tr><td>1</td><td>2</td></tr>
+      <tr><td>2</td><td>2</td></tr>
+      <tr><td>3</td><td>2</td></tr>
+      <tr><td>10</td><td>5</td></tr>
+      <tr><td>11</td><td>5</td></tr>
+      <tr><td>12</td><td>5</td></tr>
+    </table>
+
+    <table class="tt">
+      <tr><th colspan="2">R₂(b, c)</th></tr>
+      <tr><th>b</th><th>c</th></tr>
+      <tr><td>2</td><td>10</td></tr>
+      <tr><td>5</td><td>40</td></tr>
+    </table>
+
+    <p><strong>Step 3 - verify no redundancy and check the join.</strong></p>
+    <p><code>R<sub>2</sub>(b, c)</code> now has only 2 rows - one per distinct <code>b</code> - so there is no repetition of <code>c</code>. <code>R<sub>1</sub>(a, b)</code> has 6 rows with no non-trivial FDs.</p>
+    <p>For the join: <code>R<sub>1</sub> ∩ R<sub>2</sub> = {b}</code>. Compute <code>b+</code> in <code>R<sub>2</sub></code>: <code>b+ = {b, c}</code>, which is all of <code>R<sub>2</sub></code>, so <code>b</code> is a superkey of <code>R<sub>2</sub></code>. Therefore the decomposition is <strong>lossless</strong>.</p>
+    <pre>R₁ ∩ R₂ = {b}
+b+ in R₂ = {b, c} = R₂   ⇒  b is a superkey in R₂
+⇒ lossless join decomposition</pre>
+  </details>
+</section>
+
+<section>
+  <h2>8. The General 2NF Decomposition Method</h2>
+  <p>Suppose a relation <code>R</code> is not in 2NF. Then there exists a functional dependency <code>X → Y</code> where <code>X</code> is a proper subset of a candidate key and <code>Y</code> is a non-prime attribute. The decomposition formula is:</p>
+  <pre>R₁ = (R − X⁺) ∪ X
+R₂ = X⁺</pre>
+  <p>In words:</p>
+  <ul>
+    <li><strong><code>R<sub>2</sub> = X⁺</code></strong> - pack everything <code>X</code> determines into its own table. Inside <code>R<sub>2</sub></code>, <code>X</code> is guaranteed to be a superkey.</li>
+    <li><strong><code>R<sub>1</sub> = (R − X⁺) ∪ X</code></strong> - strip out the attributes of <code>X⁺</code> from <code>R</code>, but keep <code>X</code> behind as the linking column.</li>
+  </ul>
+  <p>The two tables overlap on <code>X</code> exactly: <code>R<sub>1</sub> ∩ R<sub>2</sub> = X</code>. Since <code>X</code> is a superkey in <code>R<sub>2</sub></code>, this decomposition is <strong>guaranteed to be lossless</strong>.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="General 2NF decomposition formula splitting R into R1 and R2 on the violating subset X" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">General 2NF decomposition for a violation X → Y</text>
+
+      <rect x="260" y="45" width="380" height="56" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="68" text-anchor="middle" font-size="13" fill="#000">R has a 2NF violation X → Y</text>
+      <text x="450" y="88" text-anchor="middle" font-size="12" fill="#000">X is a proper subset of a CK; Y is non-prime</text>
+
+      <line x1="450" y1="101" x2="450" y2="118" stroke="#000" stroke-width="2"/>
+      <line x1="220" y1="118" x2="680" y2="118" stroke="#000" stroke-width="2"/>
+      <line x1="220" y1="118" x2="220" y2="138" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="680" y1="118" x2="680" y2="138" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="30" y="143" width="380" height="56" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="220" y="166" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₁ = (R − X⁺) ∪ X</text>
+      <text x="220" y="186" text-anchor="middle" font-size="12" fill="#000">remaining attributes + link column X</text>
+
+      <rect x="490" y="143" width="380" height="56" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="680" y="166" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₂ = X⁺</text>
+      <text x="680" y="186" text-anchor="middle" font-size="12" fill="#000">all attributes determined by X</text>
+
+      <text x="450" y="232" text-anchor="middle" font-size="13" fill="#000">R₁ ∩ R₂ = X, and X is a superkey in R₂  ⇒  lossless join</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - The universal 2NF decomposition formula. For every violation <code>X → Y</code>, split off <code>X⁺</code> into <code>R<sub>2</sub></code> and keep the rest (plus <code>X</code>) in <code>R<sub>1</sub></code>. The overlap is exactly <code>X</code>, which is a superkey of <code>R<sub>2</sub></code>, so the join is always lossless.</figcaption>
+  </figure>
+
+  <h3>Question 10</h3>
+  <p>The relation <code>R(a, b, c, d, e, f)</code> has the functional dependency set <code>FD = {a → bc, d → e, ad → f}</code>. Decompose <code>R</code> into 2NF relations using the general formula. Verify that the decomposition is lossless and dependency preserving.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides of the FDs are <code>b, c, e, f</code>. The attributes <code>a</code> and <code>d</code> never appear on any right-hand side, so both must be in every candidate key.</p>
+    <pre>ad+ = {a, d} -> {a, d, b, c} (a -> bc) -> {a, d, b, c, e} (d -> e)
+             -> {a, d, b, c, e, f} (ad -> f)</pre>
+    <p>So <code>CK = {ad}</code>. Prime attributes: <code>{a, d}</code>. Non-prime attributes: <code>{b, c, e, f}</code>.</p>
+
+    <p><strong>Step 2 - find all 2NF violations.</strong></p>
+    <p>The proper subsets of the candidate key <code>ad</code> are <code>a</code> and <code>d</code>.</p>
+    <pre>a+ = {a} -> {a, b, c}      using a -> bc     ⇒ a -> bc  VIOLATION (b, c non-prime)
+d+ = {d} -> {d, e}         using d -> e      ⇒ d -> e   VIOLATION (e non-prime)</pre>
+
+    <p><strong>Step 3 - apply the general formula to each violation.</strong></p>
+    <p>For the first violation <code>a → bc</code>, <code>X = a</code> and <code>X⁺ = {a, b, c}</code>:</p>
+    <pre>R₂ = a⁺ = {a, b, c}     with FD a → bc
+R₁ = (R − a⁺) ∪ {a} = {d, e, f} ∪ {a} = {a, d, e, f}</pre>
+    <p>For the second violation <code>d → e</code>, <code>X = d</code> and <code>X⁺ = {d, e}</code>:</p>
+    <pre>R₃ = d⁺ = {d, e}        with FD d → e
+R₁' = (R₁ − d⁺) ∪ {d} = {a, f} ∪ {d} = {a, d, f}   with FD ad → f</pre>
+    <p>So the final three tables are:</p>
+
+    <table class="tt">
+      <tr><th>Table</th><th>Attributes</th><th>FDs</th><th>CK</th></tr>
+      <tr><td><code>R₁</code></td><td class="mono">(a, d, f)</td><td class="mono">{ ad → f }</td><td class="mono">ad</td></tr>
+      <tr><td><code>R₂</code></td><td class="mono">(a, b, c)</td><td class="mono">{ a → bc }</td><td class="mono">a</td></tr>
+      <tr><td><code>R₃</code></td><td class="mono">(d, e)</td><td class="mono">{ d → e }</td><td class="mono">d</td></tr>
+    </table>
+
+    <p><strong>Step 4 - verify all three tables are in 2NF (in fact, BCNF).</strong></p>
+    <ul>
+      <li><code>R<sub>1</sub>(a, d, f)</code>: only FD is <code>ad → f</code>, left side is the candidate key → BCNF.</li>
+      <li><code>R<sub>2</sub>(a, b, c)</code>: only FD is <code>a → bc</code>, left side is the candidate key → BCNF.</li>
+      <li><code>R<sub>3</sub>(d, e)</code>: only FD is <code>d → e</code>, left side is the candidate key → BCNF.</li>
+    </ul>
+
+    <p><strong>Step 5 - verify lossless join.</strong></p>
+    <pre>R₁ ∩ R₂ = {a}
+a+ in R₂ = {a, b, c} = R₂  ⇒ a is a superkey of R₂  ⇒ lossless
+(joining R₁ and R₂ gives (a, b, c, d, f))
+
+R₁₂ ∩ R₃ = {d}
+d+ in R₃ = {d, e} = R₃  ⇒ d is a superkey of R₃  ⇒ lossless
+(joining with R₃ gives (a, b, c, d, e, f) = R)</pre>
+
+    <p><strong>Step 6 - verify dependency preservation.</strong></p>
+    <pre>F₁ ∪ F₂ ∪ F₃ = { ad → f } ∪ { a → bc } ∪ { d → e }
+            = { a → bc,  d → e,  ad → f }
+            = F</pre>
+    <p>Every original FD is present in one of the three tables directly, so the decomposition is dependency preserving.</p>
+    <pre>All three tables in BCNF
+Lossless join: verified
+Dependency preserving: verified</pre>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>Redundancy:</strong> storing duplicate or repeated data across multiple locations. Bad database design stores the same data in many places.</li>
+    <li><strong>Normalization:</strong> dividing large tables into smaller tables to reduce redundancy, converting the design into higher normal forms.</li>
+    <li><strong>Higher normal forms reduce redundancy:</strong> 1NF → 2NF → 3NF → BCNF. 1NF is just "one value per cell".</li>
+    <li><strong>When FDs cause redundancy:</strong> trivial FDs never do; non-trivial FDs with a superkey on the left never do; non-trivial FDs with a non-superkey on the left can.</li>
+    <li><strong>BCNF is 100% free from FD-caused redundancy</strong>, because every FD's left side is a superkey and superkeys never repeat. But BCNF is not free from all redundancy (other causes like multi-valued dependencies can remain).</li>
+    <li><strong>3NF can still have FD-caused redundancy</strong>, because 3NF allows a non-superkey determinant when the right side is prime.</li>
+    <li><strong>GATE 2002:</strong> after decomposing into BCNF, redundancy arising out of functional dependencies is <strong>Zero</strong>.</li>
+    <li><strong>Database normal form:</strong> a database is in BCNF iff every relation in it is in BCNF. Same for 3NF, 2NF, 1NF.</li>
+    <li><strong>To make R into BCNF:</strong> divide the table into smaller tables such that every table is in BCNF.</li>
+    <li><strong>3NF theorem:</strong> for every relation R, a lossless and dependency-preserving 3NF decomposition always exists.</li>
+    <li><strong>BCNF theorem:</strong> for every relation R, a lossless BCNF decomposition always exists, but dependency preservation may be lost.</li>
+    <li><strong>GATE 2005:</strong> the FALSE statement is "lossless, dependency-preserving decomposition into BCNF is always possible".</li>
+    <li><strong>GATE 1998:</strong> 3NF is considered adequate for normal relational database design because both lossless join and dependency preservation are always guaranteed.</li>
+    <li><strong>2NF violation pattern:</strong> a proper subset of a candidate key determines a non-prime attribute.</li>
+    <li><strong>General 2NF decomposition:</strong> for a violation <code>X → Y</code>, set <code>R₁ = (R − X⁺) ∪ X</code> and <code>R₂ = X⁺</code>. Since <code>R₁ ∩ R₂ = X</code> and <code>X</code> is a superkey of <code>R₂</code>, the join is always lossless.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Explain why a trivial FD never causes redundancy.<br>
+     (b) The relation <code>R(a, b, c, d)</code> has <code>FD = {ab → c, b → d}</code>. Check whether <code>R</code> is in 2NF and, if not, decompose it using the general formula.<br>
+     (c) For <code>R(ABCD)</code> with <code>F = {AB → C, C → D, D → B}</code>, decide whether a lossless and dependency-preserving BCNF decomposition always exists for this particular relation. (Hint: check whether the 3NF decomposition loses anything.)<br>
+     (d) True or false: "A relation in BCNF can never have any redundancy at all." Justify your answer.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) A trivial FD is of the form X → Y with Y ⊆ X (for example AB → A).
+    It just says that X determines something that is already part of X.
+    That statement holds in every relation and imposes no constraint on
+    other attributes. Because it never forces two rows to agree on anything
+    outside X, it can never force a non-key value to repeat, so it can never
+    cause redundancy.
+
+(b) R(a,b,c,d), FD = { ab → c, b → d }
+    RHS = c, d. Attributes a and b never appear on RHS, so ab is in every CK.
+    ab+ = {a, b} -> {a, b, c} (ab -> c) -> {a, b, c, d} (b -> d)
+    CK = {ab}, Prime = {a, b}, Non-prime = {c, d}.
+    Check proper subsets:
+        a+ = {a}       no rule fires
+        b+ = {b, d}    using b -> d   ⇒ b -> d VIOLATION (d is non-prime)
+    Decompose using X = b, X+ = {b, d}:
+        R₂ = X⁺ = {b, d}                 FD: b -> d, CK = {b}
+        R₁ = (R − X⁺) ∪ {b} = {a, c} ∪ {b} = {a, b, c}    FD: ab -> c, CK = {ab}
+    Verify:
+        - R₁ is in BCNF (only FD is ab -> c, LHS is the CK).
+        - R₂ is in BCNF (only FD is b -> d, LHS is the CK).
+        - Lossless: R₁ ∩ R₂ = {b}, b+ in R₂ = {b, d} = R₂ ⇒ b is a superkey of R₂.
+        - Dependency preserving: F₁ ∪ F₂ = {ab -> c} ∪ {b -> d} = F.
+
+(c) R(ABCD), F = {AB → C, C → D, D → B}
+    Find CKs first. Right-hand sides are C, D, B. Attribute A never appears on
+    any RHS, so A is in every CK.
+        A+   = {A}
+        AB+  = {A, B} -> {A, B, C} (AB -> C) -> {A, B, C, D} (C -> D)    CK
+        AC+  = {A, C} -> {A, C, D} (C -> D) -> {A, C, D, B} (D -> B)     CK
+        AD+  = {A, D} -> {A, D, B} (D -> B) -> {A, D, B, C} (AB -> C)    CK
+    CK = { AB, AC, AD }, Prime = { A, B, C, D }, Non-prime = ∅.
+    Since every attribute is prime, the relation is in 3NF automatically.
+    For BCNF: check each FD's LHS.
+        AB → C : AB is a superkey (it is a CK). OK.
+        C → D  : C+ = {C, D} ∩ R = {C, D}. Not all of R. Violation of BCNF.
+        D → B  : D+ = {D, B}. Not all of R. Violation of BCNF.
+    So R is in 3NF but not BCNF. This is one of the classic cases where a
+    lossless, dependency-preserving BCNF decomposition does NOT always exist.
+    Trying to decompose to BCNF: since C -> D violates BCNF (and D -> B too),
+    splitting on C or D loses one of the FDs (because C and D only share C
+    with AB via {AB, C}? let's see). This particular relation is the textbook
+    example proving that dependency preservation cannot always be achieved in
+    BCNF. So the answer is: NO, a lossless AND dependency-preserving BCNF
+    decomposition does not always exist for this relation - it exists for some
+    relations, but not for R(ABCD) with F = {AB → C, C → D, D → B}.
+
+(d) FALSE. BCNF guarantees that no functional dependency causes redundancy
+    (every FD has a superkey on the left, so determinants never repeat). But
+    redundancy can arise from other sources, such as multi-valued dependencies
+    (which 4NF removes) or join dependencies (which 5NF removes). So a BCNF
+    relation can still contain some redundancy - just not FD-based redundancy.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What is data redundancy?",
+      options: ["Storing duplicate / repeated data across multiple locations", "Storing data in exactly one place", "Storing data only in normalized tables"], answer: 1 },
+    { q: "What is normalization?",
+      options: ["A process of decomposing large tables into smaller tables to reduce redundancy", "A process of adding more columns to a table", "A process of removing all foreign keys"], answer: 1 },
+    { q: "As you move from 1NF to BCNF, what happens to redundancy?",
+      options: ["It reduces", "It increases", "It stays exactly the same"], answer: 1 },
+    { q: "1NF requires that:",
+      options: ["Every cell contains only one value", "Every table has exactly one primary key", "Every FD has a superkey on the left"], answer: 1 },
+    { q: "In NEW_ALBUM(Album_no, Artist_nm, Price, Stock), what is the primary key?",
+      options: ["(Album_no, Artist_nm)", "Album_no only", "Artist_nm only"], answer: 1 },
+    { q: "In NEW_ALBUM, why does BTL007 appear four times?",
+      options: ["One album has four different artists", "There are four different prices", "The stock is 4"], answer: 1 },
+    { q: "Which FD in NEW_ALBUM causes the redundancy?",
+      options: ["Album_no → Price, Stock", "(Album_no, Artist_nm) → Price", "Artist_nm → Price"], answer: 1 },
+    { q: "Decomposing NEW_ALBUM into ALBUM_INFO(Album_no, Price, Stock) and ALBUM_ARTIST(Album_no, Artist_nm): is the join lossless?",
+      options: ["Yes, because Album_no is the key of ALBUM_INFO", "No, because Album_no repeats", "No, because Price is lost"], answer: 1 },
+    { q: "After the decomposition, is ALBUM_INFO in BCNF?",
+      options: ["Yes - the only FD is Album_no → Price, Stock and the LHS is the key", "No - because Stock repeats", "No - because it has three attributes"], answer: 1 },
+    { q: "Do trivial functional dependencies ever cause redundancy?",
+      options: ["No - they hold in every database", "Yes - always", "Only in 1NF tables"], answer: 1 },
+    { q: "Do non-trivial FDs always cause redundancy?",
+      options: ["No - they may cause redundancy only when the LHS is not a superkey", "Yes - every non-trivial FD causes redundancy", "No - they never cause redundancy"], answer: 1 },
+    { q: "If X → Y is non-trivial and X is a superkey, does it cause redundancy?",
+      options: ["No - a superkey is unique per row, so Y never repeats", "Yes - because Y repeats", "Only if Y is prime"], answer: 1 },
+    { q: "Is BCNF 100% free from all redundancies?",
+      options: ["No - BCNF is free from FD-caused redundancies, but other redundancy sources may remain", "Yes - BCNF eliminates all redundancies", "Only if every attribute is prime"], answer: 1 },
+    { q: "Can a 3NF relation still have redundancy due to functional dependencies?",
+      options: ["Yes - 3NF allows some FD-based redundancy", "No - 3NF has zero redundancy", "Only if it has no foreign keys"], answer: 1 },
+    { q: "GATE 2002: After decomposing R with FDs F into BCNF, the redundancy arising out of FDs is:",
+      options: ["Zero", "More than zero but less than 3NF", "Indeterminate"], answer: 1 },
+    { q: "When is a database (collection of tables) in BCNF?",
+      options: ["When every relation in it is in BCNF", "When at least one relation is in BCNF", "When the largest relation is in BCNF"], answer: 1 },
+    { q: "If R is not in BCNF, how do we make it BCNF?",
+      options: ["Divide the table into smaller tables such that every table is in BCNF", "Add a new column to R", "Delete all FDs"], answer: 1 },
+    { q: "For every relation R, does a lossless and dependency-preserving decomposition into 3NF always exist?",
+      options: ["Yes - always", "No - only sometimes", "Only if R has a single candidate key"], answer: 1 },
+    { q: "For every relation R, does a lossless and dependency-preserving decomposition into BCNF always exist?",
+      options: ["No - lossless always exists, but dependency preservation may be lost", "Yes - always", "Only if R is already in 3NF"], answer: 1 },
+    { q: "GATE 2005: Which statement about normal forms is FALSE?",
+      options: ["Lossless, dependency-preserving decomposition into BCNF is always possible", "BCNF is stricter than 3NF", "Lossless, dependency-preserving decomposition into 3NF is always possible"], answer: 1 },
+    { q: "GATE 1998: Which normal form is considered adequate for normal relational database design?",
+      options: ["3NF", "2NF", "BCNF"], answer: 1 },
+    { q: "Why is 3NF considered adequate?",
+      options: ["Every relation R has a lossless and dependency-preserving decomposition into 3NF", "3NF has zero redundancy", "3NF is stricter than BCNF"], answer: 1 },
+    { q: "R(abc) with FD = {b → c}: what is the candidate key?",
+      options: ["ab", "b", "c"], answer: 1 },
+    { q: "R(abc) with FD = {b → c}: why is it not in 2NF?",
+      options: ["b is a proper subset of CK ab and b → c with c non-prime", "Because c is not prime", "Because a does not appear on the RHS"], answer: 1 },
+    { q: "In the instance R(a,b,c) with rows (1,2,10),(2,2,10),(3,2,10),(10,5,40),(11,5,40),(12,5,40), why does c=10 repeat three times?",
+      options: ["b = 2 appears in three rows, and b → c forces c = 10 in all of them", "a is unique", "c is a candidate key"], answer: 1 },
+    { q: "After decomposing R(a,b,c) into R1(a,b) and R2(b,c), is the join lossless?",
+      options: ["Yes - R1 ∩ R2 = b, and b is a superkey of R2", "No - because a is lost", "Only if c is unique"], answer: 1 },
+    { q: "When a 2NF violation X → Y is decomposed, the two resulting tables are:",
+      options: ["R1 = (R − X⁺) ∪ X and R2 = X⁺", "R1 = R − Y and R2 = Y", "R1 = X and R2 = Y"], answer: 1 },
+    { q: "Why is the 2NF decomposition R1 = (R − X⁺) ∪ X and R2 = X⁺ always lossless?",
+      options: ["Because R1 ∩ R2 = X and X is a superkey of R2", "Because X is non-prime", "Because Y is prime"], answer: 1 },
+    { q: "R(abcdef) with F = {a → bc, d → e, ad → f}: what is the candidate key?",
+      options: ["ad", "a", "d"], answer: 1 },
+    { q: "R(abcdef) decomposed into R1(adf), R2(abc), R3(de): which FDs belong to each table?",
+      options: ["R1: ad → f; R2: a → bc; R3: d → e", "R1: a → bc; R2: d → e; R3: ad → f", "All three tables keep the full F"], answer: 1 },
+    { q: "Is the decomposition R1(adf), R2(abc), R3(de) lossless and dependency preserving?",
+      options: ["Yes - both lossless and dependency preserving", "Lossless but not dependency preserving", "Dependency preserving but lossy"], answer: 1 },
+    { q: "Are the three resulting tables R1(adf), R2(abc), R3(de) in BCNF?",
+      options: ["Yes - each table's determinants are candidate keys", "No - they are only in 2NF", "No - ad → f violates BCNF"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
