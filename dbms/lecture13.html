@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 13 GATE PYQ Workout: Functional Dependencies and Normal Forms</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 13: GATE PYQ Workout - Functional Dependencies and Normal Forms</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>This lecture is a workout on previous-year GATE questions about functional dependencies and normal forms. The theory is the same material we covered in earlier lectures: Armstrong's axioms, closures, candidate keys, superkeys, and the four normal forms. What changes here is the style of the question. GATE questions are short, but each one is testing a specific trap or shortcut, so we will go through them slowly and point out exactly what each question is checking.</p>
+  <ul>
+    <li><strong>Armstrong's axioms and basic FD reasoning</strong> - reflexivity, augmentation, transitivity, and the union rule</li>
+    <li><strong>Reading FDs off a table instance</strong> - why a snapshot can disprove a dependency but never prove one</li>
+    <li><strong>Finding candidate keys and superkeys</strong> - the "missing from RHS" trick, closures, and the superkey counting formula</li>
+    <li><strong>Highest normal form</strong> - checking BCNF, 3NF, 2NF and 1NF in the right order</li>
+    <li><strong>Closures, implication, trivial FDs and minimal covers</strong> - the full three-step minimal cover recipe</li>
+    <li><strong>Counting questions</strong> - how many superkeys, how many useful functional dependencies</li>
+    <li><strong>Conceptual true/false questions</strong> - the exact gap between 3NF and BCNF</li>
+  </ul>
+  <p>We will go through 32 questions in total, grouped by what they test. Every question has an expandable answer box, so try to answer first and then check.</p>
+</section>
+
+<section>
+  <h2>1. Functional Dependencies and Armstrong's Axioms</h2>
+  <p>A functional dependency <code>X &rarr; Y</code> is a rule that says: if two rows have the same values for the attributes in <code>X</code>, then they must also have the same values for the attributes in <code>Y</code>. Two rows with the same <code>X</code> and different <code>Y</code> are forbidden. Two rows with different <code>X</code> values mapping to the same <code>Y</code> are completely fine.</p>
+
+  <h3>Question 1</h3>
+  <p><strong>GATE CSE 1987, Question 2n.</strong> State whether the following statement is TRUE or FALSE: A relation <code>r</code> with schema <code>(X, Y)</code> satisfies the functional dependency <code>X &rarr; Y</code>. The tuples <code>(1, 2)</code> and <code>(2, 2)</code> can both be in <code>r</code> simultaneously.</p>
+  <p>Here is the table those two tuples would produce:</p>
+  <table class="tt">
+    <tr><th>X</th><th>Y</th></tr>
+    <tr><td>1</td><td>2</td></tr>
+    <tr><td>2</td><td>2</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>TRUE.</strong> The rule <code>X &rarr; Y</code> only forbids two rows that have the <em>same</em> <code>X</code> and <em>different</em> <code>Y</code>. Here the <code>X</code> values are <code>1</code> and <code>2</code>, which are different. So the condition "same X" never fires, and there is no violation. Different students can get the same grade, and different X values can map to the same Y value.</p>
+  </details>
+
+  <h3>Question 2</h3>
+  <p><strong>GATE CSE 1988, Question 12i.</strong> What are the three axioms of functional dependency for relational databases given by Armstrong?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The three axioms are:</p>
+    <ol>
+      <li><strong>Reflexivity:</strong> if <code>Y &sube; X</code>, then <code>X &rarr; Y</code>. In its simplest form, <code>A &rarr; A</code>.</li>
+      <li><strong>Augmentation:</strong> if <code>X &rarr; Y</code>, then <code>XZ &rarr; YZ</code> for any set of attributes <code>Z</code>. Adding the same attributes to both sides preserves the dependency.</li>
+      <li><strong>Transitivity:</strong> if <code>X &rarr; Y</code> and <code>Y &rarr; Z</code>, then <code>X &rarr; Z</code>. Dependencies chain together.</li>
+    </ol>
+    <p>These three are the building blocks. Every other valid FD rule, such as the union rule or pseudotransitivity, can be derived from them.</p>
+  </details>
+
+  <h3>Question 3</h3>
+  <p><strong>GATE 1998.</strong> Using Armstrong's axioms of functional dependency, derive the following rule: <code>{x &rarr; y, x &rarr; z} &models; x &rarr; yz</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>This is the <strong>union rule</strong>: if <code>x</code> determines <code>y</code> and <code>x</code> determines <code>z</code>, then <code>x</code> determines both together. Here is the derivation:</p>
+    <pre>1.  x &rarr; y           (given)
+2.  xx &rarr; xy         (augmentation of step 1 with x)
+3.  x &rarr; xy          (xx is just x, so step 2 simplifies)
+4.  x &rarr; z           (given)
+5.  xy &rarr; yz         (augmentation of step 4 with y)
+6.  x &rarr; yz          (transitivity: step 3 gives x &rarr; xy, step 5 gives xy &rarr; yz)</pre>
+    <p>So <code>x &rarr; yz</code> is derived using only augmentation and transitivity, both of which are Armstrong's axioms.</p>
+  </details>
+</section>
+
+<section>
+  <h2>2. Reading Functional Dependencies Off a Table Instance</h2>
+  <p>A table instance is a snapshot of data at one moment. That leads to an important rule: a single instance can <strong>disprove</strong> a functional dependency, but it can <strong>never prove</strong> one. If two rows share the same left-hand side and have different right-hand sides, the dependency is definitely broken in the schema. But if no such counterexample appears in the snapshot, the dependency might still be false - someone could insert a violating row tomorrow. So from one instance, you can only conclude negative statements.</p>
+
+  <h3>Question 4</h3>
+  <p><strong>GATE CSE 2000, Question 2.24.</strong> Given the following relation instance, which of the following functional dependencies are satisfied by the instance?</p>
+  <table class="tt">
+    <tr><th>X</th><th>Y</th><th>Z</th></tr>
+    <tr><td>1</td><td>4</td><td>2</td></tr>
+    <tr><td>1</td><td>5</td><td>3</td></tr>
+    <tr><td>1</td><td>6</td><td>3</td></tr>
+    <tr><td>3</td><td>2</td><td>2</td></tr>
+  </table>
+  <ol type="A">
+    <li><code>XY &rarr; Z</code> and <code>Z &rarr; Y</code></li>
+    <li><code>YZ &rarr; X</code> and <code>Y &rarr; Z</code></li>
+    <li><code>YZ &rarr; X</code> and <code>X &rarr; Z</code></li>
+    <li><code>XZ &rarr; Y</code> and <code>Y &rarr; X</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B.</strong></p>
+    <p>We check each dependency by looking for two rows with the same left-hand side and different right-hand sides.</p>
+    <ul>
+      <li><code>XY &rarr; Z</code>: the pairs <code>(1,4), (1,5), (1,6), (3,2)</code> are all unique. Holds.</li>
+      <li><code>Z &rarr; Y</code>: <code>Z = 2</code> appears in row 1 with <code>Y = 4</code> and row 4 with <code>Y = 2</code>. Same Z, different Y. Fails. This eliminates option A.</li>
+      <li><code>YZ &rarr; X</code>: the pairs <code>(4,2), (5,3), (6,3), (2,2)</code> are all unique. Holds.</li>
+      <li><code>Y &rarr; Z</code>: the Y values <code>4, 5, 6, 2</code> are all unique, so there is no duplicate Y to violate the rule. Holds.</li>
+      <li><code>X &rarr; Z</code>: <code>X = 1</code> appears in rows with <code>Z = 2</code> and <code>Z = 3</code>. Same X, different Z. Fails. This eliminates option C.</li>
+      <li><code>XZ &rarr; Y</code>: <code>(X, Z) = (1, 3)</code> appears in rows with <code>Y = 5</code> and <code>Y = 6</code>. Same XZ, different Y. Fails. This eliminates option D.</li>
+    </ul>
+    <p>So only option B - <code>YZ &rarr; X</code> and <code>Y &rarr; Z</code> - holds.</p>
+  </details>
+
+  <h3>Question 5</h3>
+  <p><strong>GATE CSE 2002, Question 2.25.</strong> From the following instance of a relation schema <code>R(A, B, C)</code>, we can conclude that:</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td>1</td><td>1</td><td>1</td></tr>
+    <tr><td>1</td><td>1</td><td>0</td></tr>
+    <tr><td>2</td><td>3</td><td>2</td></tr>
+    <tr><td>2</td><td>3</td><td>2</td></tr>
+  </table>
+  <ol type="A">
+    <li><code>A</code> functionally determines <code>B</code> and <code>B</code> functionally determines <code>C</code></li>
+    <li><code>A</code> functionally determines <code>B</code> and <code>B</code> does not functionally determine <code>C</code></li>
+    <li><code>B</code> does not functionally determine <code>C</code></li>
+    <li><code>A</code> does not functionally determine <code>B</code> and <code>B</code> does not functionally determine <code>C</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is C.</strong></p>
+    <p>Look at <code>B</code> and <code>C</code>. Rows 1 and 2 both have <code>B = 1</code>, but row 1 has <code>C = 1</code> and row 2 has <code>C = 0</code>. That is a direct counterexample, so <code>B &rarr; C</code> definitely does not hold. We can conclude that <code>B</code> does not functionally determine <code>C</code>.</p>
+    <p>Now look at <code>A &rarr; B</code>. In this snapshot, every <code>A = 1</code> has <code>B = 1</code>, and every <code>A = 2</code> has <code>B = 3</code>. There is no counterexample - but that does <em>not</em> prove that <code>A &rarr; B</code> is a schema rule. Someone could insert a row <code>(1, 9, 5)</code> tomorrow. So options A and B, which assert that <code>A</code> determines <code>B</code>, cannot be concluded. Option D asserts that <code>A</code> does not determine <code>B</code>, which also cannot be concluded, because there is no counterexample either.</p>
+    <p>The only statement we can make with certainty is the negative one: <code>B</code> does not determine <code>C</code>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>3. Finding Candidate Keys and Superkeys</h2>
+  <p>The single most useful trick for GATE questions is this: any attribute that <strong>never appears on the right-hand side</strong> of any functional dependency can never be produced by other attributes, so it must be part of every candidate key. Start with that mandatory core, compute its closure, and then add attributes one at a time until you reach the whole relation. Any superkey that contains another superkey is discarded, and whatever remains is your candidate keys.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Three-step workflow for finding candidate keys: mandatory core from missing RHS attributes, closure expansion, discard non-minimal superkeys" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Finding candidate keys - the routine that works every time</text>
+
+      <rect x="20" y="55" width="250" height="100" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="145" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Step 1 - mandatory core</text>
+      <text x="145" y="106" text-anchor="middle" font-size="13" fill="#000">Attributes never on any RHS</text>
+      <text x="145" y="128" text-anchor="middle" font-size="13" fill="#000">must be in every CK</text>
+
+      <line x1="275" y1="105" x2="320" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="325" y="55" width="250" height="100" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Step 2 - expand with closures</text>
+      <text x="450" y="106" text-anchor="middle" font-size="13" fill="#000">Compute core+, then add</text>
+      <text x="450" y="128" text-anchor="middle" font-size="13" fill="#000">one attribute at a time</text>
+
+      <line x1="580" y1="105" x2="625" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="630" y="55" width="250" height="100" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="755" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Step 3 - keep minimal ones</text>
+      <text x="755" y="106" text-anchor="middle" font-size="13" fill="#000">Discard any superkey that</text>
+      <text x="755" y="128" text-anchor="middle" font-size="13" fill="#000">contains another superkey</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The candidate key routine. Step 1 gives you a starting core, Step 2 expands it until the closure covers the whole relation, and Step 3 throws away anything that is not minimal.</figcaption>
+  </figure>
+
+  <h3>Question 6</h3>
+  <p><strong>GATE 1999.</strong> Let <code>R = (A, B, C, D, E, F)</code> be a relation scheme with the following dependencies: <code>C &rarr; F</code>, <code>E &rarr; A</code>, <code>EC &rarr; D</code>, <code>A &rarr; B</code>. Which one of the following is a key for <code>R</code>?</p>
+  <ol type="A">
+    <li><code>CD</code></li>
+    <li><code>EC</code></li>
+    <li><code>AE</code></li>
+    <li><code>AC</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: <code>EC</code>.</strong></p>
+    <p>The right-hand sides of the dependencies are <code>F</code>, <code>A</code>, <code>D</code>, <code>B</code>. The attributes <code>E</code> and <code>C</code> never appear on any right-hand side, so both are in every candidate key.</p>
+    <pre>EC+ = {E, C}          start
+    = {E, C, F}       using C -> F
+    = {E, C, F, A}    using E -> A
+    = {E, C, F, A, D} using EC -> D
+    = {E, C, F, A, D, B} using A -> B</pre>
+    <p><code>EC</code> reaches all six attributes, so it is a candidate key. Neither <code>E</code> nor <code>C</code> works alone, so <code>EC</code> is minimal.</p>
+  </details>
+
+  <h3>Question 7</h3>
+  <p><strong>GATE CSE 2005, Question 78.</strong> Consider a relation scheme <code>R = (A, B, C, D, E, H)</code> with functional dependencies <code>{A &rarr; B, BC &rarr; D, E &rarr; C, D &rarr; A}</code>. What are the candidate keys of <code>R</code>?</p>
+  <ol type="A">
+    <li><code>AE, BE</code></li>
+    <li><code>AE, BE, DE</code></li>
+    <li><code>AEH, BEH, BCH</code></li>
+    <li><code>AEH, BEH, DEH</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is D: <code>AEH, BEH, DEH</code>.</strong></p>
+    <p>The right-hand sides are <code>B</code>, <code>D</code>, <code>C</code>, <code>A</code>. The attributes <code>E</code> and <code>H</code> never appear on any right-hand side, so <code>EH</code> must be in every candidate key. That immediately eliminates options A and B.</p>
+    <pre>EH+  = {E, H}                using E -> C gives {E, H, C}       not enough
+AEH+ = {A, E, H} -> {A, E, H, C} (E->C) -> {A, E, H, C, B} (A->B) -> {A, E, H, C, B, D} (BC->D)   CK
+BEH+ = {B, E, H} -> {B, E, H, C} -> {B, E, H, C, D} -> {B, E, H, C, D, A} (D->A)                  CK
+DEH+ = {D, E, H} -> {D, E, H, A} (D->A) -> {D, E, H, A, B} (A->B) -> {D, E, H, A, B, C} (E->C)   CK</pre>
+    <p>All three reach the full relation, so <code>AEH</code>, <code>BEH</code> and <code>DEH</code> are the candidate keys.</p>
+  </details>
+
+  <h3>Question 8</h3>
+  <p><strong>GATE IT 2006, Question 60.</strong> Consider a relation <code>R</code> with five attributes <code>V, W, X, Y, Z</code>. The following functional dependencies hold: <code>VY &rarr; W</code>, <code>WX &rarr; Z</code>, and <code>ZY &rarr; V</code>. Which of the following is a candidate key for <code>R</code>?</p>
+  <ol type="A">
+    <li><code>VXZ</code></li>
+    <li><code>VXY</code></li>
+    <li><code>VWXY</code></li>
+    <li><code>VWXYZ</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: <code>VXY</code>.</strong></p>
+    <p>The right-hand sides are <code>W</code>, <code>Z</code>, <code>V</code>. The attributes <code>X</code> and <code>Y</code> never appear on any right-hand side, so <code>XY</code> must be in every candidate key.</p>
+    <pre>XY+  = {X, Y}          no rule fires
+VXY+ = {V, X, Y} -> {V, X, Y, W} (VY -> W) -> {V, X, Y, W, Z} (WX -> Z)</pre>
+    <p><code>VXY</code> reaches all five attributes and <code>XY</code> alone does not, so <code>VXY</code> is a candidate key. Options C and D contain <code>VXY</code>, so they are superkeys but not minimal. Option A cannot reach <code>W</code> or <code>Y</code>.</p>
+  </details>
+
+  <h3>Question 9</h3>
+  <p><strong>GATE CSE 2014, Set 1, Question 21.</strong> Consider the relation scheme <code>R = (E, F, G, H, I, J, K, L, M, N)</code> and the set of functional dependencies <code>{EF &rarr; G, F &rarr; IJ, EH &rarr; KL, K &rarr; M, L &rarr; N}</code>. What is the key for <code>R</code>?</p>
+  <ol type="A">
+    <li><code>{E, F}</code></li>
+    <li><code>{E, F, H}</code></li>
+    <li><code>{E, F, H, K, L}</code></li>
+    <li><code>{E}</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: <code>{E, F, H}</code>.</strong></p>
+    <p>The right-hand sides are <code>G</code>, <code>I, J</code>, <code>K, L</code>, <code>M</code>, <code>N</code>. The attributes <code>E</code>, <code>F</code> and <code>H</code> never appear on any right-hand side, so all three must be in every candidate key.</p>
+    <pre>EFH+ = {E, F, H}          start
+     = {E, F, H, G}       using EF -> G
+     = {E, F, H, G, I, J} using F -> IJ
+     = {E, F, H, G, I, J, K, L} using EH -> KL
+     = {E, F, H, G, I, J, K, L, M} using K -> M
+     = {E, F, H, G, I, J, K, L, M, N} using L -> N</pre>
+    <p>All ten attributes are reached, so <code>{E, F, H}</code> is the unique candidate key.</p>
+  </details>
+
+  <h3>Question 10</h3>
+  <p><strong>GATE CSE 2016, Set 1, Question 21.</strong> Which of the following is NOT a superkey in a relational schema with attributes <code>V, W, X, Y, Z</code> and primary key <code>VY</code>?</p>
+  <ol type="A">
+    <li><code>VXYZ</code></li>
+    <li><code>VWXZ</code></li>
+    <li><code>VWXY</code></li>
+    <li><code>VWXYZ</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: <code>VWXZ</code>.</strong></p>
+    <p>The primary key is <code>VY</code>. Every superkey must contain the primary key, so every superkey must contain both <code>V</code> and <code>Y</code>.</p>
+    <table class="tt">
+      <tr><th>Option</th><th>Contains V?</th><th>Contains Y?</th><th>Superkey?</th></tr>
+      <tr><td><code>VXYZ</code></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td><code>VWXZ</code></td><td>Yes</td><td>No</td><td>No</td></tr>
+      <tr><td><code>VWXY</code></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td><code>VWXYZ</code></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    </table>
+    <p>Only <code>VWXZ</code> is missing <code>Y</code>, so it is not a superkey.</p>
+  </details>
+
+  <h3>Question 11</h3>
+  <p><strong>GATE CSE 2022, Question 21.</strong> Consider a relation <code>R(A, B, C, D, E)</code> with the following three functional dependencies: <code>AB &rarr; C</code>, <code>BC &rarr; D</code>, <code>C &rarr; E</code>. The number of superkeys in the relation <code>R</code> is ______</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The answer is 8.</strong></p>
+    <p>The right-hand sides are <code>C</code>, <code>D</code>, <code>E</code>. The attributes <code>A</code> and <code>B</code> never appear on any right-hand side, so <code>AB</code> must be in every candidate key.</p>
+    <pre>AB+ = {A, B}          start
+    = {A, B, C}       using AB -> C
+    = {A, B, C, D}    using BC -> D
+    = {A, B, C, D, E} using C -> E</pre>
+    <p><code>AB</code> is the unique candidate key. For a relation with <code>N</code> attributes and a unique candidate key of size <code>k</code>, the number of superkeys is <code>2<sup>N-k</sup></code>. Here <code>N = 5</code> and <code>k = 2</code>, so the answer is <code>2<sup>3</sup> = 8</code>.</p>
+    <p>The eight superkeys are:</p>
+    <table class="tt">
+      <tr><th>Superkey</th><th>Superkey</th></tr>
+      <tr><td><code>AB</code></td><td><code>ABCD</code></td></tr>
+      <tr><td><code>ABC</code></td><td><code>ABCE</code></td></tr>
+      <tr><td><code>ABD</code></td><td><code>ABDE</code></td></tr>
+      <tr><td><code>ABE</code></td><td><code>ABCDE</code></td></tr>
+    </table>
+  </details>
+
+  <h3>Question 12</h3>
+  <p><strong>GATE CSE 2013, Question 54.</strong> Relation <code>R</code> has eight attributes <code>ABCDEFGH</code>. Fields of <code>R</code> contain only atomic values. <code>F = {CH &rarr; G, A &rarr; BC, B &rarr; CFH, E &rarr; A, F &rarr; EG}</code> is a set of functional dependencies so that <code>F+</code> is exactly the set of FDs that hold for <code>R</code>. How many candidate keys does the relation <code>R</code> have?</p>
+  <ol type="A">
+    <li>3</li>
+    <li>4</li>
+    <li>5</li>
+    <li>6</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: 4.</strong></p>
+    <p>The right-hand sides are <code>G</code>, <code>BC</code>, <code>CFH</code>, <code>A</code>, <code>EG</code>. The attribute <code>D</code> never appears on any right-hand side, so <code>D</code> is in every candidate key.</p>
+    <p><strong>Test all two-attribute keys containing D:</strong></p>
+    <pre>D+  = {D}                       not a key
+AD+ = {A, D} -> {A, D, B, C} (A->BC) -> {A, D, B, C, F, H} (B->CFH)
+            -> {A, D, B, C, F, H, E, G} (F->EG)          CK
+BD+ = {B, D} -> {B, D, C, F, H} (B->CFH) -> {B, D, C, F, H, E, G} (F->EG)
+            -> {B, D, C, F, H, E, G, A} (E->A)           CK
+CD+ = {C, D}                    no rule fires, not a key
+ED+ = {E, D} -> {E, D, A} (E->A) -> ... since AD is a CK, ED is a CK
+FD+ = {F, D} -> {F, D, E, G} (F->EG) -> ... since ED is a CK, FD is a CK
+GD+ = {G, D}                    not a key
+HD+ = {H, D}                    not a key</pre>
+    <p>So <code>AD</code>, <code>BD</code>, <code>ED</code>, <code>FD</code> are candidate keys.</p>
+    <p><strong>Check three- and four-attribute combinations from the failed branches {C, G, H}:</strong></p>
+    <pre>CDG+  = {C, D, G}
+CDH+  = {C, D, H, G}   (CH -> G)
+GDH+  = {G, D, H}
+CDGH+ = {C, D, G, H}</pre>
+    <p>None of them reach all eight attributes. So there are exactly 4 candidate keys.</p>
+  </details>
+</section>
+
+<section>
+  <h2>4. Highest Normal Form Questions</h2>
+  <p>When a question asks for the highest normal form, always test from the strictest downward: BCNF first, then 3NF, then 2NF, then 1NF. Here is the ladder one more time:</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Normal form ladder: BCNF implies 3NF implies 2NF implies 1NF" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The normal form ladder - check from the strictest side</text>
+
+      <rect x="20" y="60" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="110" y="95" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">BCNF</text>
+      <text x="110" y="119" text-anchor="middle" font-size="12" fill="#000">every LHS is a super key</text>
+
+      <line x1="205" y1="100" x2="245" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="250" y="60" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="340" y="95" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">3NF</text>
+      <text x="340" y="119" text-anchor="middle" font-size="12" fill="#000">LHS super key or RHS prime</text>
+
+      <line x1="435" y1="100" x2="475" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="480" y="60" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="570" y="95" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">2NF</text>
+      <text x="570" y="119" text-anchor="middle" font-size="12" fill="#000">no partial dependency</text>
+
+      <line x1="665" y1="100" x2="705" y2="100" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="710" y="60" width="180" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="800" y="95" text-anchor="middle" font-size="16" font-weight="bold" fill="#000">1NF</text>
+      <text x="800" y="119" text-anchor="middle" font-size="12" fill="#000">atomic cell values</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The normal form ladder. Test BCNF first, then 3NF, then 2NF, then 1NF. The first one that passes is the highest normal form.</figcaption>
+  </figure>
+
+  <h3>Question 13</h3>
+  <p><strong>GATE CSE 1995, Question 26.</strong> Consider the relation scheme <code>R(A, B, C)</code> with the following functional dependencies: <code>A, B &rarr; C</code> and <code>C &rarr; A</code>.</p>
+  <p><strong>A.</strong> Show that the scheme <code>R</code> is in 3NF but not in BCNF.</p>
+  <p><strong>B.</strong> Determine the minimal keys of relation <code>R</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Part B - minimal keys.</strong></p>
+    <p>The right-hand sides are <code>C</code> and <code>A</code>. The attribute <code>B</code> never appears on any right-hand side, so <code>B</code> is in every candidate key.</p>
+    <pre>B+  = {B}                not a key
+AB+ = {A, B} -> {A, B, C} using AB -> C     CK
+CB+ = {C, B} -> {C, B, A} using C -> A      CK</pre>
+    <p>So the candidate keys are <code>AB</code> and <code>CB</code>. Prime attributes: <code>A, B, C</code>. Non-prime attributes: none.</p>
+
+    <p><strong>Part A - 3NF but not BCNF.</strong></p>
+    <ul>
+      <li><strong>BCNF check:</strong> <code>C &rarr; A</code>. Compute <code>C+ = {C, A}</code>, which is missing <code>B</code>. So <code>C</code> is not a superkey. That breaks BCNF. So <code>R</code> is not in BCNF.</li>
+      <li><strong>3NF check:</strong> <code>AB &rarr; C</code>: <code>AB</code> is a superkey, so passes. <code>C &rarr; A</code>: <code>C</code> is not a superkey, but <code>A</code> is a prime attribute (it is part of candidate key <code>AB</code>). So the 3NF condition is satisfied. Every FD passes 3NF.</li>
+    </ul>
+    <p>Since all attributes are prime, the relation is automatically in 3NF. It fails BCNF because of the dependency <code>C &rarr; A</code>.</p>
+  </details>
+
+  <h3>Question 14</h3>
+  <p><strong>GATE CSE 1997, Question 6.9.</strong> For a database relation <code>R(a, b, c, d)</code>, where the domains include only atomic values, only the following functional dependencies and those that can be inferred from them hold: <code>a &rarr; c</code>, <code>b &rarr; d</code>. This relation is:</p>
+  <ol type="A">
+    <li>in first normal form but not in second normal form</li>
+    <li>in second normal form but not in first normal form</li>
+    <li>in third normal form</li>
+    <li>none of the above</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A: 1NF but not 2NF.</strong></p>
+    <p>The right-hand sides are <code>c</code> and <code>d</code>. The attributes <code>a</code> and <code>b</code> never appear on any right-hand side, so <code>ab</code> must be in every candidate key.</p>
+    <pre>ab+ = {a, b} -> {a, b, c} (a -> c) -> {a, b, c, d} (b -> d)</pre>
+    <p>So <code>CK = {ab}</code>. Prime attributes: <code>a, b</code>. Non-prime: <code>c, d</code>.</p>
+    <p><strong>2NF check:</strong> The proper subsets of <code>ab</code> are <code>a</code> and <code>b</code>. Compute <code>a+ = {a, c}</code>. That contains the non-prime attribute <code>c</code>. So <code>a &rarr; c</code> is a partial dependency, and 2NF fails.</p>
+    <p><strong>1NF check:</strong> all domains contain atomic values, so 1NF holds.</p>
+    <p>So the relation is in 1NF but not in 2NF.</p>
+  </details>
+
+  <h3>Question 15</h3>
+  <p><strong>GATE CSE 2004, Question 50.</strong> The relation scheme <code>StudentPerformance(name, courseNo, rollNo, grade)</code> has the following functional dependencies:</p>
+  <ul>
+    <li><code>name, courseNo &rarr; grade</code></li>
+    <li><code>rollNo, courseNo &rarr; grade</code></li>
+    <li><code>name &rarr; rollNo</code></li>
+    <li><code>rollNo &rarr; name</code></li>
+  </ul>
+  <p>Here is a sample of what the table looks like:</p>
+  <table class="tt">
+    <tr><th>name</th><th>courseNo</th><th>rollNo</th><th>grade</th></tr>
+    <tr><td>Riya</td><td>CS101</td><td>101</td><td>A</td></tr>
+    <tr><td>Riya</td><td>CS102</td><td>101</td><td>B+</td></tr>
+    <tr><td>Sam</td><td>CS101</td><td>102</td><td>A-</td></tr>
+    <tr><td>Sam</td><td>CS102</td><td>102</td><td>B</td></tr>
+  </table>
+  <p>The highest normal form of this relation scheme is:</p>
+  <ol type="A">
+    <li>2NF</li>
+    <li>3NF</li>
+    <li>BCNF</li>
+    <li>4NF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: 3NF.</strong></p>
+    <p>Let <code>n = name</code>, <code>c = courseNo</code>, <code>r = rollNo</code>, <code>g = grade</code>. The FDs are <code>nc &rarr; g</code>, <code>rc &rarr; g</code>, <code>n &rarr; r</code>, <code>r &rarr; n</code>.</p>
+    <p>The right-hand sides are <code>g</code>, <code>g</code>, <code>r</code>, <code>n</code>. The attribute <code>c</code> never appears on any right-hand side, so <code>c</code> is in every candidate key.</p>
+    <pre>c+  = {c}                    not a key
+nc+ = {n, c} -> {n, c, g} (nc->g) -> {n, c, g, r} (n->r)    CK
+rc+ = {r, c} -> {r, c, g} (rc->g) -> {r, c, g, n} (r->n)    CK
+gc+ = {g, c}                 not a key</pre>
+    <p>So <code>CK = {nc, rc}</code>. Prime attributes: <code>n, c, r</code>. Non-prime: <code>g</code>.</p>
+    <p><strong>BCNF check:</strong> <code>n &rarr; r</code>. <code>n+ = {n, r}</code>, which is missing <code>c</code> and <code>g</code>, so <code>n</code> is not a superkey. That breaks BCNF.</p>
+    <p><strong>3NF check:</strong> <code>nc &rarr; g</code>: <code>nc</code> is a superkey, passes. <code>rc &rarr; g</code>: <code>rc</code> is a superkey, passes. <code>n &rarr; r</code>: <code>n</code> is not a superkey, but <code>r</code> is prime, so passes. <code>r &rarr; n</code>: <code>r</code> is not a superkey, but <code>n</code> is prime, so passes. Every FD passes 3NF.</p>
+    <p>So the highest normal form is 3NF.</p>
+  </details>
+
+  <h3>Question 16</h3>
+  <p><strong>GATE IT 2005, Question 22.</strong> A table has fields <code>F1, F2, F3, F4, F5</code> with the following functional dependencies: <code>F1 &rarr; F3</code>, <code>F2 &rarr; F4</code>, <code>(F1, F2) &rarr; F5</code>. In terms of normalization, this table is in:</p>
+  <ol type="A">
+    <li>1NF</li>
+    <li>2NF</li>
+    <li>3NF</li>
+    <li>None of these</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A: 1NF.</strong></p>
+    <p>The right-hand sides are <code>F3</code>, <code>F4</code>, <code>F5</code>. The attributes <code>F1</code> and <code>F2</code> never appear on any right-hand side, so <code>F1F2</code> must be in every candidate key.</p>
+    <pre>F1F2+ = {F1, F2} -> {F1, F2, F3} (F1->F3) -> {F1, F2, F3, F4} (F2->F4)
+                 -> {F1, F2, F3, F4, F5} (F1F2->F5)</pre>
+    <p>So <code>CK = {F1F2}</code>. Prime attributes: <code>F1, F2</code>. Non-prime: <code>F3, F4, F5</code>.</p>
+    <p><strong>2NF check:</strong> proper subsets of <code>F1F2</code> are <code>F1</code> and <code>F2</code>. <code>F1+ = {F1, F3}</code>, which contains non-prime <code>F3</code>. So <code>F1 &rarr; F3</code> is a partial dependency and 2NF fails.</p>
+    <p>The table has atomic fields, so 1NF holds. So the highest normal form is 1NF.</p>
+  </details>
+
+  <h3>Question 17</h3>
+  <p><strong>GATE 2008.</strong> Let <code>R(A, B, C, D, E, P, G)</code> be a relational schema in which the following functional dependencies are known to hold: <code>AB &rarr; CD</code>, <code>DE &rarr; P</code>, <code>C &rarr; E</code>, <code>P &rarr; C</code>, and <code>B &rarr; G</code>. The relational schema <code>R</code> is:</p>
+  <ol type="A">
+    <li>in BCNF</li>
+    <li>in 3NF, but not in BCNF</li>
+    <li>in 2NF, but not in 3NF</li>
+    <li>not in 2NF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is D: not in 2NF.</strong></p>
+    <p>The right-hand sides are <code>C, D, P, E, C, G</code>. The attributes <code>A</code> and <code>B</code> never appear on any right-hand side, so both must be in every candidate key.</p>
+    <pre>AB+ = {A, B}                start
+    = {A, B, C, D}          using AB -> CD
+    = {A, B, C, D, E}       using C -> E
+    = {A, B, C, D, E, P}    using DE -> P
+    = {A, B, C, D, E, P, G} using B -> G</pre>
+    <p>So <code>CK = {AB}</code>. Prime attributes: <code>A, B</code>. Non-prime: <code>C, D, E, P, G</code>.</p>
+    <p><strong>2NF check:</strong> proper subsets of <code>AB</code> are <code>A</code> and <code>B</code>. <code>B+ = {B, G}</code>. That contains the non-prime attribute <code>G</code>. So <code>B &rarr; G</code> is a partial dependency, and 2NF fails.</p>
+    <p>Since it fails 2NF, it is also not in 3NF and not in BCNF. The answer is D.</p>
+  </details>
+
+  <h3>Question 18</h3>
+  <p><strong>GATE CSE 2013, Question 55.</strong> This question uses the same relation as Question 12: <code>R(ABCDEFGH)</code> with <code>F = {CH &rarr; G, A &rarr; BC, B &rarr; CFH, E &rarr; A, F &rarr; EG}</code>. The relation <code>R</code> is:</p>
+  <ol type="A">
+    <li>in 1NF, but not in 2NF</li>
+    <li>in 2NF, but not in 3NF</li>
+    <li>in 3NF, but not in BCNF</li>
+    <li>in BCNF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A: 1NF, but not in 2NF.</strong></p>
+    <p>From Question 12, the candidate keys are <code>AD</code>, <code>BD</code>, <code>ED</code>, <code>FD</code>. Prime attributes: <code>A, B, D, E, F</code>. Non-prime: <code>C, G, H</code>.</p>
+    <p><strong>3NF and BCNF check:</strong> <code>CH &rarr; G</code>. <code>CH+ = {C, H, G}</code>, which is not a superkey. So <code>CH</code> is not a superkey and <code>G</code> is non-prime, which breaks 3NF (and therefore BCNF too).</p>
+    <p><strong>2NF check:</strong> take candidate key <code>AD</code>. Its proper subset <code>A</code> has closure:</p>
+    <pre>A+ = {A} -> {A, B, C} (A -> BC) -> {A, B, C, F, H} (B -> CFH)
+        -> {A, B, C, F, H, E, G} (F -> EG)</pre>
+    <p>Since <code>G</code> is in <code>A+</code>, the dependency <code>A &rarr; G</code> holds. Here <code>A</code> is a proper subset of candidate key <code>AD</code>, and <code>G</code> is non-prime. So <code>G</code> is partially dependent on <code>AD</code>, which breaks 2NF.</p>
+    <p>The fields are atomic, so 1NF holds. So the relation is in 1NF but not in 2NF.</p>
+  </details>
+</section>
+
+<section>
+  <h2>5. Closure, Implication, Trivial FDs and Minimal Cover</h2>
+  <p>Here are the three things you need to remember for this group of questions:</p>
+  <ul>
+    <li><strong>Closure <code>X+</code>:</strong> start with <code>X</code>, and whenever an FD's left side is completely inside your set, add its right side. Repeat until nothing new appears.</li>
+    <li><strong>Trivial FD:</strong> <code>X &rarr; Y</code> is trivial when <code>Y &sube; X</code>. The right side is already contained in the left side, so the rule is always true.</li>
+    <li><strong>Minimal cover:</strong> (1) split every RHS to a single attribute, (2) remove extraneous LHS attributes, (3) delete redundant FDs one by one. The resulting set must still be equivalent to the original set.</li>
+  </ul>
+
+  <h3>Question 19</h3>
+  <p><strong>GATE CSE 2015, Set 3, Question 20.</strong> Consider the relation <code>X(P, Q, R, S, T, U)</code> with the following set of functional dependencies: <code>F = { {P, R} &rarr; {S, T}, {P, S, U} &rarr; {Q, R} }</code>. Which of the following is the trivial functional dependency in <code>F+</code>?</p>
+  <ol type="A">
+    <li><code>{P, R} &rarr; {S, T}</code></li>
+    <li><code>{P, R} &rarr; {R, T}</code></li>
+    <li><code>{P, S} &rarr; {S}</code></li>
+    <li><code>{P, S, U} &rarr; {Q}</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is C: <code>{P, S} &rarr; {S}</code>.</strong></p>
+    <p>A functional dependency <code>X &rarr; Y</code> is trivial if and only if <code>Y &sube; X</code>. Check each option:</p>
+    <ul>
+      <li>A: <code>{S, T}</code> is not a subset of <code>{P, R}</code>. Non-trivial.</li>
+      <li>B: <code>T</code> is not in <code>{P, R}</code>. Non-trivial.</li>
+      <li>C: <code>{S} &sube; {P, S}</code>. Trivial! By reflexivity, <code>{P, S} &rarr; {S}</code> always holds, no matter what <code>F</code> is.</li>
+      <li>D: <code>{Q}</code> is not in <code>{P, S, U}</code>. Non-trivial.</li>
+    </ul>
+  </details>
+
+  <h3>Question 20</h3>
+  <p><strong>GATE CSE 2006, Question 70.</strong> The following functional dependencies are given: <code>AB &rarr; CD</code>, <code>AF &rarr; D</code>, <code>DE &rarr; F</code>, <code>C &rarr; G</code>, <code>F &rarr; E</code>, <code>G &rarr; A</code>. Which one of the following options is false?</p>
+  <ol type="A">
+    <li><code>{CF}+ = {ACDEFG}</code></li>
+    <li><code>{BG}+ = {ABCDG}</code></li>
+    <li><code>{AF}+ = {ACDEFG}</code></li>
+    <li><code>{AB}+ = {ABCDG}</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is C.</strong></p>
+    <p>Compute each closure carefully:</p>
+    <pre>CF+ = {C, F}
+    -> {C, F, G}       using C -> G
+    -> {C, F, G, E}    using F -> E
+    -> {C, F, G, E, A} using G -> A
+    -> {C, F, G, E, A, D} using AF -> D
+    = {A, C, D, E, F, G}        option A is true
+
+BG+ = {B, G}
+    -> {B, G, A}       using G -> A
+    -> {B, G, A, C, D} using AB -> CD
+    = {A, B, C, D, G}            option B is true
+
+AF+ = {A, F}
+    -> {A, F, D}       using AF -> D
+    -> {A, F, D, E}    using F -> E
+    no further rule fires (we are missing B and C)
+    = {A, D, E, F}               option C is FALSE (missing C and G)
+
+AB+ = {A, B}
+    -> {A, B, C, D}    using AB -> CD
+    -> {A, B, C, D, G} using C -> G
+    = {A, B, C, D, G}            option D is true</pre>
+    <p>So option C is the false statement.</p>
+  </details>
+
+  <h3>Question 21</h3>
+  <p><strong>GATE CSE 2017, Set 1, Question 16.</strong> The following functional dependencies hold true for the relational schema <code>R{V, W, X, Y, Z}</code>: <code>V &rarr; W</code>, <code>VW &rarr; X</code>, <code>Y &rarr; VX</code>, <code>Y &rarr; Z</code>. Which of the following is an irreducible equivalent for this set of functional dependencies?</p>
+  <ol type="A">
+    <li><code>V &rarr; W</code>, <code>V &rarr; X</code>, <code>Y &rarr; V</code>, <code>Y &rarr; Z</code></li>
+    <li><code>V &rarr; W</code>, <code>W &rarr; X</code>, <code>Y &rarr; V</code>, <code>Y &rarr; Z</code></li>
+    <li><code>V &rarr; W</code>, <code>V &rarr; X</code>, <code>Y &rarr; V</code>, <code>Y &rarr; X</code>, <code>Y &rarr; Z</code></li>
+    <li><code>V &rarr; W</code>, <code>W &rarr; X</code>, <code>Y &rarr; V</code>, <code>Y &rarr; X</code>, <code>Y &rarr; Z</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A.</strong></p>
+    <p><strong>Step 1 - split the right-hand sides.</strong> <code>Y &rarr; VX</code> becomes <code>Y &rarr; V</code> and <code>Y &rarr; X</code>. So:</p>
+    <pre>F1 = { V -> W,  VW -> X,  Y -> V,  Y -> X,  Y -> Z }</pre>
+    <p><strong>Step 2 - remove extraneous LHS attributes.</strong> The only compound LHS is <code>VW &rarr; X</code>. Compute <code>V+</code> in <code>F1</code>:</p>
+    <pre>V+ = {V} -> {V, W} using V -> W -> {V, W, X} using VW -> X</pre>
+    <p>Since <code>X &isin; V+</code>, <code>V</code> alone determines <code>X</code>, so <code>W</code> is extraneous. Replace <code>VW &rarr; X</code> with <code>V &rarr; X</code>.</p>
+    <pre>F2 = { V -> W,  V -> X,  Y -> V,  Y -> X,  Y -> Z }</pre>
+    <p><strong>Step 3 - remove redundant FDs one by one.</strong></p>
+    <ul>
+      <li><code>V &rarr; W</code>: hide it, <code>V+ = {V, X}</code>, missing <code>W</code>. Keep.</li>
+      <li><code>V &rarr; X</code>: hide it, <code>V+ = {V, W}</code>, missing <code>X</code>. Keep.</li>
+      <li><code>Y &rarr; V</code>: hide it, <code>Y+ = {Y, X, Z}</code>, missing <code>V</code>. Keep.</li>
+      <li><code>Y &rarr; X</code>: hide it, <code>Y+ = {Y, V, X, Z}</code> using <code>Y &rarr; V</code>, <code>V &rarr; X</code>, <code>Y &rarr; Z</code>. Since <code>X</code> is present, this FD is redundant. Delete it permanently.</li>
+      <li><code>Y &rarr; Z</code>: hide it, <code>Y+ = {Y, V, W, X}</code>, missing <code>Z</code>. Keep.</li>
+    </ul>
+    <p>The minimal cover is <code>{V &rarr; W, V &rarr; X, Y &rarr; V, Y &rarr; Z}</code>, which is option A.</p>
+  </details>
+
+  <h3>Question 22</h3>
+  <p><strong>GATE CSE 2014, Set 1, Question 30.</strong> Given the following two statements:</p>
+  <p><strong>S1:</strong> Every table with two single-valued attributes is in 1NF, 2NF, 3NF and BCNF.</p>
+  <p><strong>S2:</strong> <code>AB &rarr; C, D &rarr; E, E &rarr; C</code> is a minimal cover for the set of functional dependencies <code>AB &rarr; C, D &rarr; E, AB &rarr; E, E &rarr; C</code>.</p>
+  <p>Which one of the following is correct?</p>
+  <ol type="A">
+    <li>S1 is TRUE and S2 is FALSE</li>
+    <li>Both S1 and S2 are TRUE</li>
+    <li>S1 is FALSE and S2 is TRUE</li>
+    <li>Both S1 and S2 are FALSE</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A: S1 is TRUE and S2 is FALSE.</strong></p>
+    <p><strong>S1:</strong> A table with two attributes has only one possible non-trivial dependency direction on each side, and whichever attribute appears on the left of a non-trivial FD is automatically a superkey because the relation has only two attributes. Also, single-valued attributes mean the cells are atomic, so 1NF holds. So S1 is true.</p>
+    <p><strong>S2:</strong> The proposed set <code>Fm = {AB &rarr; C, D &rarr; E, E &rarr; C}</code> is missing the dependency <code>AB &rarr; E</code> from the original set. To be a valid cover, <code>Fm</code> must be able to derive <code>AB &rarr; E</code>. Compute <code>AB+</code> using only <code>Fm</code>:</p>
+    <pre>AB+ = {A, B} -> {A, B, C} using AB -> C
+    cannot use D -> E (D missing)
+    cannot use E -> C (E missing)
+    so AB+ = {A, B, C}, missing E</pre>
+    <p>Since <code>AB &rarr; E</code> cannot be derived, <code>Fm</code> is not equivalent to the original set. So S2 is false.</p>
+  </details>
+
+  <h3>Question 23</h3>
+  <p><strong>GATE IT 2005, Question 70.</strong> In a schema with attributes <code>A, B, C, D</code> and <code>E</code>, the following functional dependencies are given: <code>A &rarr; B</code>, <code>A &rarr; C</code>, <code>CD &rarr; E</code>, <code>B &rarr; D</code>, <code>E &rarr; A</code>. Which of the following functional dependencies is NOT implied by the above set?</p>
+  <ol type="A">
+    <li><code>CD &rarr; AC</code></li>
+    <li><code>BD &rarr; CD</code></li>
+    <li><code>BC &rarr; CD</code></li>
+    <li><code>AC &rarr; BC</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is B: <code>BD &rarr; CD</code> is the one NOT implied.</strong></p>
+    <p>Compute the closure of the left-hand side of each option using the full FD set:</p>
+    <pre>CD+ = {C, D}
+    -> {C, D, E}       using CD -> E
+    -> {C, D, E, A}    using E -> A
+    -> {C, D, E, A, B} using A -> B
+    contains A and C   => option A is implied
+
+BD+ = {B, D}
+    B -> D adds nothing new
+    no other rule fires (we need A, C or E)
+    BD+ = {B, D}, missing C   => option B is NOT implied
+
+BC+ = {B, C}
+    -> {B, C, D}       using B -> D
+    -> {B, C, D, E}    using CD -> E
+    -> {B, C, D, E, A} using E -> A
+    contains C and D   => option C is implied
+
+AC+ = {A, C}
+    -> {A, C, B}       using A -> B
+    -> {A, C, B, D}    using B -> D
+    -> {A, C, B, D, E} using CD -> E
+    contains B and C   => option D is implied</pre>
+    <p>So the only dependency that cannot be derived is <code>BD &rarr; CD</code>.</p>
+  </details>
+
+  <h3>Question 24</h3>
+  <p><strong>GATE CSE 2021, Set 2, Question 40.</strong> Suppose the following functional dependencies hold on a relation <code>U</code> with attributes <code>P, Q, R, S, T</code>: <code>P &rarr; QR</code> and <code>RS &rarr; T</code>. Which of the following functional dependencies can be inferred from the above functional dependencies? (Multiple select)</p>
+  <ol type="A">
+    <li><code>PS &rarr; T</code></li>
+    <li><code>R &rarr; T</code></li>
+    <li><code>P &rarr; R</code></li>
+    <li><code>PS &rarr; Q</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct options are A, C and D.</strong></p>
+    <p>First compute <code>PS+</code>:</p>
+    <pre>PS+ = {P, S}
+    -> {P, S, Q, R}    using P -> QR
+    -> {P, S, Q, R, T} using RS -> T</pre>
+    <p>Now check each option:</p>
+    <ul>
+      <li><strong>A: <code>PS &rarr; T</code></strong> - <code>T &isin; PS+</code>. Holds.</li>
+      <li><strong>B: <code>R &rarr; T</code></strong> - <code>R+ = {R}</code>; <code>RS &rarr; T</code> needs <code>S</code>, which is not present. Fails.</li>
+      <li><strong>C: <code>P &rarr; R</code></strong> - From <code>P &rarr; QR</code>, by decomposition <code>P &rarr; R</code>. Holds.</li>
+      <li><strong>D: <code>PS &rarr; Q</code></strong> - From <code>P &rarr; Q</code>, augment with <code>S</code> to get <code>PS &rarr; QS</code>, so <code>PS &rarr; Q</code>. Holds.</li>
+    </ul>
+    <p>So A, C and D are inferred.</p>
+  </details>
+
+  <h3>Question 25</h3>
+  <p><strong>GATE DS&amp;AI 2024, Question 36.</strong> Given the relational schema <code>R = (U, V, W, X, Y, Z)</code> and the set of functional dependencies <code>{U &rarr; V, U &rarr; W, WX &rarr; Y, WX &rarr; Z, V &rarr; X}</code>. Which of the following functional dependencies can be derived from the above set? (Multiple select)</p>
+  <ol type="A">
+    <li><code>VW &rarr; YZ</code></li>
+    <li><code>WX &rarr; YZ</code></li>
+    <li><code>VW &rarr; U</code></li>
+    <li><code>VW &rarr; Y</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct options are A, B and D.</strong></p>
+    <pre>WX+ = {W, X} -> {W, X, Y} (WX->Y) -> {W, X, Y, Z} (WX->Z)
+    contains Y and Z   => option B holds
+
+VW+ = {V, W} -> {V, W, X} (V->X) -> {V, W, X, Y} (WX->Y)
+    -> {V, W, X, Y, Z} (WX->Z)
+    contains Y, Z, and Y alone   => options A and D hold
+    does NOT contain U           => option C fails</pre>
+    <p>So <code>VW &rarr; YZ</code>, <code>WX &rarr; YZ</code> and <code>VW &rarr; Y</code> can be derived, while <code>VW &rarr; U</code> cannot.</p>
+  </details>
+
+  <h3>Question 26</h3>
+  <p><strong>GATE CSE 2024, Set 1, Question 34.</strong> The symbol <code>&rarr;</code> indicates functional dependency in the context of a relational database. Which of the following options is/are TRUE? (Multiple select)</p>
+  <ol type="A">
+    <li><code>(X, Y) &rarr; (Z, W)</code> implies <code>X &rarr; (Z, W)</code></li>
+    <li><code>(X, Y) &rarr; (Z, W)</code> implies <code>(X, Y) &rarr; Z</code></li>
+    <li><code>((X, Y) &rarr; Z and W &rarr; Y)</code> implies <code>(X, W) &rarr; Z</code></li>
+    <li><code>(X &rarr; Y and Y &rarr; Z)</code> implies <code>X &rarr; Z</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct options are B, C and D.</strong></p>
+    <ul>
+      <li><strong>A is false.</strong> You cannot remove <code>Y</code> from the left-hand side. <code>(X, Y) &rarr; (Z, W)</code> does not imply <code>X &rarr; (Z, W)</code>; that would be an invalid weakening of the left side.</li>
+      <li><strong>B is true.</strong> By the decomposition rule, <code>(X, Y) &rarr; (Z, W)</code> implies <code>(X, Y) &rarr; Z</code>.</li>
+      <li><strong>C is true.</strong> From <code>W &rarr; Y</code>, augment with <code>X</code> to get <code>XW &rarr; XY</code>. Combine with <code>XY &rarr; Z</code> via transitivity to get <code>XW &rarr; Z</code>. This is pseudotransitivity.</li>
+      <li><strong>D is true.</strong> This is plain transitivity: <code>X &rarr; Y</code> and <code>Y &rarr; Z</code> give <code>X &rarr; Z</code>.</li>
+    </ul>
+  </details>
+</section>
+
+<section>
+  <h2>6. Counting and Conceptual Questions</h2>
+
+  <h3>Question 27</h3>
+  <p><strong>GATE CSE 2024, Set 2, Question 46.</strong> A functional dependency <code>F: X &rarr; Y</code> is termed a <em>useful</em> functional dependency if and only if it satisfies all three conditions: <code>X</code> is not empty, <code>Y</code> is not empty, and <code>X &cap; Y</code> is empty. For a relation <code>R</code> with 4 attributes, the total number of possible useful functional dependencies is ______</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The answer is 50.</strong></p>
+    <p>Count by the size of <code>X</code>. Once <code>X</code> is chosen, <code>Y</code> must be a non-empty subset of the remaining attributes.</p>
+    <table class="tt">
+      <tr><th>Size of X</th><th>Ways to choose X</th><th>Remaining attributes</th><th>Non-empty Y choices</th><th>Count</th></tr>
+      <tr><td>1</td><td><code>C(4,1) = 4</code></td><td>3</td><td><code>2<sup>3</sup> - 1 = 7</code></td><td>28</td></tr>
+      <tr><td>2</td><td><code>C(4,2) = 6</code></td><td>2</td><td><code>2<sup>2</sup> - 1 = 3</code></td><td>18</td></tr>
+      <tr><td>3</td><td><code>C(4,3) = 4</code></td><td>1</td><td><code>2<sup>1</sup> - 1 = 1</code></td><td>4</td></tr>
+      <tr><td>4</td><td><code>C(4,4) = 1</code></td><td>0</td><td>0 (Y must be empty)</td><td>0</td></tr>
+    </table>
+    <p>Total = <code>28 + 18 + 4 = 50</code>.</p>
+    <p>Equivalently, each attribute can go into <code>X</code>, into <code>Y</code>, or into neither: <code>3<sup>4</sup> = 81</code>. Subtract cases where <code>X</code> is empty (<code>2<sup>4</sup> = 16</code>) or <code>Y</code> is empty (<code>2<sup>4</sup> = 16</code>), then add back the one case where both are empty: <code>81 - 16 - 16 + 1 = 50</code>.</p>
+  </details>
+
+  <h3>Question 28</h3>
+  <p><strong>GATE CSE 2024, Set 1, Question 12.</strong> Which of the following statements about a relation <code>R</code> in first normal form (1NF) is/are TRUE? (Multiple select)</p>
+  <ol type="A">
+    <li><code>R</code> can have a multi-attribute key</li>
+    <li><code>R</code> cannot have a foreign key</li>
+    <li><code>R</code> cannot have a composite attribute</li>
+    <li><code>R</code> cannot have more than one candidate key</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct options are A and C.</strong></p>
+    <ul>
+      <li><strong>A is true.</strong> A multi-attribute key is just a key made of two or more columns. 1NF says nothing about key size.</li>
+      <li><strong>B is false.</strong> A 1NF table can absolutely have foreign keys.</li>
+      <li><strong>C is true.</strong> A composite attribute is a value with internal structure inside one cell. 1NF forbids composite attributes because every cell must be atomic.</li>
+      <li><strong>D is false.</strong> A relation can have any number of candidate keys. It can only have one primary key, but that is a different thing.</li>
+    </ul>
+  </details>
+
+  <h3>Question 29</h3>
+  <p><strong>GATE CSE 2007, Question 62.</strong> Which one of the following statements is FALSE?</p>
+  <ol type="A">
+    <li>Any relation with two attributes is in BCNF</li>
+    <li>A relation in which every key has only one attribute is in 2NF</li>
+    <li>A prime attribute can be transitively dependent on a key in a 3NF relation</li>
+    <li>A prime attribute can be transitively dependent on a key in a BCNF relation</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is D.</strong></p>
+    <ul>
+      <li><strong>A is true.</strong> With two attributes, any non-trivial FD has a single-attribute left side, which is automatically a superkey.</li>
+      <li><strong>B is true.</strong> A single-attribute key has no non-empty proper subsets, so partial dependencies cannot exist. Hence 2NF holds.</li>
+      <li><strong>C is true.</strong> In 3NF, a chain <code>K &rarr; X &rarr; P</code> is allowed if <code>P</code> is a prime attribute, even though <code>X</code> is not a superkey.</li>
+      <li><strong>D is false.</strong> In BCNF, every FD's left side must be a superkey. So if <code>K &rarr; X &rarr; P</code> held with <code>X</code> not a superkey, BCNF would be violated. A transitive dependency on any attribute (prime or non-prime) cannot exist in BCNF.</li>
+    </ul>
+  </details>
+
+  <h3>Question 30</h3>
+  <p><strong>GATE CSE 2012, Question 2.</strong> Which of the following is TRUE?</p>
+  <ol type="A">
+    <li>Every relation in 3NF is also in BCNF</li>
+    <li>A relation <code>R</code> is in 3NF if every non-prime attribute of <code>R</code> is fully functionally dependent on every key of <code>R</code></li>
+    <li>Every relation in BCNF is also in 3NF</li>
+    <li>No relation can be in both BCNF and 3NF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is C.</strong></p>
+    <ul>
+      <li><strong>A is false.</strong> BCNF is stricter than 3NF; there are 3NF relations that are not in BCNF.</li>
+      <li><strong>B is false.</strong> That statement describes 2NF (no partial dependencies), not 3NF. 3NF also forbids transitive dependencies on non-prime attributes.</li>
+      <li><strong>C is true.</strong> Every BCNF relation satisfies the 3NF condition, because "X is a superkey" implies "X is a superkey or Y is prime".</li>
+      <li><strong>D is false.</strong> Every BCNF relation is automatically in 3NF.</li>
+    </ul>
+  </details>
+
+  <h3>Question 31</h3>
+  <p><strong>GATE CSE 2020, Question 36.</strong> Consider a relational table <code>R</code> that is in 3NF, but not in BCNF. Which one of the following statements is TRUE?</p>
+  <ol type="A">
+    <li><code>R</code> has a nontrivial functional dependency <code>X &rarr; A</code>, where <code>X</code> is not a superkey and <code>A</code> is a prime attribute</li>
+    <li><code>R</code> has a nontrivial functional dependency <code>X &rarr; A</code>, where <code>X</code> is not a superkey and <code>A</code> is a non-prime attribute and <code>X</code> is not a proper subset of any key</li>
+    <li><code>R</code> has a nontrivial functional dependency <code>X &rarr; A</code>, where <code>X</code> is not a superkey and <code>A</code> is a non-prime attribute and <code>X</code> is a proper subset of some key</li>
+    <li>A cell in <code>R</code> holds a set instead of an atomic value</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A.</strong></p>
+    <p>Failing BCNF means there is a nontrivial FD <code>X &rarr; A</code> where <code>X</code> is not a superkey. Staying in 3NF means that same FD must be forgiven by the 3NF exception: <code>A</code> must be a prime attribute. That is exactly option A.</p>
+    <p>Option B describes a transitive dependency on a non-prime attribute, which would violate 3NF. Option C describes a partial dependency, which would violate 2NF. Option D describes a 1NF violation. So only A fits "in 3NF but not in BCNF".</p>
+  </details>
+
+  <h3>Question 32</h3>
+  <p><strong>GATE CSE 1990, Question 2-iv.</strong> Match the pairs:</p>
+  <table class="tt">
+    <tr><th>(a)</th><td>Secondary index</td><th>(p)</th><td>Function dependency</td></tr>
+    <tr><th>(b)</th><td>Non-procedural query language</td><th>(q)</th><td>B-tree</td></tr>
+    <tr><th>(c)</th><td>Closure of a set of attributes</td><th>(r)</th><td>Domain calculus</td></tr>
+    <tr><th>(d)</th><td>Natural join</td><th>(s)</th><td>Relational algebraic operations</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The matches are: (a)–(q), (b)–(r), (c)–(p), (d)–(s).</strong></p>
+    <ul>
+      <li><strong>Secondary index - B-tree:</strong> databases implement secondary indexes using B-trees or B+ trees for fast search.</li>
+      <li><strong>Non-procedural query language - Domain calculus:</strong> domain relational calculus says what to retrieve, not how, unlike relational algebra which is procedural.</li>
+      <li><strong>Closure of a set of attributes - Function dependency:</strong> attribute closure is computed from the functional dependencies.</li>
+      <li><strong>Natural join - Relational algebraic operations:</strong> natural join is a core relational algebra operator.</li>
+    </ul>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>FD intuition:</strong> same left side forces same right side; different left sides can map to the same right side.</li>
+    <li><strong>Armstrong's axioms:</strong> reflexivity, augmentation, transitivity. The union rule is derived from augmentation and transitivity.</li>
+    <li><strong>Instance trap:</strong> a single table instance can disprove an FD, never prove one. From an instance you can only conclude negative statements.</li>
+    <li><strong>Candidate key trick:</strong> attributes never on any RHS must be in every candidate key. Compute closures, expand, then discard non-minimal superkeys.</li>
+    <li><strong>Superkey count:</strong> if there is a unique candidate key of size <code>k</code> in a relation with <code>N</code> attributes, the number of superkeys is <code>2<sup>N-k</sup></code>.</li>
+    <li><strong>Highest normal form:</strong> test BCNF, then 3NF, then 2NF, then 1NF. First one that passes is the answer.</li>
+    <li><strong>BCNF check:</strong> every FD's left side must be a superkey.</li>
+    <li><strong>3NF check:</strong> every FD's left side is a superkey OR its right side is prime.</li>
+    <li><strong>2NF check:</strong> no proper subset of a candidate key determines a non-prime attribute. Must check closures of proper subsets, not just written FDs.</li>
+    <li><strong>Trivial FD:</strong> <code>Y &sube; X</code>.</li>
+    <li><strong>Minimal cover:</strong> split RHS, remove extraneous LHS, remove redundant FDs. Must remain equivalent to the original set.</li>
+    <li><strong>Useful FD count on 4 attributes:</strong> <code>50</code> (<code>28 + 18 + 4</code>).</li>
+    <li><strong>BCNF vs 3NF:</strong> 3NF allows a prime right side as an exception; BCNF does not. A relation in 3NF but not BCNF must have at least two overlapping candidate keys.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) For <code>R(A, B, C, D)</code> with <code>F = {A &rarr; B, B &rarr; C, C &rarr; D}</code>, find the candidate key and the highest normal form.<br>
+     (b) For <code>R(A, B, C, D, E)</code> with <code>F = {AB &rarr; C, CD &rarr; A, E &rarr; D}</code>, find all candidate keys and the highest normal form.<br>
+     (c) A relation has a unique candidate key of size 3 among 6 attributes. How many superkeys does it have?<br>
+     (d) Explain why a single table instance can disprove but never prove a functional dependency.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) R(A,B,C,D), F = { A -> B, B -> C, C -> D }
+    RHS = B, C, D. A never appears on RHS, so A is in every CK.
+    A+ = {A} -> {A, B} (A->B) -> {A, B, C} (B->C) -> {A, B, C, D} (C->D)
+    CK = { A }, Prime = { A }, Non-prime = { B, C, D }
+    Check 3NF: B -> C has B not superkey and C non-prime
+    => NOT in 3NF, also B->C violates 2NF? Wait: proper subset of CK {A} is none,
+    so 2NF holds! Check 2NF: CK has one attribute, no proper subsets => 2NF holds.
+    So highest normal form = 2NF (not 3NF).
+
+(b) R(A,B,C,D,E), F = { AB -> C, CD -> A, E -> D }
+    RHS = C, A, D. B and E never appear on RHS, so B and E in every CK.
+    BE+ = {B, E} -> {B, E, D} (E->D) -> not all
+    ABE+ = {A, B, E} -> {A, B, E, D} -> {A, B, E, D, C} (AB->C)     CK
+    BCE+ = {B, C, E} -> {B, C, E, D} -> {B, C, E, D, A} (CD->A)     CK
+    CK = { ABE, BCE }
+    Prime = { A, B, C, E }, Non-prime = { D }
+    Check 3NF: E -> D has E not superkey and D non-prime => violates 3NF
+    Check 2NF: proper subsets of ABE include BE, AE, AB; E alone is proper subset of BCE too.
+    E+ = {E, D} contains D non-prime => violation of 2NF
+    => NOT in 2NF. Highest normal form = 1NF.
+
+(c) N = 6, k = 3, unique CK. Superkeys = 2^(6-3) = 2^3 = 8.
+
+(d) An instance is a finite snapshot. If two rows share the same LHS but have
+    different RHS values, that is a concrete counterexample proving the FD does
+    not hold in the schema. But if no counterexample appears, someone could
+    insert a violating row later, so the instance does not prove the FD holds
+    permanently. Hence instances can only disprove, never prove.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "GATE 1987: relation r(X, Y) satisfies X -> Y. Can tuples (1, 2) and (2, 2) both be in r?",
+      options: ["Yes, because the X values are different", "No, because Y is the same", "No, because X -> Y forbids duplicate Y"], answer: 1 },
+    { q: "Which of these is NOT one of Armstrong's three axioms?",
+      options: ["Union rule", "Reflexivity", "Augmentation"], answer: 1 },
+    { q: "GATE 1998: {x -> y, x -> z} implies x -> yz. Which rule is this?",
+      options: ["Union rule (derived using augmentation and transitivity)", "Reflexivity", "Decomposition"], answer: 1 },
+    { q: "GATE 2000: For the instance with rows (1,4,2), (1,5,3), (1,6,3), (3,2,2), which pair of FDs holds?",
+      options: ["YZ -> X and Y -> Z", "XY -> Z and Z -> Y", "XZ -> Y and Y -> X"], answer: 1 },
+    { q: "GATE 2002: From the instance with rows (1,1,1), (1,1,0), (2,3,2), (2,3,2), what can we conclude?",
+      options: ["B does not functionally determine C", "A functionally determines B", "B functionally determines C"], answer: 1 },
+    { q: "GATE 1999: R(A,B,C,D,E,F) with C -> F, E -> A, EC -> D, A -> B. What is a key?",
+      options: ["EC", "CD", "AE"], answer: 1 },
+    { q: "GATE 2005: R(A,B,C,D,E,H) with A -> B, BC -> D, E -> C, D -> A. What are the candidate keys?",
+      options: ["AEH, BEH, DEH", "AE, BE, DE", "AEH, BEH, BCH"], answer: 1 },
+    { q: "GATE IT 2006: R(V,W,X,Y,Z) with VY -> W, WX -> Z, ZY -> V. What is a candidate key?",
+      options: ["VXY", "VXZ", "VWXY"], answer: 1 },
+    { q: "GATE 2014 Set 1: R(E,F,G,H,I,J,K,L,M,N) with EF -> G, F -> IJ, EH -> KL, K -> M, L -> N. What is the key?",
+      options: ["{E, F, H}", "{E, F}", "{E}"], answer: 1 },
+    { q: "GATE 2016 Set 1: Schema V,W,X,Y,Z with primary key VY. Which is NOT a superkey?",
+      options: ["VWXZ", "VXYZ", "VWXY"], answer: 1 },
+    { q: "GATE 2022: R(A,B,C,D,E) with AB -> C, BC -> D, C -> E. How many superkeys?",
+      options: ["8", "4", "16"], answer: 1 },
+    { q: "GATE 2013 Q54: R(ABCDEFGH) with F = {CH -> G, A -> BC, B -> CFH, E -> A, F -> EG}. How many candidate keys?",
+      options: ["4", "3", "5"], answer: 1 },
+    { q: "GATE 1995: R(A,B,C) with AB -> C and C -> A. What are the minimal keys?",
+      options: ["AB and CB", "AB only", "A and C"], answer: 1 },
+    { q: "GATE 1995: R(A,B,C) with AB -> C and C -> A. What is the highest normal form?",
+      options: ["3NF but not BCNF", "BCNF", "2NF but not 3NF"], answer: 1 },
+    { q: "GATE 1997: R(a,b,c,d) with atomic values, a -> c and b -> d. What is the highest normal form?",
+      options: ["1NF but not 2NF", "2NF but not 3NF", "3NF"], answer: 1 },
+    { q: "GATE 2004: StudentPerformance(name, courseNo, rollNo, grade) with name -> rollNo, rollNo -> name, (name,courseNo) -> grade, (rollNo,courseNo) -> grade. Highest normal form?",
+      options: ["3NF", "BCNF", "2NF"], answer: 1 },
+    { q: "GATE IT 2005 Q22: F1 -> F3, F2 -> F4, (F1,F2) -> F5. Highest normal form?",
+      options: ["1NF", "2NF", "3NF"], answer: 1 },
+    { q: "GATE 2008: R(A,B,C,D,E,P,G) with AB -> CD, DE -> P, C -> E, P -> C, B -> G. Highest normal form?",
+      options: ["Not in 2NF", "3NF but not BCNF", "BCNF"], answer: 1 },
+    { q: "GATE 2013 Q55: Same relation as Q54. Highest normal form?",
+      options: ["1NF but not 2NF", "2NF but not 3NF", "3NF but not BCNF"], answer: 1 },
+    { q: "GATE 2015 Set 3: Which of these is a trivial functional dependency?",
+      options: ["{P, S} -> {S}", "{P, R} -> {S, T}", "{P, R} -> {R, T}"], answer: 1 },
+    { q: "GATE 2006: FDs AB -> CD, AF -> D, DE -> F, C -> G, F -> E, G -> A. Which closure is FALSE?",
+      options: ["{AF}+ = {ACDEFG}", "{CF}+ = {ACDEFG}", "{BG}+ = {ABCDG}"], answer: 1 },
+    { q: "GATE 2017: FDs V -> W, VW -> X, Y -> VX, Y -> Z. What is the minimal cover?",
+      options: ["V -> W, V -> X, Y -> V, Y -> Z", "V -> W, W -> X, Y -> V, Y -> Z", "V -> W, V -> X, Y -> V, Y -> X, Y -> Z"], answer: 1 },
+    { q: "GATE 2014 Set 1 Q30: S1: every two-attribute table is in BCNF. S2: AB->C, D->E, E->C is a minimal cover for AB->C, D->E, AB->E, E->C. Which is correct?",
+      options: ["S1 TRUE, S2 FALSE", "Both TRUE", "Both FALSE"], answer: 1 },
+    { q: "GATE IT 2005 Q70: FDs A->B, A->C, CD->E, B->D, E->A. Which FD is NOT implied?",
+      options: ["BD -> CD", "CD -> AC", "BC -> CD"], answer: 1 },
+    { q: "GATE 2021 Set 2: FDs P -> QR, RS -> T. Which FDs can be inferred?",
+      options: ["PS -> T, P -> R, PS -> Q", "R -> T only", "PS -> T only"], answer: 1 },
+    { q: "GATE DS&AI 2024: FDs U -> V, U -> W, WX -> Y, WX -> Z, V -> X. Which can be derived?",
+      options: ["VW -> YZ, WX -> YZ, VW -> Y", "VW -> U only", "WX -> YZ only"], answer: 1 },
+    { q: "GATE 2024 Set 1 Q34: Which FD implications are true?",
+      options: ["(X,Y)->(Z,W) implies (X,Y)->Z; (X,Y)->Z and W->Y imply (X,W)->Z; X->Y and Y->Z imply X->Z", "(X,Y)->(Z,W) implies X->(Z,W)", "Only X->Y and Y->Z imply X->Z"], answer: 1 },
+    { q: "GATE 2024 Set 2 Q46: Number of useful functional dependencies for a relation with 4 attributes (X non-empty, Y non-empty, X intersect Y empty)?",
+      options: ["50", "45", "64"], answer: 1 },
+    { q: "GATE 2024 Set 1 Q12: Which statements about a 1NF relation are TRUE?",
+      options: ["It can have a multi-attribute key, and it cannot have a composite attribute", "It cannot have a foreign key", "It cannot have more than one candidate key"], answer: 1 },
+    { q: "GATE 2007 Q62: Which statement is FALSE?",
+      options: ["A prime attribute can be transitively dependent on a key in a BCNF relation", "Any relation with two attributes is in BCNF", "Every single-attribute key relation is in 2NF"], answer: 1 },
+    { q: "GATE 2012 Q2: Which statement is TRUE?",
+      options: ["Every relation in BCNF is also in 3NF", "Every relation in 3NF is also in BCNF", "No relation can be in both BCNF and 3NF"], answer: 1 },
+    { q: "GATE 2020 Q36: A relation is in 3NF but not BCNF. Which must be true?",
+      options: ["It has a nontrivial FD X -> A where X is not a superkey and A is prime", "It has a partial dependency on a key", "A cell holds a set instead of an atomic value"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
