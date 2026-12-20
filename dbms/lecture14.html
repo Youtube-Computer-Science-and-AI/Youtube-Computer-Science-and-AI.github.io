@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 14 Decomposition, Lossless Joins, FD Projection and the Chase Test</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 14: Decomposition, Lossless Joins, FD Projection, and the Chase Test</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>So far we have learned how to check whether a single table is in 1NF, 2NF, 3NF or BCNF. When a table fails one of those forms, the fix is always the same: split it into smaller tables. That splitting process is called <strong>decomposition</strong>.</p>
+  <p>But splitting a table carelessly can create new problems. Two smaller tables might not preserve all the original business rules, or joining them back together might manufacture fake rows that never existed. This lecture is about those two dangers and the tools we use to avoid them.</p>
+  <ul>
+    <li><strong>Decomposition and attribute preservation</strong> - what it means to split a relation properly</li>
+    <li><strong>Natural join</strong> - how two tables glue back together, including multi-column joins and cross products</li>
+    <li><strong>Lossless vs. lossy decomposition</strong> - why a "lossy" split actually adds extra spurious rows</li>
+    <li><strong>The binary lossless-join shortcut</strong> - a fast superkey test for splitting into two tables</li>
+    <li><strong>Projecting functional dependencies</strong> - finding which rules still hold inside a smaller table</li>
+    <li><strong>Dependency preservation</strong> - checking whether the local FDs of the smaller tables can still prove every original FD</li>
+    <li><strong>The Tableau Chase Test</strong> - the step-by-step matrix method for testing non-binary decompositions (3 or more tables)</li>
+  </ul>
+  <p>Everything in this lecture is practical and mechanical. We will build tables, fill matrices cell by cell, and track every step.</p>
+</section>
+
+<section>
+  <h2>1. Decomposition of a Relation</h2>
+  <p>A <strong>decomposition</strong> of a relation <code>R</code> means replacing <code>R</code> with two or more smaller relations <code>R<sub>1</sub>, R<sub>2</sub>, ..., R<sub>k</sub></code> such that each smaller relation contains a subset of the attributes of <code>R</code>, and together they contain every attribute of <code>R</code>.</p>
+  <p>The first rule of any valid decomposition is <strong>attribute preservation</strong>:</p>
+  <pre>attr(R) = attr(R₁) ∪ attr(R₂) ∪ ... ∪ attr(Rₖ)</pre>
+  <p>In plain English: you are not allowed to drop any column when you split a table. If you union the column headers of all the smaller tables, you must get back the exact column set of the original table.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 180" role="img" aria-label="Decomposition tree: R(a,b,c,d,e) splits into R1(a,b), R2(a,c,d), and R3(b,d,e)" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">A valid decomposition preserves every attribute</text>
+
+      <rect x="340" y="45" width="220" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="14" font-family="monospace" fill="#000">R(a, b, c, d, e)</text>
+
+      <line x1="450" y1="91" x2="450" y2="110" stroke="#000" stroke-width="2"/>
+      <line x1="160" y1="110" x2="740" y2="110" stroke="#000" stroke-width="2"/>
+      <line x1="160" y1="110" x2="160" y2="130" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="450" y1="110" x2="450" y2="130" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="740" y1="110" x2="740" y2="130" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="85" y="135" width="150" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="160" y="158" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₁(a, b)</text>
+
+      <rect x="370" y="135" width="160" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="158" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₂(a, c, d)</text>
+
+      <rect x="660" y="135" width="160" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="740" y="158" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₃(b, d, e)</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - Splitting <code>R(a,b,c,d,e)</code> into three smaller relations. The union of <code>{a,b}</code>, <code>{a,c,d}</code> and <code>{b,d,e}</code> is <code>{a,b,c,d,e}</code>, so every attribute is preserved.</figcaption>
+  </figure>
+
+  <h3>Question 1</h3>
+  <p>Is the decomposition <code>R(a, b, c, d, e)</code> → <code>R<sub>1</sub>(a, b)</code>, <code>R<sub>2</sub>(a, c, d)</code>, <code>R<sub>3</sub>(b, d, e)</code> valid with respect to attribute preservation?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Take the union of all attributes in the three smaller relations:</p>
+    <pre>attr(R₁) ∪ attr(R₂) ∪ attr(R₃)
+= {a, b} ∪ {a, c, d} ∪ {b, d, e}
+= {a, b, c, d, e}
+= attr(R)</pre>
+    <p>Every attribute of <code>R</code> appears in at least one smaller relation, and no new attributes have been invented. So the decomposition is valid with respect to attribute preservation.</p>
+  </details>
+</section>
+
+<section>
+  <h2>2. Natural Join - Gluing Tables Back Together</h2>
+  <p>The <strong>natural join</strong> (written <code>⋈</code>) is a binary operation on two relations <code>r</code> and <code>s</code>. It combines tuples of <code>r</code> and <code>s</code> that are <strong>equal on their common attribute names</strong>.</p>
+  <p>Here is how it works step by step:</p>
+  <ol>
+    <li>Find every column name that appears in both tables. Those are the common attributes.</li>
+    <li>Pair a row from <code>r</code> with a row from <code>s</code> only if they agree on all common attributes.</li>
+    <li>Keep only one copy of each common attribute in the result.</li>
+  </ol>
+
+  <h3>Question 2</h3>
+  <p>Compute the natural join <code>r<sub>1</sub> ⋈ r<sub>2</sub></code> for the following two tables.</p>
+
+  <table class="tt">
+    <tr><th colspan="2">r₁</th></tr>
+    <tr><th>Employee</th><th>Department</th></tr>
+    <tr><td>Smith</td><td>sales</td></tr>
+    <tr><td>Black</td><td>production</td></tr>
+    <tr><td>White</td><td>production</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="2">r₂</th></tr>
+    <tr><th>Department</th><th>Head</th></tr>
+    <tr><td>production</td><td>Mori</td></tr>
+    <tr><td>sales</td><td>Brown</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The common attribute is <code>Department</code>. Match each row of <code>r<sub>1</sub></code> with the row of <code>r<sub>2</sub></code> that has the same department:</p>
+    <ul>
+      <li><code>(Smith, sales)</code> matches <code>(sales, Brown)</code> → <code>(Smith, sales, Brown)</code></li>
+      <li><code>(Black, production)</code> matches <code>(production, Mori)</code> → <code>(Black, production, Mori)</code></li>
+      <li><code>(White, production)</code> matches <code>(production, Mori)</code> → <code>(White, production, Mori)</code></li>
+    </ul>
+    <table class="tt">
+      <tr><th colspan="3">r₁ ⋈ r₂</th></tr>
+      <tr><th>Employee</th><th>Department</th><th>Head</th></tr>
+      <tr><td>Smith</td><td>sales</td><td>Brown</td></tr>
+      <tr><td>Black</td><td>production</td><td>Mori</td></tr>
+      <tr><td>White</td><td>production</td><td>Mori</td></tr>
+    </table>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>Compute the natural join <code>S ⋈ T</code> for the two tables below.</p>
+
+  <table class="tt">
+    <tr><th colspan="4">S</th></tr>
+    <tr><th>Name</th><th>SSN</th><th>DOB</th><th>Grade</th></tr>
+    <tr><td>A</td><td>121</td><td>2367</td><td>2</td></tr>
+    <tr><td>A</td><td>132</td><td>3678</td><td>3</td></tr>
+    <tr><td>B</td><td>101</td><td>3498</td><td>4</td></tr>
+    <tr><td>C</td><td>106</td><td>2987</td><td>2</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="2">T</th></tr>
+    <tr><th>Grade</th><th>Salary</th></tr>
+    <tr><td>2</td><td>80</td></tr>
+    <tr><td>3</td><td>70</td></tr>
+    <tr><td>4</td><td>70</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The common attribute is <code>Grade</code>. Match each row of <code>S</code> with the row of <code>T</code> that has the same grade:</p>
+    <table class="tt">
+      <tr><th colspan="5">S ⋈ T</th></tr>
+      <tr><th>Name</th><th>SSN</th><th>DOB</th><th>Grade</th><th>Salary</th></tr>
+      <tr><td>A</td><td>121</td><td>2367</td><td>2</td><td>80</td></tr>
+      <tr><td>A</td><td>132</td><td>3678</td><td>3</td><td>70</td></tr>
+      <tr><td>B</td><td>101</td><td>3498</td><td>4</td><td>70</td></tr>
+      <tr><td>C</td><td>106</td><td>2987</td><td>2</td><td>80</td></tr>
+    </table>
+    <p>Rows 1 and 4 both have grade 2, so both receive salary 80. The other two rows have unique grades 3 and 4.</p>
+  </details>
+</section>
+
+<section>
+  <h2>3. Natural Join With Multiple Shared Columns or Zero Shared Columns</h2>
+  <p>There are two special cases of natural join that exam questions love.</p>
+  <ul>
+    <li><strong>Two or more shared columns:</strong> a pair of rows matches only when <em>every</em> shared column agrees. If two rows in <code>r</code> match two rows in <code>s</code> on all shared columns, they cross-multiply to <code>2 × 2 = 4</code> output rows.</li>
+    <li><strong>Zero shared columns:</strong> if <code>R<sub>1</sub> ∩ R<sub>2</sub> = ∅</code>, there is no matching condition, so the natural join degenerates into a <strong>Cartesian product</strong> <code>R<sub>1</sub> × R<sub>2</sub></code>. The number of output rows is <code>|r| × |s|</code>.</li>
+  </ul>
+
+  <h3>Question 4</h3>
+  <p>Compute <code>r ⋈ s</code> for the following two tables. How many rows are in the result?</p>
+
+  <table class="tt">
+    <tr><th colspan="4">r</th></tr>
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>α</td><td>1</td><td>α</td><td>a</td></tr>
+    <tr><td>β</td><td>2</td><td>γ</td><td>a</td></tr>
+    <tr><td>γ</td><td>4</td><td>β</td><td>b</td></tr>
+    <tr><td>α</td><td>1</td><td>γ</td><td>a</td></tr>
+    <tr><td>δ</td><td>2</td><td>β</td><td>b</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="3">s</th></tr>
+    <tr><th>B</th><th>D</th><th>E</th></tr>
+    <tr><td>1</td><td>a</td><td>α</td></tr>
+    <tr><td>3</td><td>a</td><td>β</td></tr>
+    <tr><td>1</td><td>a</td><td>γ</td></tr>
+    <tr><td>2</td><td>b</td><td>δ</td></tr>
+    <tr><td>3</td><td>b</td><td>ε</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The common attributes are <strong>B and D</strong>. A row of <code>r</code> matches a row of <code>s</code> only if <em>both</em> <code>B</code> and <code>D</code> agree.</p>
+    <ul>
+      <li>Row 1 of <code>r</code>: <code>(B, D) = (1, a)</code>. In <code>s</code>, two rows have <code>(1, a)</code>: <code>(1, a, α)</code> and <code>(1, a, γ)</code>. So row 1 produces 2 rows.</li>
+      <li>Row 2 of <code>r</code>: <code>(B, D) = (2, a)</code>. No row in <code>s</code> has <code>(2, a)</code>. Dropped.</li>
+      <li>Row 3 of <code>r</code>: <code>(B, D) = (4, b)</code>. No row in <code>s</code> has <code>(4, b)</code>. Dropped.</li>
+      <li>Row 4 of <code>r</code>: <code>(B, D) = (1, a)</code>. Matches both rows of <code>s</code> with <code>(1, a)</code>. Produces 2 rows.</li>
+      <li>Row 5 of <code>r</code>: <code>(B, D) = (2, b)</code>. Matches <code>(2, b, δ)</code> in <code>s</code>. Produces 1 row.</li>
+    </ul>
+    <p>Total output rows: <code>2 + 0 + 0 + 2 + 1 = 5</code>.</p>
+    <table class="tt">
+      <tr><th colspan="5">r ⋈ s</th></tr>
+      <tr><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>α</td><td>1</td><td>α</td><td>a</td><td>α</td></tr>
+      <tr><td>α</td><td>1</td><td>α</td><td>a</td><td>γ</td></tr>
+      <tr><td>α</td><td>1</td><td>γ</td><td>a</td><td>α</td></tr>
+      <tr><td>α</td><td>1</td><td>γ</td><td>a</td><td>γ</td></tr>
+      <tr><td>δ</td><td>2</td><td>β</td><td>b</td><td>δ</td></tr>
+    </table>
+  </details>
+
+  <h3>Question 5</h3>
+  <p>Compute <code>r ⋈ s</code> for the following two tables that share no common attribute.</p>
+
+  <table class="tt">
+    <tr><th colspan="2">r</th></tr>
+    <tr><th>A</th><th>B</th></tr>
+    <tr><td>α</td><td>1</td></tr>
+    <tr><td>β</td><td>2</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="3">s</th></tr>
+    <tr><th>C</th><th>D</th><th>E</th></tr>
+    <tr><td>α</td><td>10</td><td>a</td></tr>
+    <tr><td>β</td><td>10</td><td>a</td></tr>
+    <tr><td>β</td><td>20</td><td>b</td></tr>
+    <tr><td>γ</td><td>10</td><td>b</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The attribute sets <code>{A, B}</code> and <code>{C, D, E}</code> have empty intersection. So the natural join is a Cartesian product <code>r × s</code>. Every row of <code>r</code> pairs with every row of <code>s</code>:</p>
+    <pre>#Tuples = |r| × |s| = 2 × 4 = 8</pre>
+    <table class="tt">
+      <tr><th colspan="5">r × s</th></tr>
+      <tr><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>α</td><td>1</td><td>α</td><td>10</td><td>a</td></tr>
+      <tr><td>α</td><td>1</td><td>β</td><td>10</td><td>a</td></tr>
+      <tr><td>α</td><td>1</td><td>β</td><td>20</td><td>b</td></tr>
+      <tr><td>α</td><td>1</td><td>γ</td><td>10</td><td>b</td></tr>
+      <tr><td>β</td><td>2</td><td>α</td><td>10</td><td>a</td></tr>
+      <tr><td>β</td><td>2</td><td>β</td><td>10</td><td>a</td></tr>
+      <tr><td>β</td><td>2</td><td>β</td><td>20</td><td>b</td></tr>
+      <tr><td>β</td><td>2</td><td>γ</td><td>10</td><td>b</td></tr>
+    </table>
+  </details>
+</section>
+
+<section>
+  <h2>4. Lossless vs. Lossy Decomposition</h2>
+  <p>When we split a relation <code>R</code> into <code>R<sub>1</sub>, R<sub>2</sub>, ..., R<sub>k</sub></code> and later join the pieces back together, there are only two possibilities:</p>
+  <ul>
+    <li><strong>Lossless decomposition:</strong> <code>R = R<sub>1</sub> ⋈ R<sub>2</sub> ⋈ ... ⋈ R<sub>k</sub></code>. Joining the pieces gives back the exact original relation - no extra rows, no missing rows.</li>
+    <li><strong>Lossy decomposition:</strong> <code>R ⊂ R<sub>1</sub> ⋈ R<sub>2</sub> ⋈ ... ⋈ R<sub>k</sub></code>. Joining the pieces produces all original rows <em>plus extra fake rows</em> called <strong>spurious tuples</strong>.</li>
+  </ul>
+  <p>Here is the counterintuitive part: a "lossy" decomposition does <strong>not</strong> lose tuples. Every original row survives the join. What you lose is information accuracy - because spurious tuples appear, you can no longer tell which rows were real and which ones are fake. That is why the condition is written <code>R ⊂ R<sub>1</sub> ⋈ R<sub>2</sub></code> rather than <code>R ⊃ ...</code>.</p>
+  <p>Also keep in mind: decomposition is a property of the <em>schema</em> (the table structure and FDs), not of a single table instance. Lossless or lossy is determined by the schema and dependencies, not by what happens to be in the table today.</p>
+
+  <h3>Question 6</h3>
+  <p>Let <code>R<sub>1</sub>, R<sub>2</sub>, ..., R<sub>n</sub></code> be a decomposition of schema <code>U</code>. Let <code>u(U)</code> be a relation instance, and let <code>r<sub>i</sub> = π<sub>R<sub>i</sub></sub>(u)</code>. Which of the following is true?</p>
+  <ol type="A">
+    <li><code>u ⊆ r<sub>1</sub> ⋈ r<sub>2</sub> ⋈ ... ⋈ r<sub>n</sub></code></li>
+    <li><code>u = r<sub>1</sub> ⋈ r<sub>2</sub> ⋈ ... ⋈ r<sub>n</sub></code></li>
+    <li><code>u ⊇ r<sub>1</sub> ⋈ r<sub>2</sub> ⋈ ... ⋈ r<sub>n</sub></code></li>
+    <li><code>u ≠ r<sub>1</sub> ⋈ r<sub>2</sub> ⋈ ... ⋈ r<sub>n</sub></code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A.</strong></p>
+    <p>For any valid decomposition (whether lossless or lossy), every original tuple of <code>u</code> survives projection and rejoining, so <code>u</code> is always a subset of the join result. Option A is the general statement that holds for every decomposition. Options B and D depend on whether the particular decomposition is lossless or lossy, and Option C is impossible because the join can only add rows, never remove original ones.</p>
+  </details>
+</section>
+
+<section>
+  <h2>5. Worked Examples - Lossless vs. Lossy With Real Tables</h2>
+
+  <h3>Question 7 - A lossless example</h3>
+  <p>The relation <code>R(A, B, C)</code> is shown below. It is decomposed into <code>R<sub>1</sub>(A, C)</code> and <code>R<sub>2</sub>(B, C)</code>. Is the decomposition lossless?</p>
+
+  <table class="tt">
+    <tr><th colspan="3">R</th></tr>
+    <tr><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td>a₁</td><td>b₁</td><td>c₁</td></tr>
+    <tr><td>a₂</td><td>b₂</td><td>c₂</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="2">R₁</th></tr>
+    <tr><th>A</th><th>C</th></tr>
+    <tr><td>a₁</td><td>c₁</td></tr>
+    <tr><td>a₂</td><td>c₂</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="2">R₂</th></tr>
+    <tr><th>B</th><th>C</th></tr>
+    <tr><td>b₁</td><td>c₁</td></tr>
+    <tr><td>b₂</td><td>c₂</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The common attribute is <code>C</code>. Match each row of <code>R<sub>1</sub></code> with the row of <code>R<sub>2</sub></code> having the same value of <code>C</code>:</p>
+    <ul>
+      <li><code>(a₁, c₁)</code> matches only <code>(b₁, c₁)</code> → <code>(a₁, b₁, c₁)</code></li>
+      <li><code>(a₂, c₂)</code> matches only <code>(b₂, c₂)</code> → <code>(a₂, b₂, c₂)</code></li>
+    </ul>
+    <table class="tt">
+      <tr><th colspan="3">R₁ ⋈ R₂</th></tr>
+      <tr><th>A</th><th>B</th><th>C</th></tr>
+      <tr><td>a₁</td><td>b₁</td><td>c₁</td></tr>
+      <tr><td>a₂</td><td>b₂</td><td>c₂</td></tr>
+    </table>
+    <p>The joined result is identical to <code>R</code>, so <code>R = R<sub>1</sub> ⋈ R<sub>2</sub></code>. This is a <strong>lossless decomposition</strong>.</p>
+  </details>
+
+  <h3>Question 8 - A lossy example with three attributes</h3>
+  <p>The relation <code>R(A, B, C)</code> below is decomposed into <code>R<sub>1</sub>(A, C)</code> and <code>R<sub>2</sub>(A, B)</code>. Is the decomposition lossless?</p>
+
+  <table class="tt">
+    <tr><th colspan="3">R</th></tr>
+    <tr><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td>a₁</td><td>b₁</td><td>c₁</td></tr>
+    <tr><td>a₁</td><td>b₂</td><td>c₂</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="2">R₁</th></tr>
+    <tr><th>A</th><th>C</th></tr>
+    <tr><td>a₁</td><td>c₁</td></tr>
+    <tr><td>a₁</td><td>c₂</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="2">R₂</th></tr>
+    <tr><th>A</th><th>B</th></tr>
+    <tr><td>a₁</td><td>b₁</td></tr>
+    <tr><td>a₁</td><td>b₂</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The common attribute is <code>A</code>. Both rows in <code>R<sub>1</sub></code> have <code>A = a₁</code>, and both rows in <code>R<sub>2</sub></code> have <code>A = a₁</code>. So every row of <code>R<sub>1</sub></code> pairs with every row of <code>R<sub>2</sub></code>:</p>
+    <table class="tt">
+      <tr><th colspan="3">R₁ ⋈ R₂</th></tr>
+      <tr><th>A</th><th>B</th><th>C</th></tr>
+      <tr><td>a₁</td><td>b₁</td><td>c₁</td></tr>
+      <tr><td>a₁</td><td>b₂</td><td>c₁</td></tr>
+      <tr><td>a₁</td><td>b₁</td><td>c₂</td></tr>
+      <tr><td>a₁</td><td>b₂</td><td>c₂</td></tr>
+    </table>
+    <p>Rows 1 and 4 were in the original <code>R</code>. Rows 2 and 3 - <code>(a₁, b₂, c₁)</code> and <code>(a₁, b₁, c₂)</code> - are <strong>spurious tuples</strong> that never existed in <code>R</code>.</p>
+    <p>Since <code>R ⊂ R<sub>1</sub> ⋈ R<sub>2</sub></code>, this is a <strong>lossy decomposition</strong>.</p>
+  </details>
+
+  <h3>Question 9 - A lossy example with four attributes</h3>
+  <p>The relation <code>R(A, B, C, D)</code> below is decomposed into <code>R<sub>1</sub>(A, B, C)</code> and <code>R<sub>2</sub>(B, C, D)</code>. Is the decomposition lossless?</p>
+
+  <table class="tt">
+    <tr><th colspan="4">R</th></tr>
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+    <tr><td>1</td><td>2</td><td>3</td><td>5</td></tr>
+    <tr><td>4</td><td>2</td><td>3</td><td>4</td></tr>
+    <tr><td>3</td><td>1</td><td>4</td><td>2</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="3">R₁</th></tr>
+    <tr><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td>1</td><td>2</td><td>3</td></tr>
+    <tr><td>4</td><td>2</td><td>3</td></tr>
+    <tr><td>3</td><td>1</td><td>4</td></tr>
+  </table>
+
+  <table class="tt">
+    <tr><th colspan="3">R₂</th></tr>
+    <tr><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>2</td><td>3</td><td>4</td></tr>
+    <tr><td>2</td><td>3</td><td>5</td></tr>
+    <tr><td>1</td><td>4</td><td>2</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The common attributes are <code>(B, C)</code>.</p>
+    <ul>
+      <li>For <code>(B, C) = (2, 3)</code>: <code>R<sub>1</sub></code> has <code>(1, 2, 3)</code> and <code>(4, 2, 3)</code>; <code>R<sub>2</sub></code> has <code>(2, 3, 4)</code> and <code>(2, 3, 5)</code>. Pairing them produces 4 combinations:
+        <ul>
+          <li><code>(1, 2, 3, 4)</code> - in <code>R</code></li>
+          <li><code>(1, 2, 3, 5)</code> - in <code>R</code></li>
+          <li><code>(4, 2, 3, 4)</code> - in <code>R</code></li>
+          <li><code>(4, 2, 3, 5)</code> - <strong>NOT in R (spurious tuple!)</strong></li>
+        </ul>
+      </li>
+      <li>For <code>(B, C) = (1, 4)</code>: <code>R<sub>1</sub></code> has <code>(3, 1, 4)</code> and <code>R<sub>2</sub></code> has <code>(1, 4, 2)</code>, giving <code>(3, 1, 4, 2)</code> - in <code>R</code>.</li>
+    </ul>
+    <table class="tt">
+      <tr><th colspan="4">R₁ ⋈ R₂</th></tr>
+      <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+      <tr><td>1</td><td>2</td><td>3</td><td>5</td></tr>
+      <tr><td>4</td><td>2</td><td>3</td><td>4</td></tr>
+      <tr><td>4</td><td>2</td><td>3</td><td>5</td></tr>
+      <tr><td>3</td><td>1</td><td>4</td><td>2</td></tr>
+    </table>
+    <p><code>R<sub>1</sub> ⋈ R<sub>2</sub></code> has 5 rows while <code>R</code> has 4 rows, so <code>R ⊂ R<sub>1</sub> ⋈ R<sub>2</sub></code>. This is a <strong>lossy decomposition</strong>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>6. The Binary Lossless-Join Shortcut</h2>
+  <p>You do not have to build sample tables to test whether a <strong>binary</strong> decomposition (splitting <code>R</code> into just two tables <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code>) is lossless. There is a clean superkey test:</p>
+  <pre>R₁ and R₂ form a lossless decomposition of R
+if and only if:
+    the common attributes (R₁ ∩ R₂) are a superkey
+    in R₁ or in R₂
+otherwise the decomposition is lossy.</pre>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Binary lossless join test: check if common attributes R1 intersection R2 determine all of R1 or all of R2" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The binary lossless-join shortcut</text>
+
+      <rect x="20" y="60" width="220" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="90" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Compute R₁ ∩ R₂</text>
+      <text x="130" y="114" text-anchor="middle" font-size="13" fill="#000">common attributes X</text>
+      <text x="130" y="136" text-anchor="middle" font-size="12" fill="#000">(if empty → immediately lossy)</text>
+
+      <line x1="245" y1="105" x2="300" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="305" y="60" width="270" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="440" y="90" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Check X⁺ in full F</text>
+      <text x="440" y="114" text-anchor="middle" font-size="13" fill="#000">Does X⁺ cover all of R₁?</text>
+      <text x="440" y="136" text-anchor="middle" font-size="13" fill="#000">Does X⁺ cover all of R₂?</text>
+
+      <line x1="580" y1="105" x2="635" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="640" y="50" width="240" height="48" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="760" y="79" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Either yes ⇒ LOSSLESS</text>
+
+      <rect x="640" y="108" width="240" height="48" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="760" y="137" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Both no ⇒ LOSSY</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The binary lossless-join test. Take the common attributes, compute their closure, and see whether that closure contains every attribute of at least one of the two sub-relations.</figcaption>
+  </figure>
+
+  <h3>Question 10</h3>
+  <p>Let <code>R = {A, B, C, D, E}</code> with <code>F = {A → BC, CD → E, B → D, E → A}</code>. Test the following two binary decompositions:</p>
+  <p><strong>A.</strong> <code>R<sub>1</sub> = {A, B, C}</code>, <code>R<sub>2</sub> = {A, D, E}</code></p>
+  <p><strong>B.</strong> <code>R<sub>1</sub> = {A, B, C}</code>, <code>R<sub>2</sub> = {C, D, E}</code></p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>First, compute the closures we need in the full set F:</strong></p>
+    <pre>A+ = {A} -> {A, B, C} (A->BC) -> {A, B, C, D} (B->D) -> {A, B, C, D, E} (CD->E)
+B+ = {B} -> {B, D}
+C+ = {C}
+D+ = {D}
+E+ = {E} -> {E, A} (E->A) -> {E, A, B, C} (A->BC) -> {E, A, B, C, D} (B->D)</pre>
+
+    <p><strong>Part A - R<sub>1</sub> = {A, B, C}, R<sub>2</sub> = {A, D, E}:</strong></p>
+    <ul>
+      <li>Common attributes: <code>R<sub>1</sub> ∩ R<sub>2</sub> = {A}</code>.</li>
+      <li>Compute <code>A+ = {A, B, C, D, E}</code>.</li>
+      <li>Does <code>A+</code> contain all of <code>R<sub>1</sub> = {A, B, C}</code>? Yes.</li>
+      <li>Does <code>A+</code> contain all of <code>R<sub>2</sub> = {A, D, E}</code>? Yes.</li>
+    </ul>
+    <pre>A is a superkey in both R₁ and R₂  ⇒  LOSSLESS</pre>
+
+    <p><strong>Part B - R<sub>1</sub> = {A, B, C}, R<sub>2</sub> = {C, D, E}:</strong></p>
+    <ul>
+      <li>Common attributes: <code>R<sub>1</sub> ∩ R<sub>2</sub> = {C}</code>.</li>
+      <li>Compute <code>C+ = {C}</code> (no FD fires from <code>C</code> alone).</li>
+      <li>Does <code>C+</code> contain all of <code>R<sub>1</sub> = {A, B, C}</code>? No.</li>
+      <li>Does <code>C+</code> contain all of <code>R<sub>2</sub> = {C, D, E}</code>? No.</li>
+    </ul>
+    <pre>C is not a superkey in R₁ or R₂  ⇒  LOSSY</pre>
+  </details>
+</section>
+
+<section>
+  <h2>7. Projecting Functional Dependencies</h2>
+  <p>Suppose we decompose <code>R</code> into a smaller relation <code>S</code> (a subset of the attributes of <code>R</code>). The functional dependencies of <code>R</code> are written over all of <code>R</code>'s columns, so they do not directly apply to <code>S</code>. We need to find <strong>which FDs hold among the attributes of <code>S</code></strong>. That process is called <strong>projecting</strong> the functional dependencies onto <code>S</code>.</p>
+  <p>The rule is simple:</p>
+  <ol>
+    <li>Take every non-empty subset <code>X</code> of the attributes of <code>S</code> (start with single attributes, then pairs if needed).</li>
+    <li>Compute <code>X+</code> using the <strong>full</strong> FD set <code>F</code> of <code>R</code>.</li>
+    <li>Intersect <code>X+</code> with <code>S</code>: <code>X+ ∩ S</code>. This tells you what <code>X</code> functionally determines <em>inside S</em>.</li>
+    <li>If <code>X+ ∩ S</code> already equals all of <code>S</code>, you do not need to test any supersets of <code>X</code>.</li>
+  </ol>
+
+  <h3>Question 11</h3>
+  <p>The relation <code>R(A, B, C, D, E)</code> has <code>F = {A → C, C → E, E → BD}</code>. Project the FDs onto:</p>
+  <p><strong>a)</strong> <code>S<sub>1</sub>(A, B, C)</code></p>
+  <p><strong>b)</strong> <code>S<sub>2</sub>(A, D, E)</code></p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Part a - S<sub>1</sub>(A, B, C):</strong></p>
+    <pre>A+ = {A} -> {A, C} (A->C) -> {A, C, E} (C->E) -> {A, C, E, B, D} (E->BD)
+     Intersect with {A, B, C}: {A, B, C}  ⇒  A -> BC
+
+B+ = {B}
+     Intersect with {A, B, C}: {B}        ⇒  no new FD
+
+C+ = {C} -> {C, E} (C->E) -> {C, E, B, D} (E->BD)
+     Intersect with {A, B, C}: {B, C}     ⇒  C -> B</pre>
+    <p>Because <code>A+</code> covers all of <code>S<sub>1</sub></code>, we skip pairs involving <code>A</code>. The projected FD set on <code>S<sub>1</sub>(A, B, C)</code> is:</p>
+    <pre>F₁ = { A → BC,  C → B }</pre>
+
+    <p><strong>Part b - S<sub>2</sub>(A, D, E):</strong></p>
+    <pre>A+ = {A, B, C, D, E}
+     Intersect with {A, D, E}: {A, D, E}  ⇒  A -> DE
+
+D+ = {D}
+     Intersect with {A, D, E}: {D}        ⇒  no new FD
+
+E+ = {E} -> {E, B, D} (E->BD)
+     Intersect with {A, D, E}: {D, E}     ⇒  E -> D</pre>
+    <p>Because <code>A+</code> covers all of <code>S<sub>2</sub></code>, we skip pairs involving <code>A</code>. The projected FD set on <code>S<sub>2</sub>(A, D, E)</code> is:</p>
+    <pre>F₂ = { A → DE,  E → D }</pre>
+  </details>
+
+  <h3>Question 12</h3>
+  <p>The relation <code>R(A, B, C, D)</code> has <code>F = {A → B, B → C, C → D}</code>. Project the FDs onto <code>R<sub>1</sub>(A, C, D)</code> (dropping attribute <code>B</code>).</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Compute closures in the full set <code>F</code> and intersect with <code>{A, C, D}</code>:</p>
+    <pre>A+ = {A} -> {A, B} (A->B) -> {A, B, C} (B->C) -> {A, B, C, D} (C->D)
+     Intersect with {A, C, D}: {A, C, D}  ⇒  A -> CD
+
+C+ = {C} -> {C, D} (C->D)
+     Intersect with {A, C, D}: {C, D}     ⇒  C -> D
+
+D+ = {D}
+     Intersect with {A, C, D}: {D}        ⇒  no new FD</pre>
+    <p>So the projected FD set is <code>{A → CD, C → D}</code>. Since <code>A → C</code> and <code>C → D</code> together imply <code>A → D</code>, the minimal basis is:</p>
+    <pre>F₁ = { A → C,  C → D }</pre>
+  </details>
+
+  <h3>Question 13 - Four-Part Projection Exercise</h3>
+  <p>Suppose <code>R(A, B, C, D, E)</code> has the FD sets below. In each case, project the FDs onto <code>S(A, B, C)</code> and give a minimal basis for the full set of FDs of <code>S</code>.</p>
+  <ol type="a">
+    <li><code>AB → DE, C → E, D → C, E → A</code></li>
+    <li><code>A → D, BD → E, AC → E, DE → B</code></li>
+    <li><code>AB → D, AC → E, BC → D, D → A, E → B</code></li>
+    <li><code>A → B, B → C, C → D, D → E, E → A</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <h4>Part (a) - F = { AB → DE, C → E, D → C, E → A }</h4>
+    <p>Single-attribute closures intersected with <code>{A, B, C}</code>:</p>
+    <pre>A+ = {A}                                  ⇒  nothing
+B+ = {B}                                  ⇒  nothing
+C+ = {C} -> {C, E} (C->E) -> {C, E, A} (E->A)  ⇒  C -> A</pre>
+    <p>Now test pairs (since no single attribute covers all of <code>S</code>):</p>
+    <pre>AB+ = {A, B} -> {A, B, D, E} (AB->DE) -> {A, B, D, E, C} (D->C)
+    Intersect with {A, B, C}: {A, B, C}   ⇒  AB -> C
+BC+ = {B, C} -> ... via C->A reaches {A, B, C} - already covered by C -> A
+AC+ = already covered by C -> A</pre>
+    <p>Minimal basis for <code>S(A, B, C)</code>:</p>
+    <pre>{ C → A,  AB → C }</pre>
+
+    <h4>Part (b) - F = { A → D, BD → E, AC → E, DE → B }</h4>
+    <p>Single-attribute closures:</p>
+    <pre>A+ = {A, D} ∩ {A, B, C} = {A}             ⇒  nothing
+B+ = {B}                                  ⇒  nothing
+C+ = {C}                                  ⇒  nothing</pre>
+    <p>Two-attribute closures:</p>
+    <pre>AB+ = {A, B} -> {A, B, D} (A->D) -> {A, B, D, E} (BD->E)
+      Intersect with {A, B, C}: {A, B}    ⇒  nothing
+BC+ = {B, C}                              ⇒  nothing
+AC+ = {A, C} -> {A, C, D} (A->D) -> {A, C, D, E} (AC->E)
+            -> {A, C, D, E, B} (DE->B)
+      Intersect with {A, B, C}: {A, B, C} ⇒  AC -> B</pre>
+    <p>Minimal basis for <code>S(A, B, C)</code>:</p>
+    <pre>{ AC → B }</pre>
+
+    <h4>Part (c) - F = { AB → D, AC → E, BC → D, D → A, E → B }</h4>
+    <p>Single-attribute closures:</p>
+    <pre>A+ = {A}                                  ⇒  nothing
+B+ = {B}                                  ⇒  nothing
+C+ = {C}                                  ⇒  nothing</pre>
+    <p>Two-attribute closures:</p>
+    <pre>AB+ = {A, B} -> {A, B, D} (AB->D) -> {A, B, D} (D->A adds nothing new)
+      Intersect with {A, B, C}: {A, B}    ⇒  nothing
+BC+ = {B, C} -> {B, C, D} (BC->D) -> {B, C, D, A} (D->A)
+      Intersect with {A, B, C}: {A, B, C} ⇒  BC -> A
+AC+ = {A, C} -> {A, C, E} (AC->E) -> {A, C, E, B} (E->B)
+            -> {A, C, E, B, D} (AB->D)
+      Intersect with {A, B, C}: {A, B, C} ⇒  AC -> B</pre>
+    <p>Minimal basis for <code>S(A, B, C)</code>:</p>
+    <pre>{ BC → A,  AC → B }</pre>
+
+    <h4>Part (d) - F = { A → B, B → C, C → D, D → E, E → A }</h4>
+    <p>This is a 5-attribute cycle. Every single attribute reaches the whole relation:</p>
+    <pre>A+ = {A, B, C, D, E} ∩ {A, B, C} = {A, B, C}  ⇒  A -> BC
+B+ = {B, C, D, E, A} ∩ {A, B, C} = {A, B, C}  ⇒  B -> AC
+C+ = {C, D, E, A, B} ∩ {A, B, C} = {A, B, C}  ⇒  C -> AB</pre>
+    <p>Expanding to single RHS attributes gives <code>{A→B, A→C, B→A, B→C, C→A, C→B}</code>. Removing redundant ones:</p>
+    <pre>A -> C is implied by A -> B -> C
+B -> A is implied by B -> C -> A
+C -> B is implied by C -> A -> B</pre>
+    <p>Minimal basis for <code>S(A, B, C)</code>:</p>
+    <pre>{ A → B,  B → C,  C → A }</pre>
+  </details>
+</section>
+
+<section>
+  <h2>8. Dependency Preservation</h2>
+  <p>Suppose we decompose <code>R</code> with its FD set <code>F</code> into <code>R<sub>1</sub>, R<sub>2</sub>, ..., R<sub>k</sub></code>, with projected FD sets <code>F<sub>1</sub>, F<sub>2</sub>, ..., F<sub>k</sub></code>. The decomposition is <strong>dependency preserving</strong> if:</p>
+  <pre>(F₁ ∪ F₂ ∪ ... ∪ F_k) covers F</pre>
+  <p>In plain English: if you combine all the local rules from the smaller tables, can you still derive every single original rule of <code>F</code>? If yes, no dependency is lost. If some original rule cannot be derived from the local rules, the decomposition is not dependency preserving.</p>
+  <p>Notice that <code>(F<sub>1</sub> ∪ F<sub>2</sub> ∪ ... ∪ F<sub>k</sub>)⁺ ⊆ F⁺</code> is always true. The question is whether it is also a superset - i.e., whether the two closures are equal.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 200" role="img" aria-label="Dependency preservation decision diagram: check if the union of projected FDs covers the original FD set" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Dependency Preservation Test</text>
+
+      <rect x="330" y="45" width="240" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Check (F₁ ∪ F₂ ∪ ... ∪ Fₖ) covers F</text>
+
+      <line x1="450" y1="91" x2="450" y2="110" stroke="#000" stroke-width="2"/>
+      <line x1="210" y1="110" x2="690" y2="110" stroke="#000" stroke-width="2"/>
+      <line x1="210" y1="110" x2="210" y2="130" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="690" y1="110" x2="690" y2="130" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="40" y="135" width="340" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="210" y="158" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Covers F  ⇒  Dependency Preserving</text>
+      <text x="210" y="178" text-anchor="middle" font-size="12" fill="#000">no FD is lost in the decomposition</text>
+
+      <rect x="520" y="135" width="340" height="55" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="690" y="158" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Does not cover F  ⇒  NOT Preserving</text>
+      <text x="690" y="178" text-anchor="middle" font-size="12" fill="#000">some FD is lost in the decomposition</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Dependency preservation. Take the union of all projected FD sets, then check whether every original FD in <code>F</code> can be derived from that union.</figcaption>
+  </figure>
+
+  <h3>Question 14</h3>
+  <p>The relation <code>R(A, B, C)</code> has <code>F = {A → B, B → C, C → A}</code>. It is decomposed into <code>R<sub>1</sub>(A, B)</code> and <code>R<sub>2</sub>(A, C)</code>. Is the decomposition dependency preserving?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>First, find the projected FDs for each sub-relation.</p>
+    <p><strong>Project onto R<sub>1</sub>(A, B):</strong></p>
+    <pre>A+ = {A, B, C} ∩ {A, B} = {A, B}  ⇒  A -> B
+B+ = {A, B, C} ∩ {A, B} = {A, B}  ⇒  B -> A
+F₁ = { A → B,  B → A }</pre>
+    <p><strong>Project onto R<sub>2</sub>(A, C):</strong></p>
+    <pre>A+ = {A, B, C} ∩ {A, C} = {A, C}  ⇒  A -> C
+C+ = {A, B, C} ∩ {A, C} = {A, C}  ⇒  C -> A
+F₂ = { A → C,  C → A }</pre>
+    <p><strong>Combine:</strong></p>
+    <pre>F₁ ∪ F₂ = { A → B,  B → A,  A → C,  C → A }</pre>
+    <p><strong>Check whether F₁ ∪ F₂ covers F = {A → B, B → C, C → A}:</strong></p>
+    <ul>
+      <li><code>A → B</code>: directly in <code>F<sub>1</sub> ∪ F<sub>2</sub></code>. Preserved.</li>
+      <li><code>B → C</code>: compute <code>B+</code> in <code>F<sub>1</sub> ∪ F<sub>2</sub></code>:
+        <code>{B} → {B, A}</code> (using <code>B → A</code>) <code>→ {B, A, C}</code> (using <code>A → C</code>). <code>C</code> is present. Preserved!</li>
+      <li><code>C → A</code>: directly in <code>F<sub>1</sub> ∪ F<sub>2</sub></code>. Preserved.</li>
+    </ul>
+    <pre>Every FD in F is derivable from F₁ ∪ F₂  ⇒  DEPENDENCY PRESERVING</pre>
+    <p>Notice that <code>B → C</code> was not written in either <code>F<sub>1</sub></code> or <code>F<sub>2</sub></code> directly, yet it can still be derived by chaining <code>B → A</code> and <code>A → C</code>. That is exactly what dependency preservation means.</p>
+  </details>
+
+  <h3>Question 15</h3>
+  <p>The relation <code>R(A, B, C, D, E)</code> has <code>F = {A → BC, CD → E, B → D, E → A}</code>. It is decomposed into <code>R<sub>1</sub>(A, B, C)</code> and <code>R<sub>2</sub>(A, D, E)</code>. We already saw in Question 10 that this decomposition is <em>lossless</em>. Is it also dependency preserving?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Project F onto R<sub>1</sub>(A, B, C):</strong></p>
+    <pre>A+ = {A, B, C, D, E} ∩ {A, B, C} = {A, B, C}   ⇒  A -> BC
+B+ = {B, D} ∩ {A, B, C} = {B}                  ⇒  nothing
+C+ = {C} ∩ {A, B, C} = {C}                     ⇒  nothing
+BC+ = {B, C, D, E, A} ∩ {A, B, C} = {A, B, C}  ⇒  BC -> A
+F₁ = { A → BC,  BC → A }</pre>
+
+    <p><strong>Project F onto R<sub>2</sub>(A, D, E):</strong></p>
+    <pre>A+ = {A, B, C, D, E} ∩ {A, D, E} = {A, D, E}   ⇒  A -> DE
+D+ = {D} ∩ {A, D, E} = {D}                     ⇒  nothing
+E+ = {E, A, B, C, D} ∩ {A, D, E} = {A, D, E}   ⇒  E -> AD
+F₂ = { A → DE,  E → AD }</pre>
+
+    <p><strong>Combine:</strong></p>
+    <pre>F₁ ∪ F₂ = { A → BC,  BC → A,  A → DE,  E → AD }</pre>
+
+    <p><strong>Check each original FD of F using only F₁ ∪ F₂:</strong></p>
+    <ul>
+      <li><code>A → BC</code>: directly in <code>F<sub>1</sub></code>. Preserved.</li>
+      <li><code>E → A</code>: compute <code>E+</code> in <code>F<sub>1</sub> ∪ F<sub>2</sub></code>:
+        <code>{E} → {E, A, D}</code> (using <code>E → AD</code>), then <code>A → BC</code> adds <code>B, C</code>. <code>A</code> is present. Preserved.</li>
+      <li><code>CD → E</code>: compute <code>(CD)+</code> in <code>F<sub>1</sub> ∪ F<sub>2</sub></code>:
+        No rule has <code>C</code>, <code>D</code>, or <code>CD</code> on the left side. So <code>(CD)+ = {C, D}</code>. <code>E</code> is missing. <strong>LOST!</strong></li>
+      <li><code>B → D</code>: compute <code>B+</code> in <code>F<sub>1</sub> ∪ F<sub>2</sub></code>:
+        No rule fires from <code>B</code> alone. So <code>B+ = {B}</code>. <code>D</code> is missing. <strong>LOST!</strong></li>
+    </ul>
+    <pre>F₁ ∪ F₂ does NOT cover F  ⇒  NOT DEPENDENCY PRESERVING</pre>
+    <p>This is the classic counterexample showing that <strong>a lossless decomposition is not necessarily dependency preserving</strong>. The split is perfectly lossless - joining <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> recovers <code>R</code> exactly - yet two original business rules (<code>CD → E</code> and <code>B → D</code>) cannot be enforced inside either sub-table.</p>
+  </details>
+</section>
+
+<section>
+  <h2>9. The Tableau Chase Test for Non-Binary Decompositions</h2>
+  <p>The binary shortcut (<code>R<sub>1</sub> ∩ R<sub>2</sub></code> is a superkey in <code>R<sub>1</sub></code> or <code>R<sub>2</sub></code>) only works when you split a table into <strong>two</strong> relations. When you split into <strong>three or more</strong> relations (a non-binary decomposition), you must use the <strong>Chase Test</strong> (also called the Tableau method).</p>
+  <p>A common wrong approach is to try joining the smaller tables two at a time. That does not work for non-binary decompositions, because pairwise losslessness does not guarantee overall losslessness.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 280" role="img" aria-label="The five steps of the Chase Test" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The Chase Test - five steps</text>
+
+      <rect x="20" y="45" width="170" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="105" y="70" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Step 1</text>
+      <text x="105" y="90" text-anchor="middle" font-size="12" fill="#000">Build matrix</text>
+
+      <line x1="195" y1="75" x2="225" y2="75" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="230" y="45" width="170" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="315" y="70" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Step 2</text>
+      <text x="315" y="90" text-anchor="middle" font-size="12" fill="#000">Put "a" entries</text>
+
+      <line x1="405" y1="75" x2="435" y2="75" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="440" y="45" width="190" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="535" y="70" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Step 3</text>
+      <text x="535" y="90" text-anchor="middle" font-size="12" fill="#000">Apply FDs repeatedly</text>
+
+      <line x1="635" y1="75" x2="665" y2="75" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="670" y="45" width="210" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="775" y="70" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Step 4 / 5</text>
+      <text x="775" y="90" text-anchor="middle" font-size="12" fill="#000">All "a" row? → lossless</text>
+
+      <text x="450" y="145" text-anchor="middle" font-size="13" fill="#000">If no row reaches all "a" and no more changes can be made → lossy</text>
+
+      <!-- Legend of symbols -->
+      <rect x="180" y="180" width="540" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="205" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Symbols used in the matrix</text>
+      <text x="450" y="225" text-anchor="middle" font-size="12" fill="#000">"a" = known/agreed value in that column (initially placed under the sub-table's own attributes)</text>
+      <text x="450" y="243" text-anchor="middle" font-size="12" fill="#000">"b₁, b₂, ..." = shared dummy values; blank "-" = untouched distinct dummy value</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - The Chase Test workflow. Rows represent sub-relations, columns represent attributes, and cells hold either <code>a</code> (known/agreed value) or <code>b</code> (dummy value). If any row fills up with all <code>a</code>'s, the decomposition is lossless.</figcaption>
+  </figure>
+
+  <h3>How the Chase Test Works - Intuition</h3>
+  <ol>
+    <li><strong>Build the matrix:</strong> rows = sub-relations <code>R<sub>1</sub>, ..., R<sub>k</sub></code>; columns = attributes of <code>R</code>.</li>
+    <li><strong>Initial "a" entries:</strong> in row <code>R<sub>i</sub></code>, put <code>a</code> under every attribute that belongs to <code>R<sub>i</sub></code>. Leave other cells blank (each blank represents a distinct dummy value).</li>
+    <li><strong>Apply FDs:</strong> for each FD <code>X → Y</code>, look for any two (or more) rows that have the same symbol in all columns of <code>X</code>. Those rows must also agree on column(s) <code>Y</code>:
+      <ul>
+        <li>If one of the matching rows already has <code>a</code> in column <code>Y</code>, copy <code>a</code> into the other row(s).</li>
+        <li>If none has <code>a</code> in column <code>Y</code>, give them the <strong>same</strong> shared dummy symbol (like <code>b₁</code>) so you remember they are now equal.</li>
+      </ul>
+    </li>
+    <li><strong>Repeat</strong> applying FDs until either a row becomes all <code>a</code>'s or no further changes can be made.</li>
+    <li><strong>Decide:</strong> if a row has all <code>a</code>'s → <strong>lossless</strong>. If no changes are possible and no row is all <code>a</code>'s → <strong>lossy</strong>.</li>
+  </ol>
+
+  <h3>Question 16 - A Complete Chase Test Step by Step</h3>
+  <p>The relation <code>R(A, B, C, D)</code> has <code>FD = {A → B, B → C, C → D, D → A}</code> and is decomposed into <code>{AB, BC, CD}</code>. Is the decomposition lossless?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - Build the matrix.</strong> Rows are the three sub-relations, columns are <code>A, B, C, D</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>R₁ = AB</strong></td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>R₂ = BC</strong></td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>R₃ = CD</strong></td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+    </table>
+
+    <p><strong>Step 2 - Put "a" under each sub-relation's own attributes:</strong></p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>R₁ = AB</strong></td><td>a</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>R₂ = BC</strong></td><td>-</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₃ = CD</strong></td><td>-</td><td>-</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3a - Apply A → B:</strong> Only <code>R<sub>1</sub></code> has <code>A = a</code>, so no two rows match on <code>A</code>. Nothing changes.</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>R₂</strong></td><td>-</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₃</strong></td><td>-</td><td>-</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3b - Apply B → C:</strong> <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> both have <code>B = a</code>. Since <code>R<sub>2</sub></code> has <code>C = a</code>, copy <code>a</code> into <code>R<sub>1</sub></code>'s <code>C</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₂</strong></td><td>-</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₃</strong></td><td>-</td><td>-</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3c - Apply C → D:</strong> <code>R<sub>1</sub></code>, <code>R<sub>2</sub></code>, and <code>R<sub>3</sub></code> all have <code>C = a</code>. Since <code>R<sub>3</sub></code> has <code>D = a</code>, copy <code>a</code> into <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code>'s <code>D</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₂</strong></td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₃</strong></td><td>-</td><td>-</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3d - Apply D → A:</strong> <code>R<sub>1</sub></code>, <code>R<sub>2</sub></code>, and <code>R<sub>3</sub></code> all have <code>D = a</code>. Since <code>R<sub>1</sub></code> has <code>A = a</code>, copy <code>a</code> into <code>R<sub>2</sub></code> and <code>R<sub>3</sub></code>'s <code>A</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₃</strong></td><td>a</td><td>-</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3e - Apply A → B:</strong> Now <code>R<sub>1</sub></code>, <code>R<sub>2</sub></code>, and <code>R<sub>3</sub></code> all have <code>A = a</code>. Since <code>R<sub>1</sub></code> has <code>B = a</code>, copy <code>a</code> into <code>R<sub>3</sub></code>'s <code>B</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₃</strong></td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 4 - Check for all-"a" row:</strong> Row <code>R<sub>1</sub></code> (in fact all rows) now has <code>a</code> in every column.</p>
+    <pre>All-"a" row exists  ⇒  LOSSLESS DECOMPOSITION</pre>
+  </details>
+</section>
+
+<section>
+  <h2>10. Chase Test - A Lossy Example</h2>
+
+  <h3>Question 17</h3>
+  <p>Let <code>R(A, B, C, D, E)</code> be decomposed into three relations <code>{A, B, C}</code>, <code>{B, C, D}</code>, and <code>{A, C, E}</code>. The FD set is <code>{B → E, CE → A}</code>. Use the Chase Test to determine whether the decomposition is lossless.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 & 2 - Build the matrix and place initial "a" entries:</strong></p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁ = ABC</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>R₂ = BCD</strong></td><td>-</td><td>a</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₃ = ACE</strong></td><td>a</td><td>-</td><td>a</td><td>-</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3a - Apply B → E:</strong> <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> both have <code>B = a</code>. Neither has <code>E = a</code>, so they must share the same dummy symbol in column <code>E</code>. Let's label it <code>b₁</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>b₁</td></tr>
+      <tr><td><strong>R₂</strong></td><td>-</td><td>a</td><td>a</td><td>a</td><td>b₁</td></tr>
+      <tr><td><strong>R₃</strong></td><td>a</td><td>-</td><td>a</td><td>-</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3b - Apply CE → A:</strong> Look for rows that agree on both <code>C</code> and <code>E</code>:</p>
+    <ul>
+      <li><code>R<sub>1</sub></code> has <code>(C = a, E = b₁)</code></li>
+      <li><code>R<sub>2</sub></code> has <code>(C = a, E = b₁)</code></li>
+    </ul>
+    <p>These two rows match on <code>CE</code>. Since <code>R<sub>1</sub></code> already has <code>A = a</code>, copy <code>a</code> into <code>R<sub>2</sub></code>'s <code>A</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>b₁</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>b₁</td></tr>
+      <tr><td><strong>R₃</strong></td><td>a</td><td>-</td><td>a</td><td>-</td><td>a</td></tr>
+    </table>
+    <p>Does <code>R<sub>3</sub></code> match on <code>CE</code>? <code>R<sub>3</sub></code> has <code>(C = a, E = a)</code>, which is different from <code>(a, b₁)</code> because <code>a ≠ b₁</code>. So <code>R<sub>3</sub></code> does not participate.</p>
+
+    <p><strong>Step 3c - Re-check all FDs:</strong></p>
+    <ul>
+      <li><code>B → E</code>: <code>R<sub>1</sub></code>, <code>R<sub>2</sub></code> both have <code>B = a</code> and already share <code>E = b₁</code>. No change.</li>
+      <li><code>CE → A</code>: <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> match on <code>CE = (a, b₁)</code>, and both already have <code>A = a</code>. <code>R<sub>3</sub></code> has <code>CE = (a, a)</code>, which matches no other row. No further changes.</li>
+    </ul>
+
+    <p><strong>Step 4 & 5 - Final matrix:</strong></p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>b₁</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>b₁</td></tr>
+      <tr><td><strong>R₃</strong></td><td>a</td><td>-</td><td>a</td><td>-</td><td>a</td></tr>
+    </table>
+    <p>No row has <code>a</code> in every column:
+      <code>R<sub>1</sub></code> is missing <code>D</code> and has <code>b₁</code> in <code>E</code>;
+      <code>R<sub>2</sub></code> has <code>b₁</code> in <code>E</code>;
+      <code>R<sub>3</sub></code> is missing <code>B</code> and <code>D</code>.
+      No further changes are possible.</p>
+    <pre>No all-"a" row and no more changes  ⇒  LOSSY DECOMPOSITION</pre>
+  </details>
+</section>
+
+<section>
+  <h2>11. Chase Test - A Five-Relation Lossless Example</h2>
+
+  <h3>Question 18</h3>
+  <p>The relation <code>R(A, B, C, D, E)</code> has <code>F = {A → C, B → C, C → D, DE → C, CE → A}</code> and is decomposed into five relations: <code>{AD, AB, BE, CDE, AE}</code>. Use the Chase Test to determine whether the decomposition is lossless.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 & 2 - Build the initial matrix:</strong></p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁ = AD</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₂ = AB</strong></td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>R₃ = BE</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>a</td></tr>
+      <tr><td><strong>R₄ = CDE</strong></td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₅ = AE</strong></td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3a - Apply A → C:</strong> Rows <code>R<sub>1</sub></code>, <code>R<sub>2</sub></code>, and <code>R<sub>5</sub></code> all have <code>A = a</code>. None has <code>C = a</code>, so they share the same dummy symbol <code>b₁</code> in column <code>C</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>-</td><td>b₁</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>b₁</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>R₃</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>a</td></tr>
+      <tr><td><strong>R₄</strong></td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₅</strong></td><td>a</td><td>-</td><td>b₁</td><td>-</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3b - Apply B → C:</strong> Rows <code>R<sub>2</sub></code> and <code>R<sub>3</sub></code> both have <code>B = a</code>. Since <code>R<sub>2</sub></code> has <code>C = b₁</code>, copy <code>b₁</code> into <code>R<sub>3</sub></code>'s <code>C</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>-</td><td>b₁</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>b₁</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>R₃</strong></td><td>-</td><td>a</td><td>b₁</td><td>-</td><td>a</td></tr>
+      <tr><td><strong>R₄</strong></td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₅</strong></td><td>a</td><td>-</td><td>b₁</td><td>-</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3c - Apply C → D:</strong> Rows <code>R<sub>1</sub></code>, <code>R<sub>2</sub></code>, <code>R<sub>3</sub></code>, and <code>R<sub>5</sub></code> all have <code>C = b₁</code>. Since <code>R<sub>1</sub></code> has <code>D = a</code>, copy <code>a</code> into column <code>D</code> of <code>R<sub>2</sub></code>, <code>R<sub>3</sub></code>, and <code>R<sub>5</sub></code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>-</td><td>b₁</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>b₁</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₃</strong></td><td>-</td><td>a</td><td>b₁</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₄</strong></td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₅</strong></td><td>a</td><td>-</td><td>b₁</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3d - Apply CE → A:</strong> Rows <code>R<sub>3</sub></code> and <code>R<sub>5</sub></code> both have <code>(C = b₁, E = a)</code>. Since <code>R<sub>5</sub></code> has <code>A = a</code>, copy <code>a</code> into <code>R<sub>3</sub></code>'s <code>A</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>-</td><td>b₁</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>b₁</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₃</strong></td><td>a</td><td>a</td><td>b₁</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₄</strong></td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₅</strong></td><td>a</td><td>-</td><td>b₁</td><td>a</td><td>a</td></tr>
+    </table>
+    <p>(Note: <code>R<sub>4</sub></code> has <code>(C = a, E = a)</code>, which does not match <code>(b₁, a)</code>.)</p>
+
+    <p><strong>Step 3e - Apply DE → C:</strong> Rows <code>R<sub>3</sub></code>, <code>R<sub>4</sub></code>, and <code>R<sub>5</sub></code> all have <code>(D = a, E = a)</code>. Since <code>R<sub>4</sub></code> has <code>C = a</code>, upgrade <code>C = b₁</code> to <code>C = a</code> in <code>R<sub>3</sub></code> and <code>R<sub>5</sub></code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>-</td><td>b₁</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>b₁</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₃</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₄</strong></td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₅</strong></td><td>a</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 3f - Re-apply A → C:</strong> Since <code>R<sub>3</sub></code> and <code>R<sub>5</sub></code> now have <code>C = a</code> and <code>A = a</code>, and <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> also share <code>A = a</code>, upgrade <code>C = b₁</code> to <code>C = a</code> in <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td><strong>R₁</strong></td><td>a</td><td>-</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₂</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>R₃</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₄</strong></td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>R₅</strong></td><td>a</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Step 4 - Check for all-"a" row:</strong> Row <code>R<sub>3</sub> = BE</code> is now <code>a, a, a, a, a</code> across all five columns.</p>
+    <pre>All-"a" row exists (R₃ = a,a,a,a,a)  ⇒  LOSSLESS DECOMPOSITION</pre>
+  </details>
+</section>
+
+<section>
+  <h2>12. GATE 2021 Set 1 - Comparing Two Non-Binary Decompositions</h2>
+
+  <h3>Question 19</h3>
+  <p>Consider the relation <code>R(P, Q, S, T, X, Y, Z, W)</code> with the following functional dependencies:</p>
+  <pre>PQ → X;   P → YX;   Q → Y;   Y → ZW</pre>
+  <p>Consider the two decompositions of <code>R</code>:</p>
+  <ul>
+    <li><code>D<sub>1</sub>: [(P, Q, S, T); (P, T, X); (Q, Y); (Y, Z, W)]</code></li>
+    <li><code>D<sub>2</sub>: [(P, Q, S); (T, X); (Q, Y); (Y, Z, W)]</code></li>
+  </ul>
+  <p>Which one of the following options is correct?</p>
+  <ol type="A">
+    <li><code>D<sub>1</sub></code> is a lossless decomposition, but <code>D<sub>2</sub></code> is a lossy decomposition</li>
+    <li><code>D<sub>1</sub></code> is a lossy decomposition, but <code>D<sub>2</sub></code> is a lossless decomposition</li>
+    <li>Both <code>D<sub>1</sub></code> and <code>D<sub>2</sub></code> are lossless decompositions</li>
+    <li>Both <code>D<sub>1</sub></code> and <code>D<sub>2</sub></code> are lossy decompositions</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>First, split the compound FDs into single-attribute right-hand sides for clarity:</p>
+    <pre>PQ → X,   P → Y,   P → X,   Q → Y,   Y → Z,   Y → W</pre>
+
+    <h4>Testing D₁ = [(P, Q, S, T); (P, T, X); (Q, Y); (Y, Z, W)]</h4>
+
+    <p><strong>Initial matrix:</strong></p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>r₁ = PQST</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₂ = PTX</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₃ = QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₄ = YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply P → X:</strong> <code>r₁</code> and <code>r₂</code> both have <code>P = a</code>. Since <code>r₂</code> has <code>X = a</code>, copy <code>a</code> into <code>r₁</code>'s <code>X</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>r₁</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₂</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₃</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₄</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply Q → Y:</strong> <code>r₁</code> and <code>r₃</code> both have <code>Q = a</code>. Since <code>r₃</code> has <code>Y = a</code>, copy <code>a</code> into <code>r₁</code>'s <code>Y</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>r₁</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₂</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₃</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₄</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply Y → Z and Y → W:</strong> <code>r₁</code> and <code>r₄</code> both have <code>Y = a</code>. Since <code>r₄</code> has <code>Z = a</code> and <code>W = a</code>, copy both into <code>r₁</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>r₁</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>r₂</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₃</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₄</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p>Row <code>r₁ = PQST</code> is now all <code>a</code>'s.</p>
+    <pre>D₁: All-"a" row exists  ⇒  LOSSLESS</pre>
+
+    <h4>Testing D₂ = [(P, Q, S); (T, X); (Q, Y); (Y, Z, W)]</h4>
+
+    <p><strong>Initial matrix:</strong></p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>r₁ = PQS</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₂ = TX</strong></td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₃ = QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₄ = YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply Q → Y:</strong> <code>r₁</code> and <code>r₃</code> both have <code>Q = a</code>. Copy <code>a</code> into <code>r₁</code>'s <code>Y</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>r₁</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₂</strong></td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₃</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₄</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply Y → Z and Y → W:</strong> <code>r₁</code> and <code>r₄</code> both have <code>Y = a</code>. Copy <code>Z = a</code> and <code>W = a</code> into <code>r₁</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>r₁</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>r₂</strong></td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₃</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₄</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Check further applications:</strong></p>
+    <ul>
+      <li><code>PQ → X</code>: <code>r₁</code> has <code>P = a, Q = a</code>, but no other row has <code>(P, Q) = (a, a)</code> to copy <code>X</code> from. So <code>r₁</code>'s <code>X</code> stays blank (or gets a dummy <code>b₁</code>).</li>
+      <li><code>P → Y</code>: only <code>r₁</code> has <code>P = a</code>. No change.</li>
+      <li><code>P → X</code>: only <code>r₁</code> has <code>P = a</code>. No change.</li>
+    </ul>
+    <p>Row <code>r₂ = TX</code> contains <code>T</code> and <code>X</code>, which appear in no FD's right-hand side. So <code>r₂</code> can never pick up any other attribute, and no other row can ever pick up <code>T</code>.</p>
+
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>r₁</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>r₂</strong></td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₃</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>r₄</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+    <p>No row has all <code>a</code>'s, and no more changes are possible.</p>
+    <pre>D₂: No all-"a" row  ⇒  LOSSY</pre>
+
+    <p><strong>Conclusion:</strong> <code>D<sub>1</sub></code> is lossless and <code>D<sub>2</sub></code> is lossy. <strong>Correct Answer: Option A.</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>Decomposition:</strong> replacing <code>R</code> by smaller relations <code>R<sub>1</sub>, ..., R<sub>k</sub></code> such that <code>attr(R) = ∪ attr(R<sub>i</sub>)</code> (attribute preservation).</li>
+    <li><strong>Natural join <code>r ⋈ s</code>:</strong> combines tuples equal on their common attributes. If <code>R<sub>1</sub> ∩ R<sub>2</sub> = ∅</code>, it degenerates to Cartesian product <code>R<sub>1</sub> × R<sub>2</sub></code> with <code>|r| × |s|</code> rows.</li>
+    <li><strong>Lossless decomposition:</strong> <code>R = R<sub>1</sub> ⋈ R<sub>2</sub> ⋈ ... ⋈ R<sub>k</sub></code> - no extra rows.</li>
+    <li><strong>Lossy decomposition:</strong> <code>R ⊂ R<sub>1</sub> ⋈ R<sub>2</sub> ⋈ ... ⋈ R<sub>k</sub></code> - extra <strong>spurious tuples</strong> appear. Original tuples are never lost; information accuracy is lost.</li>
+    <li><strong>Binary lossless-join shortcut:</strong> <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> are lossless iff <code>R<sub>1</sub> ∩ R<sub>2</sub></code> is a superkey in <code>R<sub>1</sub></code> or in <code>R<sub>2</sub></code>.</li>
+    <li><strong>Projecting FDs onto S:</strong> for each subset <code>X</code> of <code>S</code>, compute <code>X+</code> in the full <code>F</code>, then intersect with <code>S</code>. If <code>X+ ∩ S = S</code>, skip supersets of <code>X</code>.</li>
+    <li><strong>Dependency preservation:</strong> <code>(F<sub>1</sub> ∪ F<sub>2</sub> ∪ ... ∪ F<sub>k</sub>)</code> covers <code>F</code> - every original FD is derivable from the union of local FDs.</li>
+    <li><strong>Lossless does not imply dependency preserving:</strong> <code>R(ABCDE)</code> with <code>{A→BC, CD→E, B→D, E→A}</code> split into <code>{ABC, ADE}</code> is lossless but loses <code>CD→E</code> and <code>B→D</code>.</li>
+    <li><strong>Chase Test (for non-binary decompositions):</strong> matrix with sub-relations as rows and attributes as columns; put <code>a</code> in each row's own attributes; apply FDs repeatedly to copy <code>a</code>'s or equalize <code>b</code>'s; if any row becomes all <code>a</code>'s → lossless; if no more changes and no row is all <code>a</code>'s → lossy.</li>
+    <li><strong>Do not join pairwise</strong> to test non-binary decompositions - use the Chase Test.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Let <code>R(A, B, C, D)</code> with <code>F = {A → B, B → C, C → D}</code> be decomposed into <code>R<sub>1</sub>(A, B)</code> and <code>R<sub>2</sub>(B, C, D)</code>. Is this binary decomposition lossless? Is it dependency preserving?<br>
+     (b) Project <code>F = {A → BC, CD → E, B → D, E → A}</code> from <code>R(ABCDE)</code> onto <code>S(A, C, D)</code> and give a minimal basis.<br>
+     (c) <code>R(A, B, C, D)</code> with <code>F = {A → B, B → C, C → D, D → A}</code> is decomposed into <code>{AB, BC, CD}</code>. Use the Chase Test to determine whether it is lossless (show all intermediate matrices).<br>
+     (d) <code>R(ABC)</code> with <code>F = {AB → C, C → A}</code> is decomposed into <code>{AB, BC}</code>. Is it dependency preserving?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) R(A,B,C,D), F = { A -> B, B -> C, C -> D }
+    Decomp: R₁(AB), R₂(BCD)
+    Common attributes: R₁ ∩ R₂ = {B}
+    In R₂, does B determine all of {B, C, D}?
+        B+ = {B} -> {B, C} (B->C) -> {B, C, D} (C->D)
+    Yes! B is a superkey in R₂  =>  LOSSLESS.
+
+    Dependency preservation:
+        Project F onto R₁(AB): A+ ∩ {A,B} = {A,B} -> A -> B
+            F₁ = { A -> B }
+        Project F onto R₂(BCD): B+ ∩ {B,C,D} = {B,C,D} -> B -> CD
+                                C+ ∩ {B,C,D} = {C,D}   -> C -> D
+            F₂ = { B -> CD, C -> D }
+        F₁ ∪ F₂ = { A -> B, B -> CD, C -> D }
+        Check A -> B: directly in union. Preserved.
+        Check B -> C: B -> CD contains C. Preserved.
+        Check C -> D: directly in union. Preserved.
+    => DEPENDENCY PRESERVING.
+
+(b) R(ABCDE), F = { A -> BC, CD -> E, B -> D, E -> A }, S(ACD)
+    Single-attribute closures restricted to {A,C,D}:
+        A+ = {A,B,C,D,E} ∩ {A,C,D} = {A,C,D}  -> A -> CD
+        C+ = {C} ∩ {A,C,D} = {C}              -> nothing
+        D+ = {D} ∩ {A,C,D} = {D}              -> nothing
+    Since A+ covers all of S, skip pairs with A.
+    Test CD:
+        CD+ = {C,D} -> {C,D,E} (CD->E) -> {C,D,E,A} (E->A)
+                -> {C,D,E,A,B} (A->BC)
+        Intersect with {A,C,D} = {A,C,D}      -> CD -> A
+    Projected FDs: { A -> CD, CD -> A }
+    Minimal basis: { A -> C, A -> D, CD -> A }  (or { A -> CD, CD -> A })
+
+(c) Chase Test on R(ABCD), F = {A->B, B->C, C->D, D->A}, Decomp = {AB, BC, CD}
+
+    Initial matrix:
+              A   B   C   D
+    R₁=AB     a   a   -   -
+    R₂=BC     -   a   a   -
+    R₃=CD     -   -   a   a
+
+    Apply B -> C: R₁,R₂ have B=a; R₂ has C=a => R₁ gets C=a
+              A   B   C   D
+    R₁=AB     a   a   a   -
+    R₂=BC     -   a   a   -
+    R₃=CD     -   -   a   a
+
+    Apply C -> D: R₁,R₂,R₃ have C=a; R₃ has D=a => R₁,R₂ get D=a
+              A   B   C   D
+    R₁=AB     a   a   a   a    <-- all a!
+    R₂=BC     -   a   a   a
+    R₃=CD     -   -   a   a
+
+    Apply D -> A: R₁,R₂,R₃ have D=a; R₁ has A=a => R₂,R₃ get A=a
+              A   B   C   D
+    R₁=AB     a   a   a   a
+    R₂=BC     a   a   a   a
+    R₃=CD     a   -   a   a
+
+    Apply A -> B: R₁,R₂,R₃ have A=a; R₁ has B=a => R₃ gets B=a
+              A   B   C   D
+    R₁=AB     a   a   a   a
+    R₂=BC     a   a   a   a
+    R₃=CD     a   a   a   a
+
+    All-a row exists => LOSSLESS.
+
+(d) R(ABC), F = {AB -> C, C -> A}, Decomp = {AB, BC}
+    Project onto R₁(AB):
+        A+ = {A} ∩ {A,B} = {A}
+        B+ = {B} ∩ {A,B} = {B}
+        AB+ = {A,B,C} ∩ {A,B} = {A,B}  (no non-trivial FD in R₁)
+        F₁ = empty
+    Project onto R₂(BC):
+        B+ = {B} ∩ {B,C} = {B}
+        C+ = {C,A} ∩ {B,C} = {C}
+        BC+ = {B,C} -> {B,C,A} (C->A) ∩ {B,C} = {B,C} (no non-trivial FD in R₂)
+        F₂ = empty
+    F₁ ∪ F₂ = empty set.
+    Can AB -> C be derived from empty set? No.
+    Can C -> A be derived from empty set? No.
+    => NOT DEPENDENCY PRESERVING.
+       (Note: The decomposition IS lossless because R₁ ∩ R₂ = {B},
+        and B+ = {B} - wait, B is not a key! Let's check losslessness:
+        R₁ ∩ R₂ = {B}. B+ = {B}. Not a superkey in R₁ or R₂.
+        So {AB, BC} is actually LOSSY as well! The original FD AB -> C
+        requires A and B together; {AB, BC} shares only B and loses C's
+        link to AB. A lossless alternative would be {AB, AC} since
+        AB ∩ AC = {A} and A+ = {A}... actually for F={AB->C, C->A}:
+        AB∩AC={A}, A+={A}, not a key. Let's check {AC, BC}: AC∩BC={C},
+        C+={C,A}. In R₂(BC), C+ doesn't cover B. In R₁(AC), C+ = {A,C}
+        covers R₁! So {AC, BC} is lossless. But the given {AB, BC} is both
+        lossy and not dependency preserving.)</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "What is the first requirement for a valid decomposition of R into R1, ..., Rk?",
+      options: ["attr(R) = attr(R1) ∪ ... ∪ attr(Rk)", "Each Ri must have the same number of attributes", "Each Ri must be in BCNF"], answer: 1 },
+    { q: "Natural join r ⋈ s combines tuples that are equal on:",
+      options: ["Their common attribute names", "All attributes", "Their primary keys"], answer: 1 },
+    { q: "If R1 ∩ R2 = ∅, what does R1 ⋈ R2 equal?",
+      options: ["R1 × R2 (Cartesian product)", "The empty set", "R1 ∪ R2"], answer: 1 },
+    { q: "In the r ⋈ s example with 5 rows in r and 5 rows in s sharing B and D, how many output rows resulted?",
+      options: ["5", "25", "10"], answer: 1 },
+    { q: "If |r| = 2 and |s| = 4 with no common attributes, how many tuples are in r ⋈ s?",
+      options: ["8", "6", "2"], answer: 1 },
+    { q: "A lossless decomposition means:",
+      options: ["R = R1 ⋈ R2 ⋈ ... ⋈ Rk", "R ⊂ R1 ⋈ R2 ⋈ ... ⋈ Rk", "R ⊃ R1 ⋈ R2 ⋈ ... ⋈ Rk"], answer: 1 },
+    { q: "In a lossy decomposition, what happens when you join the pieces back together?",
+      options: ["Extra spurious tuples appear beyond the original rows", "Original tuples disappear", "The join returns the empty set"], answer: 1 },
+    { q: "Which statement is always true for any valid decomposition?",
+      options: ["u ⊆ r1 ⋈ r2 ⋈ ... ⋈ rn", "u = r1 ⋈ r2 ⋈ ... ⋈ rn", "u ⊇ r1 ⋈ r2 ⋈ ... ⋈ rn"], answer: 1 },
+    { q: "In R(A,B,C) with rows (a1,b1,c1) and (a2,b2,c2), decomposing into R1(AC) and R2(BC), is the join lossless?",
+      options: ["Yes, because C matches uniquely in both tables", "No, because A is not shared", "No, because it produces 4 rows"], answer: 1 },
+    { q: "In R(A,B,C) with rows (a1,b1,c1) and (a1,b2,c2), decomposing into R1(AC) and R2(AB), how many rows does R1 ⋈ R2 produce?",
+      options: ["4", "2", "3"], answer: 1 },
+    { q: "In the 4-attribute lossy example with R1(ABC) and R2(BCD), which tuple was spurious?",
+      options: ["(4, 2, 3, 5)", "(1, 2, 3, 4)", "(3, 1, 4, 2)"], answer: 1 },
+    { q: "Binary decomposition R1 and R2 is lossless if and only if:",
+      options: ["R1 ∩ R2 is a superkey in R1 or in R2", "R1 ∪ R2 = R", "R1 and R2 have the same number of rows"], answer: 1 },
+    { q: "For R(ABCDE) with F={A->BC, CD->E, B->D, E->A}, is {ABC, ADE} lossless?",
+      options: ["Yes, because A+ covers all of R1 and R2", "No, because A is not a key", "No, because CD->E is lost"], answer: 1 },
+    { q: "For the same R and F, is {ABC, CDE} lossless?",
+      options: ["No, because C+ = {C} is not a superkey in either table", "Yes, because C is common", "Yes, because E->A exists"], answer: 1 },
+    { q: "To project F from R onto a subset S, you compute X+ in the full F and then:",
+      options: ["Intersect X+ with S", "Union X+ with S", "Subtract S from X+"], answer: 1 },
+    { q: "For R(ABCDE) with F={A->C, C->E, E->BD}, projecting onto ABC gives:",
+      options: ["A -> BC and C -> B", "A -> C only", "C -> E and E -> B"], answer: 1 },
+    { q: "For R(ABCD) with F={A->B, B->C, C->D}, projecting onto R1(ACD) gives a minimal basis:",
+      options: ["{A -> C, C -> D}", "{A -> B, B -> C}", "{C -> D} only"], answer: 1 },
+    { q: "Projection exercise: R(ABCDE), F={AB->DE, C->E, D->C, E->A} onto ABC gives minimal basis:",
+      options: ["{C -> A, AB -> C}", "{C -> E, AB -> D}", "{A -> B, B -> C}"], answer: 1 },
+    { q: "Projection exercise: R(ABCDE), F={A->D, BD->E, AC->E, DE->B} onto ABC gives:",
+      options: ["{AC -> B}", "{AB -> C}", "{BC -> A}"], answer: 1 },
+    { q: "Projection exercise: R(ABCDE), F={AB->D, AC->E, BC->D, D->A, E->B} onto ABC gives:",
+      options: ["{BC -> A, AC -> B}", "{AB -> C}", "{A -> B, B -> C}"], answer: 1 },
+    { q: "Projection exercise: R(ABCDE), F={A->B, B->C, C->D, D->E, E->A} onto ABC gives:",
+      options: ["{A -> B, B -> C, C -> A}", "{A -> C only}", "{B -> A only}"], answer: 1 },
+    { q: "A decomposition is dependency preserving if:",
+      options: ["(F1 ∪ F2 ∪ ... ∪ Fk) covers F", "F1 ∪ F2 ∪ ... ∪ Fk is empty", "F ⊆ F1 only"], answer: 1 },
+    { q: "For R(ABC) with F={A->B, B->C, C->A} decomposed into {AB, AC}, is it dependency preserving?",
+      options: ["Yes, because B->A and A->C together derive B->C", "No, because B->C is not written directly", "No, because R1 and R2 share A"], answer: 1 },
+    { q: "For R(ABCDE) with F={A->BC, CD->E, B->D, E->A} decomposed into {ABC, ADE}, which FDs are lost?",
+      options: ["CD -> E and B -> D", "A -> BC only", "E -> A only"], answer: 1 },
+    { q: "Why can't you use pairwise joining to test a 3-relation decomposition?",
+      options: ["Because pairwise losslessness doesn't guarantee overall losslessness - you must use the Chase Test", "Because pairwise joining always gives lossless results", "Because binary decompositions cannot have common attributes"], answer: 1 },
+    { q: "In the Chase Test, rows represent ____ and columns represent ____.",
+      options: ["Sub-relations; attributes of R", "Attributes of R; sub-relations", "Tuples; attributes"], answer: 1 },
+    { q: "In the Chase Test, what does 'a' represent in a cell?",
+      options: ["A known/agreed value in that column", "A spurious tuple", "An empty cell"], answer: 1 },
+    { q: "During the Chase Test, when an FD X -> Y fires on two matching rows, what happens to column Y?",
+      options: ["Both rows get the same symbol - 'a' if either already has 'a', otherwise a shared 'b'", "Both rows get deleted", "The rows are joined and a new row is added"], answer: 1 },
+    { q: "When does the Chase Test conclude that the decomposition is LOSSLESS?",
+      options: ["When some row has 'a' in every column", "When every cell contains 'b'", "When no row has 'a' in all columns"], answer: 1 },
+    { q: "When does the Chase Test conclude that the decomposition is LOSSY?",
+      options: ["When no row has all 'a' and no more changes can be made", "As soon as any 'b' appears", "When two rows match on an FD"], answer: 1 },
+    { q: "Chase Test on R(ABCD) with F={A->B, B->C, C->D, D->A} and {AB, BC, CD}: which FD first creates a partial all-'a' progression?",
+      options: ["B -> C copies 'a' into R1's C column, then C -> D completes R1", "A -> B completes R1 immediately", "D -> A deletes R3"], answer: 1 },
+    { q: "In the lossy Chase Test with R(ABCDE), Decomp={ABC, BCD, ACE}, F={B->E, CE->A}, what did B -> E do?",
+      options: ["Set E = b1 in both R1 and R2 because both had B=a", "Set E = a in R3", "Deleted R1"], answer: 1 },
+    { q: "In the 5-relation lossless Chase Test (AD, AB, BE, CDE, AE) with F={A->C, B->C, C->D, DE->C, CE->A}, which row ended up all 'a'?",
+      options: ["R3 = BE", "R1 = AD", "R4 = CDE"], answer: 1 },
+    { q: "In the 5-relation Chase Test above, which FD finally upgraded C from b1 to 'a' in R3 and R5?",
+      options: ["DE -> C, because R4 had C=a and R3,R4,R5 shared D=a,E=a", "A -> C alone", "CE -> A alone"], answer: 1 },
+    { q: "GATE 2021 Set 1: For D1={(P,Q,S,T),(P,T,X),(Q,Y),(Y,Z,W)}, which FD chain gives r1 all 'a's?",
+      options: ["P->X gives X=a, Q->Y gives Y=a, Y->ZW gives Z=a,W=a", "PQ->X only", "CE->A gives all a"], answer: 1 },
+    { q: "GATE 2021 Set 1: Why is D2={(P,Q,S),(T,X),(Q,Y),(Y,Z,W)} lossy?",
+      options: ["T and X are isolated in (T,X) and no FD can ever give them to the other rows", "Because Q->Y fails", "Because Y->ZW is missing"], answer: 1 },
+    { q: "What is the correct answer for GATE 2021 Set 1 (D1 vs D2)?",
+      options: ["D1 is lossless, D2 is lossy", "D1 is lossy, D2 is lossless", "Both are lossless"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
