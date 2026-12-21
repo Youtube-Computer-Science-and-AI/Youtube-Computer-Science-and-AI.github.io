@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 17 GATE PYQ on Decomposition, Lossless Joins, and Dependency Preservation</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 17: GATE PYQ on Decomposition, Lossless Joins, and Dependency Preservation</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>This lecture is a workout on previous-year GATE questions about decomposition, lossless joins, dependency preservation and the trade-off between 3NF and BCNF. We have already seen all the definitions and algorithms in earlier lectures. Here we apply them to real exam questions, which are short but usually pack a trap.</p>
+  <ul>
+    <li><strong>3NF redundancy</strong> - why 3NF can still have redundancy even though it satisfies the 3NF rule (GATE CSE 1990)</li>
+    <li><strong>Adequate normal form and cycle decompositions</strong> - GATE CSE 1998 and 1999</li>
+    <li><strong>Lossless + dependency preserving BCNF</strong> - which FD set makes this impossible (GATE CSE 2001)</li>
+    <li><strong>BCNF redundancy and the LMNOP decomposition</strong> - GATE CSE 2002</li>
+    <li><strong>Telling BCNF and 3NF apart</strong> - GATE CSE 2002 and the BCNF theorem (GATE CSE 2005)</li>
+    <li><strong>The PQRS decomposition</strong> - GATE CSE 2019</li>
+    <li><strong>Chase test on two decompositions</strong> - GATE CSE 2021 Set 1</li>
+    <li><strong>Two-attribute BCNF and the ABCD decomposition</strong> - GATE CSE 2022 and GATE IT 2006</li>
+    <li><strong>Dependency preserving but lossy</strong> - GATE 2001</li>
+  </ul>
+  <p>Each question has a worked answer box. Try to solve before opening.</p>
+</section>
+
+<section>
+  <h2>1. 3NF Can Still Have Redundancy</h2>
+
+  <h3>Question 1</h3>
+  <p><strong>GATE CSE 1990.</strong> Indicate which of the following statements are true. A relational database which is in 3NF may still have undesirable data redundancy because there may exist:</p>
+  <ol type="A">
+    <li>Transitive functional dependencies</li>
+    <li>Non-trivial functional dependencies involving prime attributes on the right-side</li>
+    <li>Non-trivial functional dependencies involving prime attributes only on the left-side</li>
+    <li>Non-trivial functional dependencies involving only prime attributes</li>
+  </ol>
+  <p>Here is a small 3NF relation that illustrates the issue. In <code>R(A, B, C)</code> with <code>F = {AB → C, C → A}</code>, the candidate keys are <code>AB</code> and <code>BC</code>, all attributes are prime, and the relation is in 3NF. Yet <code>C → A</code> has a non-superkey on the left:</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td>a1</td><td>b1</td><td>c1</td></tr>
+    <tr><td>a1</td><td>b2</td><td>c2</td></tr>
+    <tr><td>a1</td><td>b3</td><td>c1</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The 3NF rule:</strong> for every non-trivial FD <code>X → Y</code>, either <code>X</code> is a superkey or <code>Y</code> is a prime attribute.</p>
+    <p>If <code>X</code> is not a superkey, the only way <code>X → Y</code> can still be allowed inside 3NF is when <code>Y</code> is prime. That is exactly the loophole that lets redundancy survive in 3NF: <code>X</code> can repeat across rows, forcing the prime attribute <code>Y</code> to repeat too.</p>
+    <ul>
+      <li><strong>A is TRUE.</strong> A transitive chain <code>CK → X → P</code> with <code>P</code> prime is allowed in 3NF because the last arrow has a prime right side. It causes redundancy.</li>
+      <li><strong>B is TRUE.</strong> This is the same situation stated directly: a non-trivial FD with a prime attribute on the right can exist with a non-superkey on the left.</li>
+      <li><strong>C is FALSE.</strong> If prime attributes appear only on the left and the right is non-prime, then for 3NF the left must be a superkey. A superkey never repeats, so no redundancy is forced.</li>
+      <li><strong>D is TRUE.</strong> A dependency like <code>P1 → P2</code> where <code>P1</code> is not a superkey but both are prime is allowed in 3NF and can repeat.</li>
+    </ul>
+    <p>In the original single-choice version, <strong>Option B</strong> is the intended answer. As a multiple-select question, <strong>A, B and D</strong> are the true statements.</p>
+    <p>In the sample table above, look at <code>C = c1</code>: it appears in two rows and forces <code>A = a1</code> to repeat, demonstrating the redundancy that 3NF does not prevent.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 210" role="img" aria-label="The 3NF loophole: a candidate key reaches X, and X determines a prime attribute, allowing redundancy" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Why 3NF can still have redundancy</text>
+
+      <rect x="30" y="70" width="180" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="100" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Candidate key K</text>
+      <text x="120" y="122" text-anchor="middle" font-size="12" fill="#000">unique per row</text>
+
+      <line x1="215" y1="105" x2="300" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="305" y="70" width="220" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="415" y="98" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Attribute X</text>
+      <text x="415" y="120" text-anchor="middle" font-size="12" fill="#000">not a superkey  →  X can repeat</text>
+
+      <line x1="530" y1="105" x2="615" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="620" y="70" width="230" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="735" y="98" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Prime attribute P</text>
+      <text x="735" y="120" text-anchor="middle" font-size="12" fill="#000">3NF allows this arrow</text>
+
+      <text x="450" y="184" text-anchor="middle" font-size="13" fill="#000">K → X → P with P prime: 3NF accepts the FD, but P repeats because X repeats</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The 3NF loophole. A transitive chain to a prime attribute is allowed by 3NF, and because the intermediate attribute <code>X</code> is not a superkey, values repeat.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. Adequate Normal Form and a Cyclic Decomposition</h2>
+
+  <h3>Question 2</h3>
+  <p><strong>GATE CSE 1998.</strong> Which normal form is considered adequate for normal relational database design?</p>
+  <ol type="A">
+    <li>2NF</li>
+    <li>5NF</li>
+    <li>4NF</li>
+    <li>3NF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is D: 3NF.</strong></p>
+    <p>3NF is considered adequate because, for every relation <code>R</code>, there always exists a lossless and dependency-preserving decomposition into 3NF. BCNF is stricter but may lose dependency preservation; 4NF and 5NF are typically overkill in practice.</p>
+    <pre>3NF = lossless join + dependency preservation (always possible)
+⇒ adequate for normal relational database design</pre>
+  </details>
+
+  <h3>Question 3</h3>
+  <p><strong>GATE CSE 1999.</strong> Consider the schema <code>R = (S, T, U, V)</code> and the dependencies <code>S → T, T → U, U → V</code> and <code>V → S</code>. Let <code>R = (R₁ and R₂)</code> be a decomposition such that <code>R₁ ∩ R₂ ≠ ∅</code>. The decomposition is:</p>
+  <ol type="A">
+    <li>not in 2NF</li>
+    <li>in 2NF but not 3NF</li>
+    <li>in 3NF but not in 2NF</li>
+    <li>in both 2NF and 3NF</li>
+  </ol>
+  <p>A small sample instance of <code>R</code> satisfying the cycle:</p>
+  <table class="tt">
+    <tr><th>S</th><th>T</th><th>U</th><th>V</th></tr>
+    <tr><td>s1</td><td>t1</td><td>u1</td><td>v1</td></tr>
+    <tr><td>s2</td><td>t2</td><td>u2</td><td>v2</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is D: in both 2NF and 3NF.</strong></p>
+    <p>The dependencies form a cycle <code>S → T → U → V → S</code>. Because the cycle closes, every single attribute determines all the others:</p>
+    <pre>S+ = {S, T, U, V}
+T+ = {T, U, V, S}
+U+ = {U, V, S, T}
+V+ = {V, S, T, U}</pre>
+    <p>So every attribute is a candidate key of <code>R</code>. Any binary decomposition <code>R₁, R₂</code> that overlaps (<code>R₁ ∩ R₂ ≠ ∅</code>) yields sub-relations whose own candidate keys are just subsets of these attributes. In particular, every 2-attribute sub-relation is automatically in BCNF, and 3NF always implies 2NF. Thus the decomposition is in both 2NF and 3NF.</p>
+  </details>
+</section>
+
+<section>
+  <h2>3. Lossless and Dependency-Preserving BCNF - Which FD Set Fails?</h2>
+
+  <h3>Question 4</h3>
+  <p><strong>GATE CSE 2001.</strong> <code>R(A, B, C, D)</code> is a relation. Which of the following does <strong>not</strong> have a lossless-join, dependency-preserving BCNF decomposition?</p>
+  <ol type="A">
+    <li><code>A → B, B → CD</code></li>
+    <li><code>A → B, B → C, C → D</code></li>
+    <li><code>AB → C, C → AD</code></li>
+    <li><code>A → BCD</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+
+    <h4>Option A - F = { A → B, B → CD }</h4>
+    <pre>CK = {A}
+B → CD : B+ = {B, C, D}, not a superkey  ⇒  BCNF violation
+
+Split on B → CD (B+ = {B, C, D}):
+R₁ = {B, C, D}   F₁ = {B → CD}, CK = {B}   ⇒  BCNF
+R₂ = (R − B+) ∪ {B} = {A, B}   F₂ = {A → B}, CK = {A}   ⇒  BCNF
+
+Lossless: R₁ ∩ R₂ = {B}, B is CK of R₁
+Dependency preserving: F₁ ∪ F₂ = {B → CD, A → B} = F</pre>
+    <p>Option A works: lossless and dependency preserving.</p>
+
+    <h4>Option B - F = { A → B, B → C, C → D }</h4>
+    <pre>CK = {A}
+
+Decompose into R₁(A, B), R₂(B, C), R₃(C, D)
+All three are 2-attribute relations  ⇒  BCNF
+
+Lossless: R₁ ∩ R₂ = {B} is CK of R₂; R₂ ∩ R₃ = {C} is CK of R₃
+Dependency preserving: F₁ ∪ F₂ ∪ F₃ = {A → B, B → C, C → D} = F</pre>
+    <p>Option B works.</p>
+
+    <h4>Option C - F = { AB → C, C → AD }</h4>
+    <pre>Find CKs:
+  B never appears on RHS  ⇒  B is in every CK
+  AB+ = {A, B, C, D}   CK
+  BC+ = {B, C, A, D}   CK
+CK = {AB, BC}
+
+BCNF check:
+  AB → C : AB is CK  ⇒  superkey, OK
+  C → AD : C+ = {A, C, D}, missing B  ⇒  VIOLATION
+
+Split on C → AD:
+  R₁ = C+ = {A, C, D}   F₁ = {C → AD}, CK = {C}   ⇒  BCNF
+  R₂ = (R − C+) ∪ {C} = {B} ∪ {C} = {B, C}   F₂ = ∅   ⇒  BCNF
+
+Lossless: R₁ ∩ R₂ = {C}, C is CK of R₁   ✓
+
+Dependency preservation:
+  F₁ ∪ F₂ = {C → AD}
+  Check AB → C: (AB)+ in F₁ ∪ F₂ = {A, B}, C missing!
+  ⇒ AB → C is LOST  ⇒  NOT dependency preserving</pre>
+    <p>Option C is the one that fails: no lossless, dependency-preserving BCNF decomposition exists.</p>
+
+    <h4>Option D - F = { A → BCD }</h4>
+    <pre>CK = {A}
+A is a superkey  ⇒  already in BCNF  ⇒  no split needed</pre>
+    <p>Option D is already BCNF.</p>
+
+    <p><strong>Conclusion:</strong> the correct answer is <strong>Option C</strong>.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 230" role="img" aria-label="GATE 2001 Option C: R(ABCD) with AB to C and C to AD splits into R(ACD) and R(BC), and AB to C is lost" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">GATE CSE 2001 Option C - why AB → C is lost</text>
+
+      <rect x="330" y="45" width="240" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(ABCD)</text>
+
+      <line x1="450" y1="91" x2="450" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="220" y1="105" x2="680" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="220" y1="105" x2="220" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="680" y1="105" x2="680" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <text x="450" y="100" text-anchor="middle" font-size="12" fill="#000">split on C → AD (C⁺ = ACD)</text>
+
+      <rect x="100" y="130" width="240" height="52" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="220" y="152" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₁(ACD)</text>
+      <text x="220" y="172" text-anchor="middle" font-size="12" fill="#000">FD: C → AD</text>
+
+      <rect x="560" y="130" width="240" height="52" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="680" y="152" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₂(BC)</text>
+      <text x="680" y="172" text-anchor="middle" font-size="12" fill="#000">FD: none</text>
+
+      <text x="450" y="210" text-anchor="middle" font-size="13" fill="#000">AB → C cannot be derived: (AB)⁺ = {A, B}  ⇒  LOST</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - Option C of GATE CSE 2001. Isolating <code>C → AD</code> forces <code>A</code> into <code>R₁</code> and <code>B</code> into <code>R₂</code>, so <code>AB → C</code> can no longer be enforced.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>4. BCNF Redundancy and the LMNOP Decomposition</h2>
+
+  <h3>Question 5</h3>
+  <p><strong>GATE CSE 2002.</strong> Relation <code>R</code> with an associated set of functional dependencies <code>F</code> is decomposed into BCNF. The redundancy (arising out of functional dependencies) in the resulting set of relations is:</p>
+  <ol type="A">
+    <li>Zero</li>
+    <li>More than zero but less than that of an equivalent 3NF decomposition</li>
+    <li>Proportional to the size of <code>F⁺</code></li>
+    <li>Indeterminate</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A: Zero.</strong></p>
+    <p>In BCNF, every non-trivial FD <code>X → Y</code> has <code>X</code> as a superkey. A superkey is unique per row, so the same <code>X</code> value never repeats. Therefore <code>Y</code> is never forced to repeat either. Redundancy arising out of functional dependencies is zero.</p>
+    <p>Note the careful wording: zero redundancy <em>due to functional dependencies</em>. Other sources such as multi-valued dependencies can still cause redundancy, and those are handled by 4NF.</p>
+  </details>
+
+  <h3>Question 6</h3>
+  <p><strong>GATE CSE 2002.</strong> For relation <code>R = (L, M, N, O, P)</code>, the following dependencies hold:</p>
+  <pre>M → O,   NO → P,   P → L,   L → MN</pre>
+  <p><code>R</code> is decomposed into <code>R₁ = (L, M, N, P)</code> and <code>R₂ = (M, O)</code>.</p>
+  <p><strong>A.</strong> Is the decomposition lossless? Explain.</p>
+  <p><strong>B.</strong> Is the decomposition dependency preserving? If not, list the dependencies that are not preserved.</p>
+  <p><strong>C.</strong> What is the highest normal form satisfied by the decomposition?</p>
+  <p>Here is a small sample instance of <code>R</code> satisfying all four FDs:</p>
+  <table class="tt">
+    <tr><th>L</th><th>M</th><th>N</th><th>O</th><th>P</th></tr>
+    <tr><td>l1</td><td>m1</td><td>n1</td><td>o1</td><td>p1</td></tr>
+    <tr><td>l2</td><td>m2</td><td>n2</td><td>o2</td><td>p2</td></tr>
+    <tr><td>l3</td><td>m3</td><td>n3</td><td>o3</td><td>p3</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>First, compute the candidate keys and closures in R.</strong></p>
+    <pre>M+  = {M, O}
+N+  = {N}
+P+  = {P, L, M, N, O}
+L+  = {L, M, N, O, P}
+O+  = {O}</pre>
+    <p>The candidate keys of <code>R</code> are <code>L</code> and <code>P</code>.</p>
+
+    <h4>Part A - Lossless-join check</h4>
+    <pre>R₁ ∩ R₂ = {M}
+M+ = {M, O} = R₂   ⇒  M is a superkey of R₂</pre>
+    <p>Since the common attribute is a superkey of <code>R₂</code>, the decomposition is <strong>lossless</strong>.</p>
+
+    <h4>Part B - Dependency preservation</h4>
+    <p>Project <code>F</code> onto <code>R₁(L, M, N, P)</code>:</p>
+    <pre>L+ ∩ {L, M, N, P} = {L, M, N, O, P} ∩ {L, M, N, P} = {L, M, N, P}  ⇒  L → MNP
+P+ ∩ {L, M, N, P} = {P, L, M, N, O} ∩ {L, M, N, P} = {L, M, N, P}  ⇒  P → LMN
+M+ ∩ {L, M, N, P} = {M, O} ∩ {L, M, N, P} = {M}   ⇒  nothing
+N+ ∩ {L, M, N, P} = {N}   ⇒  nothing</pre>
+    <p>So <code>F₁ = {L → MNP, P → LMN}</code>.</p>
+    <p>Project <code>F</code> onto <code>R₂(M, O)</code>:</p>
+    <pre>F₂ = {M → O}</pre>
+    <p>Combine and compare with <code>F</code>:</p>
+    <pre>F₁ ∪ F₂ = { L → MNP,  P → LMN,  M → O }
+F       = { M → O,  NO → P,  P → L,  L → MN }
+
+M → O    : in F₂                         ✓ preserved
+P → L    : implied by P → LMN            ✓ preserved
+L → MN   : implied by L → MNP            ✓ preserved
+NO → P   : (NO)⁺ in F₁ ∪ F₂ = {N, O}     ✗ LOST</pre>
+    <p><strong>Part B answer:</strong> the decomposition is <strong>not dependency preserving</strong>. The dependency not preserved is <code>NO → P</code> (and all non-trivial FDs derivable from it, such as <code>NO → L</code>, <code>NO → M</code>, <code>NO → N</code>).</p>
+
+    <h4>Part C - Highest normal form</h4>
+    <pre>R₁(L, M, N, P):
+   CK = {L, P}
+   L → MNP : L is a CK  ⇒  superkey
+   P → LMN : P is a CK  ⇒  superkey
+   ⇒ R₁ is in BCNF
+
+R₂(M, O):
+   CK = {M}
+   M → O : M is a CK  ⇒  superkey
+   ⇒ R₂ is in BCNF</pre>
+    <p><strong>Part C answer:</strong> both relations are in BCNF, so the highest normal form is <strong>BCNF</strong>.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 230" role="img" aria-label="LMNOP decomposition into R1(LMNP) and R2(MO) on M: lossless, but NO to P is lost" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">LMNOP → R₁(LMNP) and R₂(MO)</text>
+
+      <rect x="330" y="45" width="240" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(L, M, N, O, P)</text>
+
+      <line x1="450" y1="91" x2="450" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="230" y1="105" x2="670" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="230" y1="105" x2="230" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="670" y1="105" x2="670" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <text x="450" y="100" text-anchor="middle" font-size="12" fill="#000">decomposition</text>
+
+      <rect x="100" y="130" width="260" height="52" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="152" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₁(L, M, N, P)</text>
+      <text x="230" y="172" text-anchor="middle" font-size="12" fill="#000">FDs: L → MNP, P → LMN</text>
+
+      <rect x="540" y="130" width="260" height="52" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="670" y="152" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₂(M, O)</text>
+      <text x="670" y="172" text-anchor="middle" font-size="12" fill="#000">FD: M → O</text>
+
+      <text x="450" y="210" text-anchor="middle" font-size="13" fill="#000">R₁ ∩ R₂ = M,  M is CK of R₂  ⇒  lossless</text>
+      <text x="450" y="228" text-anchor="middle" font-size="13" fill="#000">NO → P lost because O is in R₂ and N is in R₁</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - The LMNOP decomposition. Lossless because <code>R₁ ∩ R₂ = {M}</code> is the key of <code>R₂</code>, but dependency preserving fails because <code>NO → P</code> needs both <code>N</code> and <code>O</code> together.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>5. Telling BCNF and 3NF Apart, and the Normal Form Theorem</h2>
+
+  <h3>Question 7</h3>
+  <p><strong>GATE CSE 2002.</strong> Relation <code>R</code> is decomposed using a set of functional dependencies <code>F</code>, and relation <code>S</code> is decomposed using another set of functional dependencies <code>G</code>. One decomposition is definitely BCNF, the other is definitely 3NF, but it is not known which is which. To make a guaranteed identification, which one of the following tests should be used on the decompositions? (Assume that the closures of <code>F</code> and <code>G</code> are available.)</p>
+  <ol type="A">
+    <li>Dependency-preservation</li>
+    <li>Lossless-join</li>
+    <li>BCNF definition</li>
+    <li>3NF definition</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is C: BCNF definition.</strong></p>
+    <p>Here is why each test does or does not guarantee identification:</p>
+    <ul>
+      <li><strong>Dependency-preservation (A):</strong> BCNF <em>might</em> also happen to be dependency preserving, so both decompositions could pass the test. Not guaranteed.</li>
+      <li><strong>Lossless-join (B):</strong> Both BCNF and 3NF decompositions are always lossless. Both pass. Not useful.</li>
+      <li><strong>BCNF definition (C):</strong> Works every time. Test each decomposition against the BCNF definition (every FD's left side is a superkey). The one that passes is BCNF, the other is 3NF.</li>
+      <li><strong>3NF definition (D):</strong> Every BCNF relation is also in 3NF, so both decompositions pass the 3NF test. Not useful.</li>
+    </ul>
+    <pre>BCNF decomp  ⇒  lossless ✓   dependency preserving: maybe ✓ / maybe ✗
+3NF decomp   ⇒  lossless ✓   dependency preserving: always ✓
+Both satisfy 3NF definition.
+Only BCNF definition distinguishes them.</pre>
+  </details>
+
+  <h3>Question 8</h3>
+  <p><strong>GATE CSE 2005.</strong> Which one of the following statements about normal forms is FALSE?</p>
+  <ol type="A">
+    <li>BCNF is stricter than 3NF</li>
+    <li>Lossless, dependency-preserving decomposition into 3NF is always possible</li>
+    <li>Lossless, dependency-preserving decomposition into BCNF is always possible</li>
+    <li>Any relation with two attributes is in BCNF</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is C - this is the FALSE statement.</strong></p>
+    <ul>
+      <li><strong>A is true.</strong> BCNF is stricter than 3NF.</li>
+      <li><strong>B is true.</strong> A lossless and dependency-preserving 3NF decomposition always exists (Bernstein synthesis).</li>
+      <li><strong>C is FALSE.</strong> A lossless BCNF decomposition always exists, but dependency preservation may be lost. For example, <code>R(ABC)</code> with <code>AB → C</code> and <code>C → B</code> cannot be decomposed into BCNF without losing <code>AB → C</code>.</li>
+      <li><strong>D is true.</strong> A two-attribute relation has only single-attribute non-trivial FDs, and every such LHS is automatically a superkey.</li>
+    </ul>
+  </details>
+</section>
+
+<section>
+  <h2>6. The 2019 PQRS Decomposition</h2>
+
+  <h3>Question 9</h3>
+  <p><strong>GATE CSE 2019.</strong> Let the set of functional dependencies <code>F = {QR → S, R → P, S → Q}</code> hold on a relation schema <code>X = (P, Q, R, S)</code>. <code>X</code> is not in BCNF. Suppose <code>X</code> is decomposed into two schemas <code>Y</code> and <code>Z</code>, where <code>Y = (P, R)</code> and <code>Z = (Q, R, S)</code>.</p>
+  <p>Consider the two statements below:</p>
+  <p><strong>I.</strong> Both <code>Y</code> and <code>Z</code> are in BCNF.</p>
+  <p><strong>II.</strong> The decomposition of <code>X</code> into <code>Y</code> and <code>Z</code> is dependency preserving and lossless.</p>
+  <p>Which of the above statements is/are correct?</p>
+  <ol type="A">
+    <li>Both I and II</li>
+    <li>I only</li>
+    <li>II only</li>
+    <li>Neither I nor II</li>
+  </ol>
+  <p>A sample instance of <code>X</code> satisfying all three FDs:</p>
+  <table class="tt">
+    <tr><th>P</th><th>Q</th><th>R</th><th>S</th></tr>
+    <tr><td>p1</td><td>q1</td><td>r1</td><td>s1</td></tr>
+    <tr><td>p1</td><td>q2</td><td>r1</td><td>s2</td></tr>
+    <tr><td>p2</td><td>q1</td><td>r2</td><td>s1</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - project the FDs onto Y(PR) and Z(QRS).</strong></p>
+    <pre>On Y(P, R): R+ = {R, P} ∩ {P, R} = {P, R}   ⇒  R → P
+            P+ = {P}
+   F_Y = { R → P }
+
+On Z(Q, R, S): QR+ = {Q, R, S, P} ∩ {Q, R, S} = {Q, R, S}  ⇒  QR → S
+               S+  = {S, Q} ∩ {Q, R, S} = {S, Q}           ⇒  S → Q
+               R+  = {R, P} ∩ {Q, R, S} = {R}             ⇒  nothing
+   F_Z = { QR → S, S → Q }</pre>
+
+    <p><strong>Step 2 - check Statement I (both Y and Z in BCNF).</strong></p>
+    <pre>Y(P, R): CK = {R};  R → P has superkey on the left  ⇒  Y is BCNF ✓
+
+Z(Q, R, S):
+   Find CKs:
+     R is missing from all RHS of QR → S and S → Q
+     QR+ = {Q, R, S}    CK
+     SR+ = {S, R, Q}    CK
+   CK_Z = {QR, SR}
+   S → Q : S+ = {S, Q}, missing R  ⇒  S is NOT a superkey  ⇒  VIOLATION
+   Z is in 3NF (Q is prime), NOT in BCNF</pre>
+    <p><strong>Statement I is FALSE.</strong></p>
+
+    <p><strong>Step 3 - check Statement II (lossless and dependency preserving).</strong></p>
+    <pre>Lossless:
+   Y ∩ Z = {P, R} ∩ {Q, R, S} = {R}
+   R+ in Y = {R, P} = Y  ⇒  R is a superkey of Y
+   ⇒ lossless ✓
+
+Dependency preservation:
+   F_Y ∪ F_Z = { R → P } ∪ { QR → S, S → Q }
+             = { QR → S, R → P, S → Q }
+             = F
+   Every original FD is present  ⇒  dependency preserving ✓</pre>
+    <p><strong>Statement II is TRUE.</strong></p>
+
+    <p><strong>Conclusion:</strong> only II is correct. <strong>Option C.</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>7. Chase Test - D₁ vs. D₂</h2>
+
+  <h3>Question 10</h3>
+  <p><strong>GATE CSE 2021 Set 1.</strong> Consider the relation <code>R(P, Q, S, T, X, Y, Z, W)</code> with the following functional dependencies:</p>
+  <pre>PQ → X;   P → YX;   Q → Y;   Y → ZW</pre>
+  <p>Consider the decomposition of <code>R</code> into constituent relations according to two schemes:</p>
+  <ul>
+    <li><code>D₁: [(P, Q, S, T); (P, T, X); (Q, Y); (Y, Z, W)]</code></li>
+    <li><code>D₂: [(P, Q, S); (T, X); (Q, Y); (Y, Z, W)]</code></li>
+  </ul>
+  <p>Which one of the following options is correct?</p>
+  <ol type="A">
+    <li><code>D₁</code> is a lossless decomposition, but <code>D₂</code> is a lossy decomposition</li>
+    <li><code>D₁</code> is a lossy decomposition, but <code>D₂</code> is a lossless decomposition</li>
+    <li>Both <code>D₁</code> and <code>D₂</code> are lossless decompositions</li>
+    <li>Both <code>D₁</code> and <code>D₂</code> are lossy decompositions</li>
+  </ol>
+  <p>A small sample instance of <code>R</code>:</p>
+  <table class="tt">
+    <tr><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+    <tr><td>p1</td><td>q1</td><td>s1</td><td>t1</td><td>x1</td><td>y1</td><td>z1</td><td>w1</td></tr>
+    <tr><td>p1</td><td>q1</td><td>s2</td><td>t2</td><td>x1</td><td>y1</td><td>z1</td><td>w1</td></tr>
+    <tr><td>p2</td><td>q2</td><td>s3</td><td>t3</td><td>x2</td><td>y2</td><td>z2</td><td>w2</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>First, split the compound FDs into singleton right-hand sides:</p>
+    <pre>F = { PQ → X,  P → Y,  P → X,  Q → Y,  Y → Z,  Y → W }</pre>
+
+    <h4>Testing D₁ - start with the initial matrix</h4>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>PQST</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>PTX</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply P → X:</strong> <code>PQST</code> and <code>PTX</code> both have <code>P = a</code>. <code>PTX</code> has <code>X = a</code>, so copy <code>a</code> into <code>PQST</code>'s <code>X</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>PQST</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>PTX</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply Q → Y:</strong> <code>PQST</code> and <code>QY</code> both have <code>Q = a</code>. <code>QY</code> has <code>Y = a</code>, so copy <code>a</code> into <code>PQST</code>'s <code>Y</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>PQST</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>PTX</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply Y → Z and Y → W:</strong> <code>PQST</code> and <code>YZW</code> both have <code>Y = a</code>. Copy <code>Z = a</code> and <code>W = a</code> into <code>PQST</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>PQST</strong></td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>PTX</strong></td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+    <p>Row <code>PQST</code> is all <code>a</code>'s ⇒ <strong>D₁ is lossless.</strong></p>
+
+    <h4>Testing D₂ - start with the initial matrix</h4>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>PQS</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>TX</strong></td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply Q → Y:</strong> <code>PQS</code> and <code>QY</code> both have <code>Q = a</code>. Copy <code>Y = a</code> into <code>PQS</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>PQS</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>TX</strong></td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply Y → Z and Y → W:</strong> <code>PQS</code> and <code>YZW</code> both have <code>Y = a</code>. Copy <code>Z = a</code> and <code>W = a</code> into <code>PQS</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>P</th><th>Q</th><th>S</th><th>T</th><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+      <tr><td><strong>PQS</strong></td><td>a</td><td>a</td><td>a</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>TX</strong></td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>QY</strong></td><td>-</td><td>a</td><td>-</td><td>-</td><td>-</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>YZW</strong></td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Check further FDs:</strong></p>
+    <ul>
+      <li><code>PQ → X</code>: no second row has <code>(P, Q) = (a, a)</code>, so no copying possible.</li>
+      <li><code>P → Y</code>, <code>P → X</code>: only <code>PQS</code> has <code>P = a</code>; no change.</li>
+      <li><code>TX</code> has <code>T, X</code> and no FD has <code>T</code> or <code>X</code> on the left. So <code>T</code> can never appear in any other row and <code>P, Q, S, Y, Z, W</code> can never appear in <code>TX</code>.</li>
+    </ul>
+    <p>No row can ever have all <code>a</code>'s ⇒ <strong>D₂ is lossy.</strong></p>
+
+    <p><strong>Conclusion:</strong> D₁ is lossless, D₂ is lossy. <strong>Option A.</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>8. Two-Attribute BCNF and the ABCD Chase</h2>
+
+  <h3>Question 11</h3>
+  <p><strong>GATE CSE 2022.</strong> In a relational data model, which one of the following statements is <strong>TRUE</strong>?</p>
+  <ol type="A">
+    <li>A relation with only two attributes is always in BCNF.</li>
+    <li>If all attributes of a relation are prime attributes, then the relation is in BCNF.</li>
+    <li>Every relation has at least one non-prime attribute.</li>
+    <li>BCNF decompositions preserve functional dependencies.</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A.</strong></p>
+    <ul>
+      <li><strong>A is TRUE.</strong> With two attributes, any non-trivial FD is <code>A → B</code> or <code>B → A</code>; the single attribute on the left is automatically a superkey. So BCNF holds.</li>
+      <li><strong>B is FALSE.</strong> All attributes prime guarantees 3NF, not BCNF. Example: <code>R(ABC)</code> with <code>AB → C</code> and <code>C → A</code>; all attributes are prime, yet <code>C → A</code> violates BCNF.</li>
+      <li><strong>C is FALSE.</strong> If every attribute is part of some candidate key, there are no non-prime attributes (empty set).</li>
+      <li><strong>D is FALSE.</strong> BCNF decompositions always preserve losslessness, but dependency preservation is not guaranteed.</li>
+    </ul>
+  </details>
+
+  <h3>Question 12</h3>
+  <p><strong>GATE IT 2006.</strong> Let <code>R(A, B, C, D)</code> be a relational schema with the following functional dependencies: <code>A → B, B → C, C → D</code> and <code>D → B</code>. The decomposition of <code>R</code> into <code>(A, B), (B, C), (B, D)</code>:</p>
+  <ol type="A">
+    <li>gives a lossless join, and is dependency preserving</li>
+    <li>gives a lossless join, but is not dependency preserving</li>
+    <li>does not give a lossless join, but is dependency preserving</li>
+    <li>does not give a lossless join and is not dependency preserving</li>
+  </ol>
+  <p>A small sample instance of <code>R</code>:</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>a1</td><td>b1</td><td>c1</td><td>d1</td></tr>
+    <tr><td>a2</td><td>b2</td><td>c2</td><td>d2</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - Chase test for lossless join.</strong></p>
+    <p>Rows are the three sub-relations; columns are <code>A, B, C, D</code>.</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>AB</strong></td><td>a</td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td><strong>BC</strong></td><td>-</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>BD</strong></td><td>-</td><td>a</td><td>-</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply B → C:</strong> all three rows have <code>B = a</code>. Since <code>BC</code> has <code>C = a</code>, copy <code>a</code> into <code>AB</code> and <code>BD</code>'s <code>C</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>AB</strong></td><td>a</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>BC</strong></td><td>-</td><td>a</td><td>a</td><td>-</td></tr>
+      <tr><td><strong>BD</strong></td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+
+    <p><strong>Apply C → D:</strong> all three rows have <code>C = a</code>. Since <code>BD</code> has <code>D = a</code>, copy <code>a</code> into <code>AB</code> and <code>BC</code>'s <code>D</code>:</p>
+    <table class="tt">
+      <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td><strong>AB</strong></td><td>a</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>BC</strong></td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+      <tr><td><strong>BD</strong></td><td>-</td><td>a</td><td>a</td><td>a</td></tr>
+    </table>
+    <p>Row <code>AB</code> is all <code>a</code>'s ⇒ <strong>lossless.</strong></p>
+
+    <p><strong>Step 2 - dependency preservation.</strong></p>
+    <p>Project the original FDs onto each sub-relation:</p>
+    <pre>R₁(A, B):   F₁ = { A → B }
+R₂(B, C):   B+ = {B, C, D, ...} ∩ {B, C} = {B, C}  ⇒  B → C
+            C+ = {C, D, B, ...} ∩ {B, C} = {B, C}  ⇒  C → B
+            F₂ = { B → C, C → B }
+R₃(B, D):   B+ ∩ {B, D} = {B, D}                   ⇒  B → D
+            D+ = {D, B, C, ...} ∩ {B, D} = {B, D}  ⇒  D → B
+            F₃ = { B → D, D → B }</pre>
+    <p>Check every original FD against <code>F₁ ∪ F₂ ∪ F₃</code>:</p>
+    <pre>A → B : in F₁                                ✓ preserved
+B → C : in F₂                                ✓ preserved
+D → B : in F₃                                ✓ preserved
+C → D : from C → B (in F₂) and B → D (in F₃)
+        ⇒ C → B → D                          ✓ preserved</pre>
+    <p>All four original FDs are preserved.</p>
+    <p><strong>Conclusion:</strong> lossless and dependency preserving. <strong>Option A.</strong></p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 220" role="img" aria-label="Chase test for R(ABCD) with A to B, B to C, C to D, D to B decomposed into AB, BC, BD: row AB becomes all a's" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Chase test for R(A, B, C, D) → (AB), (BC), (BD)</text>
+
+      <rect x="40" y="60" width="240" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="160" y="85" text-anchor="middle" font-size="12" font-weight="bold" fill="#000">Initial matrix</text>
+      <text x="160" y="105" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">AB : a a - -</text>
+      <text x="160" y="122" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">BC : - a a -</text>
+      <text x="160" y="139" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">BD : - a - a</text>
+
+      <line x1="285" y1="105" x2="325" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="305" y="96" text-anchor="middle" font-size="11" font-family="monospace" fill="#000">B→C</text>
+
+      <rect x="330" y="60" width="240" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="85" text-anchor="middle" font-size="12" font-weight="bold" fill="#000">After B → C</text>
+      <text x="450" y="105" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">AB : a a a -</text>
+      <text x="450" y="122" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">BC : - a a -</text>
+      <text x="450" y="139" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">BD : - a a a</text>
+
+      <line x1="575" y1="105" x2="615" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="595" y="96" text-anchor="middle" font-size="11" font-family="monospace" fill="#000">C→D</text>
+
+      <rect x="620" y="60" width="250" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="745" y="85" text-anchor="middle" font-size="12" font-weight="bold" fill="#000">After C → D</text>
+      <text x="745" y="105" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">AB : a a a a  ← all a</text>
+      <text x="745" y="122" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">BC : - a a a</text>
+      <text x="745" y="139" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">BD : - a a a</text>
+
+      <text x="450" y="195" text-anchor="middle" font-size="12" fill="#000">AB has all a's  ⇒  lossless</text>
+      <text x="450" y="213" text-anchor="middle" font-size="12" fill="#000">F₁ ∪ F₂ ∪ F₃ includes A→B, B→C, D→B; C→B→D gives C→D</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - The Chase test for the ABCD decomposition. Applying <code>B → C</code> and then <code>C → D</code> fills the <code>AB</code> row with all <code>a</code>'s, so the decomposition is lossless.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>9. Dependency Preserving but Lossy</h2>
+
+  <h3>Question 13</h3>
+  <p><strong>GATE 2001.</strong> Consider a schema <code>R(A, B, C, D)</code> and functional dependencies <code>A → B</code> and <code>C → D</code>. Then the decomposition of <code>R</code> into <code>R₁(A, B)</code> and <code>R₂(C, D)</code> is:</p>
+  <ol type="A">
+    <li>dependency preserving and lossless join</li>
+    <li>lossless join but not dependency preserving</li>
+    <li>dependency preserving but not lossless join</li>
+    <li>not dependency preserving and not lossless join</li>
+  </ol>
+  <p>A small sample instance of <code>R</code>:</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>a1</td><td>b1</td><td>c1</td><td>d1</td></tr>
+    <tr><td>a2</td><td>b2</td><td>c2</td><td>d2</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is C: dependency preserving but not lossless join.</strong></p>
+    <p><strong>Dependency preservation check:</strong></p>
+    <pre>R₁(A, B): F₁ = { A → B }
+R₂(C, D): F₂ = { C → D }
+F₁ ∪ F₂ = { A → B, C → D } = F
+⇒ every original FD is preserved</pre>
+    <p><strong>Lossless join check:</strong></p>
+    <pre>R₁ ∩ R₂ = {A, B} ∩ {C, D} = ∅
+No common attributes  ⇒  R₁ ⋈ R₂ = R₁ × R₂ (Cartesian product)
+⇒ NOT lossless</pre>
+    <p>Project the sample instance onto the two tables:</p>
+    <table class="tt">
+      <tr><th colspan="2">R₁(A, B)</th></tr>
+      <tr><th>A</th><th>B</th></tr>
+      <tr><td>a1</td><td>b1</td></tr>
+      <tr><td>a2</td><td>b2</td></tr>
+    </table>
+    <table class="tt">
+      <tr><th colspan="2">R₂(C, D)</th></tr>
+      <tr><th>C</th><th>D</th></tr>
+      <tr><td>c1</td><td>d1</td></tr>
+      <tr><td>c2</td><td>d2</td></tr>
+    </table>
+    <p>Joining without a common attribute produces 2 × 2 = 4 rows, including spurious rows <code>(a1, b1, c2, d2)</code> and <code>(a2, b2, c1, d1)</code> that never existed in <code>R</code>. So the decomposition is lossy.</p>
+    <p><strong>Conclusion:</strong> dependency preserving but not lossless join.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>3NF redundancy loophole:</strong> a non-trivial FD with a non-superkey on the left and a prime attribute on the right is allowed in 3NF but can cause repetition and redundancy (GATE CSE 1990).</li>
+    <li><strong>Adequate normal form:</strong> 3NF is considered adequate because a lossless and dependency-preserving 3NF decomposition always exists (GATE CSE 1998).</li>
+    <li><strong>Cyclic schema:</strong> in <code>R(S,T,U,V)</code> with <code>S→T→U→V→S</code>, every attribute is a candidate key, so any normalized overlapping decomposition is in 2NF and 3NF (GATE CSE 1999).</li>
+    <li><strong>BCNF decomposition cannot always preserve dependencies:</strong> <code>R(ABCD)</code> with <code>AB → C, C → AD</code> loses <code>AB → C</code> when split into <code>R(ACD)</code> and <code>R(BC)</code> (GATE CSE 2001).</li>
+    <li><strong>Redundancy in BCNF:</strong> FD-based redundancy is zero, because every determinant is a superkey (GATE CSE 2002).</li>
+    <li><strong>LMNOP decomposition:</strong> <code>R₁(LMNP)</code> and <code>R₂(MO)</code> is lossless (M is a key of R₂), BCNF on both sides, but not dependency preserving - <code>NO → P</code> is lost (GATE CSE 2002).</li>
+    <li><strong>BCNF vs 3NF identification:</strong> only testing the BCNF definition gives a guaranteed answer; dependency preservation and lossless join cannot distinguish them (GATE CSE 2002).</li>
+    <li><strong>Normal form theorem:</strong> lossless and dependency-preserving decomposition into BCNF is not always possible; into 3NF it always is (GATE CSE 2005).</li>
+    <li><strong>PQRS 2019:</strong> <code>Y(PR)</code> and <code>Z(QRS)</code> is lossless and dependency preserving, but <code>Z</code> is not BCNF because <code>S → Q</code> has a non-superkey on the left.</li>
+    <li><strong>Chase test for non-binary decompositions:</strong> build the matrix, place <code>a</code> in each sub-relation's own attributes, apply FDs repeatedly; an all-<code>a</code> row means lossless (GATE CSE 2021 Set 1).</li>
+    <li><strong>Two-attribute relations are always BCNF</strong> (GATE CSE 2022).</li>
+    <li><strong>ABCD IT 2006:</strong> decomposition <code>(AB),(BC),(BD)</code> is lossless and dependency preserving; <code>C → D</code> is recovered via <code>C → B → D</code>.</li>
+    <li><strong>AB/CD 2001:</strong> <code>R₁(AB)</code> and <code>R₂(CD)</code> is dependency preserving but lossy because <code>R₁ ∩ R₂ = ∅</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) For <code>R(A, B, C)</code> with <code>F = {AB → C, C → B}</code>, show that the relation is in 3NF but not in BCNF, and that its BCNF decomposition loses <code>AB → C</code>.<br>
+     (b) Use the Chase test to check whether <code>R(ABCD)</code> with <code>F = {A → B, B → C, C → D, D → A}</code> decomposed into <code>(AB), (BC), (CD)</code> is lossless.<br>
+     (c) For <code>R(A, B, C, D, E)</code> with <code>F = {AB → C, CD → E, E → A}</code>, find a candidate key and check whether <code>R₁(ABC)</code>, <code>R₂(CDE)</code>, <code>R₃(AE)</code> is lossless and dependency preserving.<br>
+     (d) Explain why the BCNF decomposition algorithm can lose a functional dependency while the 3NF synthesis algorithm cannot.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) R(ABC), F = {AB → C, C → B}
+    CKs: AB+ = {A,B,C} (CK), BC+ = {B,C}? C→B adds B => {B,C}, A missing.
+         Wait BC+ = {B,C} -> C→B nothing new => {B,C}, not CK.
+         Try AC+: A,C -> C→B gives B => {A,B,C} CK.
+    Actually CKs: AB (from AB→C) and AC (from C→B: AC+ = {A,C,B}).
+    Prime = {A, B, C}; Non-prime = ∅.
+    Every attribute is prime  =>  3NF holds.
+    Check C → B: C+ = {C, B} ≠ {A, B, C} => C not superkey => BCNF violation.
+
+    BCNF split on C → B:
+      R₁(CB): CK = {C}, FD C → B  =>  BCNF
+      R₂(AC): no FDs, CK = {A, C} =>  BCNF
+    Lossless: R₁ ∩ R₂ = {C}, C is CK of R₁.
+    Dependency preservation:
+      F₁ ∪ F₂ = {C → B}
+      Check AB → C: (AB)+ = {A, B}, missing C ⇒ LOST.
+      So BCNF decomposition is lossless but NOT dependency preserving.
+
+(b) R(ABCD), F = {A → B, B → C, C → D, D → A}, decomp (AB),(BC),(CD)
+
+    Initial matrix:
+              A   B   C   D
+    AB        a   a   -   -
+    BC        -   a   a   -
+    CD        -   -   a   a
+
+    Apply B → C: AB and BC have B=a; BC has C=a => AB gets C=a
+              A   B   C   D
+    AB        a   a   a   -
+    BC        -   a   a   -
+    CD        -   -   a   a
+
+    Apply C → D: AB, BC, CD have C=a; CD has D=a => AB, BC get D=a
+              A   B   C   D
+    AB        a   a   a   a    <- all a
+    BC        -   a   a   a
+    CD        -   -   a   a
+
+    Row AB is all a's  =>  lossless.
+
+(c) R(ABCDE), F = {AB → C, CD → E, E → A}
+    Find CK:
+      B never on RHS => B in every CK
+      D never on RHS => D in every CK
+      BD+ = {B, D}  no rule fires
+      ABD+ = {A, B, D} -> {A, B, C, D} (AB→C) -> {A, B, C, D, E} (CD→E)  CK
+      BCD+ = {B, C, D} -> {B, C, D, E} (CD→E) -> {B, C, D, E, A} (E→A)   CK
+      BDE+ = {B, D, E} -> {B, D, E, A} (E→A) -> {B, D, E, A} no C? AB→C needs A,B => C! => {A,B,C,D,E} CK
+    So CKs include ABD, BCD, BDE.
+
+    Decomp: R₁(ABC), R₂(CDE), R₃(AE)
+    Losslessness via Chase:
+      Rows: ABC, CDE, AE over A B C D E
+      Initial:
+        ABC: a a a - -
+        CDE: - - a a a
+        AE : a - - - a
+      Apply AB → C? need A,B = a,a: only ABC has both; no other row has B.
+      Apply CD → E: CDE has C,D=a,a -> E=a already; no other row has C,D=a.
+      Apply E → A: CDE has E=a, AE has E=a -> A in AE = a, so CDE gets A=a.
+        After: CDE: a - a a a
+      Now A=a in ABC, CDE, AE. Apply? AB→C needs B; no other has B. CD→E already.
+      E→A already.
+      No row all a. It is lossy. Also check lossless via binary? not binary.
+      So not lossless. Also dependency preservation? F1 on ABC: AB→C.
+      F2 on CDE: CD→E. F3 on AE: E→A? E+ in F = {E,A,B,C,D} ∩ AE = {A,E} => E→A.
+      F1∪F2∪F3 = {AB→C, CD→E, E→A} = F. Dependency preserving but lossy.
+
+(d) BCNF decomposition splits on a violation X → α. It puts X⁺ in one table
+    and (R − X⁺) ∪ X in another. Any FD whose attributes span across both
+    tables - especially the original FD that forced the split - can end up
+    with its columns in different tables and cannot be derived from the
+    local FDs of the smaller tables. Thus dependency preservation may fail.
+    3NF synthesis starts from a minimal cover and creates a table for each
+    FD, so every FD lives inside its own table. It also adds a candidate-key
+    table if needed for losslessness, guaranteeing both properties.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "GATE CSE 1990: Why can a 3NF relation still have redundancy?",
+      options: ["Because 3NF allows a non-superkey to determine a prime attribute", "Because 3NF allows multi-valued attributes", "Because 3NF has no key constraints"], answer: 1 },
+    { q: "GATE CSE 1990: If prime attributes appear only on the left of an FD, does that cause 3NF redundancy?",
+      options: ["No - for 3NF the left side would then have to be a superkey, which never repeats", "Yes - prime attributes always cause redundancy", "Only if the right side is prime"], answer: 1 },
+    { q: "GATE CSE 1998: Which normal form is considered adequate for relational database design?",
+      options: ["3NF", "2NF", "BCNF"], answer: 1 },
+    { q: "GATE CSE 1998: Why is 3NF considered adequate?",
+      options: ["A lossless and dependency-preserving decomposition into 3NF always exists", "3NF has zero redundancy", "3NF is stricter than BCNF"], answer: 1 },
+    { q: "GATE CSE 1999: R(S,T,U,V) with S→T, T→U, U→V, V→S - how many candidate keys does R have?",
+      options: ["4 - every single attribute is a candidate key", "1 - only S is a candidate key", "2 - S and T"], answer: 1 },
+    { q: "GATE CSE 1999: If R₁ and R₂ overlap, the decomposition of the cyclic schema is:",
+      options: ["In both 2NF and 3NF", "In 2NF but not 3NF", "Not in 2NF"], answer: 1 },
+    { q: "GATE CSE 2001: Which FD set does NOT have a lossless, dependency-preserving BCNF decomposition?",
+      options: ["AB → C, C → AD", "A → B, B → CD", "A → B, B → C, C → D"], answer: 1 },
+    { q: "GATE CSE 2001: For R(ABCD) with F = {A → B, B → CD}, what are the resulting BCNF tables?",
+      options: ["R(BCD) and R(AB)", "R(BC) and R(AD)", "R(ABC) and R(D)"], answer: 1 },
+    { q: "GATE CSE 2001: For R(ABCD) with F = {AB → C, C → AD}, what are the candidate keys?",
+      options: ["AB and BC", "AB and CD", "BC and CD"], answer: 1 },
+    { q: "GATE CSE 2001: For R(ABCD) with F = {AB → C, C → AD}, what is lost by the BCNF split?",
+      options: ["AB → C is lost", "C → AD is lost", "Nothing is lost"], answer: 1 },
+    { q: "GATE CSE 2002: After decomposing into BCNF, redundancy arising out of functional dependencies is:",
+      options: ["Zero", "More than zero but less than 3NF", "Indeterminate"], answer: 1 },
+    { q: "GATE CSE 2002: Is BCNF 100% free from ALL redundancy?",
+      options: ["No - only FD-caused redundancy is zero; other sources may remain", "Yes - BCNF eliminates all redundancy", "Only if every attribute is prime"], answer: 1 },
+    { q: "GATE CSE 2002: For R(L,M,N,O,P) with M→O, NO→P, P→L, L→MN decomposed into R₁(LMNP) and R₂(MO), is the join lossless?",
+      options: ["Yes - R₁ ∩ R₂ = M, and M is a key of R₂", "No - because O is missing from R₁", "No - because P → L is lost"], answer: 1 },
+    { q: "GATE CSE 2002: Which dependency is lost in the LMNOP decomposition?",
+      options: ["NO → P", "M → O", "P → L"], answer: 1 },
+    { q: "GATE CSE 2002: What is the highest normal form satisfied by the LMNOP decomposition?",
+      options: ["BCNF", "3NF only", "2NF only"], answer: 1 },
+    { q: "GATE CSE 2002: One decomposition is BCNF, the other is 3NF. Which test guarantees identification?",
+      options: ["BCNF definition", "Dependency preservation", "Lossless join"], answer: 1 },
+    { q: "GATE CSE 2002: Why can't lossless-join distinguish BCNF from 3NF?",
+      options: ["Both BCNF and 3NF decompositions are always lossless", "Only 3NF is lossless", "Only BCNF is lossless"], answer: 1 },
+    { q: "GATE CSE 2005: Which statement about normal forms is FALSE?",
+      options: ["Lossless, dependency-preserving decomposition into BCNF is always possible", "BCNF is stricter than 3NF", "Lossless, dependency-preserving decomposition into 3NF is always possible"], answer: 1 },
+    { q: "GATE CSE 2005: Is any two-attribute relation in BCNF?",
+      options: ["Yes - any non-trivial FD has a single-attribute LHS, which is automatically a superkey", "No - a two-attribute relation can violate BCNF", "Only if it has a primary key"], answer: 1 },
+    { q: "GATE CSE 2019: X(PQRS) with F = {QR → S, R → P, S → Q}, Y = (PR), Z = (QRS) - is Y in BCNF?",
+      options: ["Yes - its only FD is R → P and R is the key", "No - because P is not prime", "No - because Q is missing"], answer: 1 },
+    { q: "GATE CSE 2019: What are the candidate keys of Z(QRS) with FDs QR → S and S → Q?",
+      options: ["QR and SR", "Q only", "QR only"], answer: 1 },
+    { q: "GATE CSE 2019: Why is Z(QRS) NOT in BCNF?",
+      options: ["S → Q has S not a superkey of Z", "QR → S violates BCNF", "Z has no candidate key"], answer: 1 },
+    { q: "GATE CSE 2019: Is the decomposition Y(PR), Z(QRS) lossless and dependency preserving?",
+      options: ["Yes - R is a key of Y and F_Y ∪ F_Z = F", "No - it is lossy", "No - it loses R → P"], answer: 1 },
+    { q: "GATE CSE 2019: Which statement is correct?",
+      options: ["II only", "Both I and II", "I only"], answer: 1 },
+    { q: "GATE CSE 2021 Set 1: For D₁ = [(P,Q,S,T),(P,T,X),(Q,Y),(Y,Z,W)], which row gets all 'a' in the Chase test?",
+      options: ["PQST", "PTX", "YZW"], answer: 1 },
+    { q: "GATE CSE 2021 Set 1: Which FD lets PQST acquire X in the Chase test?",
+      options: ["P → X", "Q → Y", "Y → ZW"], answer: 1 },
+    { q: "GATE CSE 2021 Set 1: Why is D₂ = [(P,Q,S),(T,X),(Q,Y),(Y,Z,W)] lossy?",
+      options: ["T and X are isolated in (T,X) and no FD can ever transfer them to other rows", "Because PQ → X fails", "Because Y → ZW is missing"], answer: 1 },
+    { q: "GATE CSE 2021 Set 1: What is the correct answer?",
+      options: ["D₁ is lossless, D₂ is lossy", "D₁ is lossy, D₂ is lossless", "Both are lossless"], answer: 1 },
+    { q: "GATE CSE 2022: Which statement is TRUE?",
+      options: ["A relation with only two attributes is always in BCNF", "All-prime attributes guarantee BCNF", "BCNF decompositions always preserve dependencies"], answer: 1 },
+    { q: "GATE CSE 2022: Why is 'all attributes prime ⇒ BCNF' false?",
+      options: ["Because all-prime guarantees 3NF, not BCNF (e.g., R(ABC) with AB → C, C → A)", "Because prime attributes never determine anything", "Because BCNF requires at least one non-prime attribute"], answer: 1 },
+    { q: "GATE IT 2006: R(A,B,C,D) with A→B, B→C, C→D, D→B decomposed into (AB),(BC),(BD) - is it lossless?",
+      options: ["Yes - row AB becomes all a's after applying B → C and C → D", "No - because R is not binary-decomposed", "No - because D is missing from AB"], answer: 1 },
+    { q: "GATE IT 2006: In the ABCD decomposition, how is C → D preserved even though there is no (C,D) table?",
+      options: ["Via C → B (from BC) and B → D (from BD)", "It is not preserved", "Via A → B"], answer: 1 },
+    { q: "GATE IT 2006: What is the correct answer?",
+      options: ["Lossless and dependency preserving", "Lossless but not dependency preserving", "Lossy but dependency preserving"], answer: 1 },
+    { q: "GATE 2001: R(ABCD) with A → B and C → D decomposed into R₁(AB) and R₂(CD) - is it lossless?",
+      options: ["No - R₁ ∩ R₂ = ∅ so the join is a Cartesian product", "Yes - because A → B and C → D are preserved", "Yes - because the tables are in BCNF"], answer: 1 },
+    { q: "GATE 2001: Is the R₁(AB), R₂(CD) decomposition dependency preserving?",
+      options: ["Yes - F₁ ∪ F₂ = {A → B, C → D} = F", "No - A → B is lost", "No - C → D is lost"], answer: 1 },
+    { q: "GATE 2001: What is the correct answer for the AB/CD decomposition?",
+      options: ["Dependency preserving but not lossless join", "Lossless but not dependency preserving", "Both lossless and dependency preserving"], answer: 1 },
+    { q: "What does the 3NF synthesis algorithm guarantee?",
+      options: ["Lossless join and dependency preservation for every relation", "Lossless join only", "Dependency preservation only"], answer: 1 },
+    { q: "Why is the BCNF decomposition algorithm not guaranteed to preserve dependencies?",
+      options: ["Because splitting on X → α can separate the attributes of another FD into different tables", "Because BCNF has no FDs", "Because BCNF always loses all dependencies"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
