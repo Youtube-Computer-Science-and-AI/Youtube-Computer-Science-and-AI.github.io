@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 18 Relational Algebra: Selection, Projection, and Query Transformations</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 18: Relational Algebra - Selection, Projection, and Query Transformations</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>We have finished our tour through normalization, decomposition, and the algorithms that go with them. In this lecture we start a new chapter: <strong>relational algebra</strong>, the formal query language that sits underneath SQL. It is procedural, meaning every query describes the exact step-by-step recipe for computing its answer.</p>
+  <ul>
+    <li><strong>What relational algebra is</strong> - its place among query languages, and how SQL relates to it</li>
+    <li><strong>Closure property</strong> - every RA query takes instances in and produces an instance out</li>
+    <li><strong>The six basic operators</strong> - selection, projection, cartesian product, set difference, union, rename</li>
+    <li><strong>Selection (σ)</strong> - filtering rows horizontally, with degree and cardinality rules</li>
+    <li><strong>Selection conditions</strong> - propositional logic on one row at a time, and why you can't compare across rows</li>
+    <li><strong>Projection (π)</strong> - picking columns vertically and automatically removing duplicates</li>
+    <li><strong>Superkey connection</strong> - the exact condition under which projection preserves cardinality</li>
+    <li><strong>Commutativity and query transformations</strong> - when selection and projection can swap places, and when they cannot</li>
+    <li><strong>GATE 1999</strong> - the classic "which transformation is incorrect" question</li>
+  </ul>
+  <p>Every operator is introduced with a concrete table, so you can see the input and output side by side.</p>
+</section>
+
+<section>
+  <h2>1. What Is Relational Algebra?</h2>
+  <p>Before we dive into operators, let's place relational algebra in context. The relational model uses the following vocabulary:</p>
+  <ul>
+    <li><strong>Relation</strong> = table</li>
+    <li><strong>Tuple</strong> = row</li>
+    <li><strong>Attribute</strong> = column</li>
+    <li><strong>Database</strong> = collection of tables</li>
+  </ul>
+  <p>Every table is a set of tuples. That "set" word matters - it means rows have no order and no duplicates are allowed.</p>
+  <p>Two formal query languages were given for the relational model by E.F. Codd:</p>
+  <ul>
+    <li><strong>Relational Algebra</strong> - procedural</li>
+    <li><strong>Relational Calculus</strong> - declarative</li>
+  </ul>
+  <p>A query, by default, means a <strong>data retrieval</strong> operation.</p>
+
+  <h3>Procedural vs. declarative</h3>
+  <p>A <strong>procedural query language</strong> requires you to write the program that gets the output - you specify the output <em>and</em> the step-by-step procedure to compute it. A <strong>declarative query language</strong> only requires you to specify what you want, and the system generates the output for you.</p>
+  <p>Relational algebra is procedural: you must specify the output and the step-by-step procedure to get there. Relational calculus is declarative: you only specify what you want.</p>
+
+  <h3>How SQL bridges both worlds</h3>
+  <p>SQL is largely declarative and is heavily influenced by relational calculus - when you write <code>SELECT Name FROM Student WHERE GPA &gt; 3</code>, you are stating what you want, not how to compute it. But internally, the database engine translates your SQL into an equivalent <strong>relational algebra expression</strong>, then uses algebra transformation rules to rewrite the plan into a faster form. That translation step is why understanding relational algebra helps you reason about query optimization.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 230" role="img" aria-label="Two branches of query languages: relational algebra is procedural, relational calculus is declarative; SQL borrows mostly from calculus but optimizes via algebra" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Two branches of query languages</text>
+
+      <rect x="360" y="45" width="180" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Query Language</text>
+
+      <line x1="450" y1="91" x2="450" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="230" y1="105" x2="670" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="230" y1="105" x2="230" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="670" y1="105" x2="670" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="100" y="130" width="260" height="52" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="152" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Relational Algebra</text>
+      <text x="230" y="172" text-anchor="middle" font-size="12" fill="#000">procedural (how + what)</text>
+
+      <rect x="540" y="130" width="260" height="52" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="670" y="152" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Relational Calculus</text>
+      <text x="670" y="172" text-anchor="middle" font-size="12" fill="#000">declarative (what)</text>
+
+      <text x="450" y="215" text-anchor="middle" font-size="12" fill="#000">SQL: declarative syntax (like calculus), internally optimized using algebra</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - Relational algebra is procedural, relational calculus is declarative, and SQL borrows declarative syntax from calculus while optimizing internally with algebra rules.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>2. Relational Algebra - Core Properties</h2>
+  <p>Relational algebra is a <strong>procedural query language</strong>, where you specify the procedure to get the output. Values are the operands, and evaluation is based on the <strong>instance</strong> of the relation.</p>
+  <p>One crucial property: the input to an RA query is an instance, and the output is also an instance. This is called the <strong>closure property</strong> - the output of one operator can be fed directly as the input of the next. That is what lets us nest expressions like <code>π<sub>Name</sub>(σ<sub>GPA &gt; 3</sub>(Student))</code>.</p>
+  <p>An RA query is written in terms of the <strong>schema</strong>, not the current data. Two ordering rules then follow:</p>
+  <ul>
+    <li><strong>Order of attributes matters.</strong> A relation <code>R(a, b, c)</code> fixes the position of each column, so we can refer to columns by position: <code>R.1</code> is <code>a</code>, <code>R.3</code> is <code>c</code>.</li>
+    <li><strong>Order of tuples does not matter.</strong> A relation is a set of rows; shuffling them does not change the relation.</li>
+  </ul>
+
+  <h3>Question 1</h3>
+  <p>Answer briefly: does the order of tuples matter in a relation? Does the order of attributes matter?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Tuple order does not matter.</strong> A relation is a set of tuples, and sets have no ordering. Two relations that contain the same rows in different orders are equal.</p>
+    <p><strong>Attribute order does matter.</strong> A relation's schema fixes the positions of the columns. That is why we can address a column by its position, like <code>R.1</code> or <code>R.3</code>.</p>
+    <pre>R(a, b, c):  R.1 = a, R.2 = b, R.3 = c   (fixed positions)
+Row order: irrelevant (set semantics)</pre>
+  </details>
+</section>
+
+<section>
+  <h2>3. The Six Basic Operators</h2>
+  <p>Relational algebra has exactly <strong>six basic operators</strong>. Everything else - joins, intersections, division - is a derived operator built out of these six.</p>
+
+  <table class="tt">
+    <tr><th>#</th><th>Operator</th><th>Symbol</th><th>Type</th><th>What it does</th></tr>
+    <tr><td>i</td><td>Select</td><td>σ</td><td>unary</td><td>filters rows</td></tr>
+    <tr><td>ii</td><td>Project</td><td>π</td><td>unary</td><td>filters columns</td></tr>
+    <tr><td>iii</td><td>Cartesian Product</td><td>×</td><td>binary</td><td>pairs every row of one table with every row of another</td></tr>
+    <tr><td>iv</td><td>Set Difference</td><td>−</td><td>binary</td><td>rows in one table that are not in another</td></tr>
+    <tr><td>v</td><td>Union</td><td>∪</td><td>binary</td><td>rows in either table</td></tr>
+    <tr><td>vi</td><td>Rename</td><td>ρ</td><td>unary</td><td>renames a relation or its attributes</td></tr>
+  </table>
+
+  <p><strong>Unary operators</strong> (σ, π, ρ) take one relation and return one relation. <strong>Binary operators</strong> (×, ∪, −) take two relations and return one relation. Derived operators - intersection (∩), all the joins (⋈, ⋈<sub>θ</sub>), division (÷) - are built purely from combinations of the six basic ones.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 260" role="img" aria-label="Six basic operators of relational algebra grouped by unary and binary, and derived operators below them" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The six basic operators of relational algebra</text>
+
+      <rect x="290" y="45" width="320" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Basic operators (6)</text>
+
+      <line x1="450" y1="91" x2="450" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="230" y1="105" x2="670" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="230" y1="105" x2="230" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="670" y1="105" x2="670" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="60" y="130" width="340" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="230" y="155" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Unary (1 relation)</text>
+      <text x="230" y="177" text-anchor="middle" font-size="13" fill="#000">σ  select</text>
+      <text x="230" y="195" text-anchor="middle" font-size="13" fill="#000">π  project    ρ  rename</text>
+
+      <rect x="500" y="130" width="340" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="670" y="155" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Binary (2 relations)</text>
+      <text x="670" y="177" text-anchor="middle" font-size="13" fill="#000">×  cartesian product</text>
+      <text x="670" y="195" text-anchor="middle" font-size="13" fill="#000">∪  union    −  set difference</text>
+
+      <text x="450" y="245" text-anchor="middle" font-size="12" fill="#000">Derived operators (∩, ⋈, ÷, …) are built from these six</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The six basic operators. Any query in relational algebra can be expressed using only these six; everything else is derived.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>4. Selection (σ) - Filtering Rows</h2>
+  <p>Selection (σ) is a unary operator that filters <strong>tuples</strong> based on a condition. It performs a <strong>horizontal partition</strong> - the rows are split into selected and discarded, and only the selected ones are returned.</p>
+  <p>The syntax is:</p>
+  <pre>σ_(condition on attributes)(TableName)</pre>
+
+  <h3>Question 2</h3>
+  <p>Use selection to answer the query <code>σ<sub>pop &gt; 0.5</sub>(R)</code> on the following relation <code>R</code>.</p>
+
+  <table class="tt">
+    <tr><th>uid</th><th>name</th><th>age</th><th>pop</th></tr>
+    <tr><td>142</td><td>Bart</td><td>10</td><td>0.9</td></tr>
+    <tr><td>123</td><td>Milhouse</td><td>10</td><td>0.2</td></tr>
+    <tr><td>857</td><td>Lisa</td><td>8</td><td>0.7</td></tr>
+    <tr><td>456</td><td>Ralph</td><td>8</td><td>0.3</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Evaluate the condition on each tuple independently:</p>
+    <pre>Row 1: (142, Bart, 10, 0.9)     0.9 > 0.5  →  True    KEEP
+Row 2: (123, Milhouse, 10, 0.2)  0.2 > 0.5  →  False   DISCARD
+Row 3: (857, Lisa, 8, 0.7)       0.7 > 0.5  →  True    KEEP
+Row 4: (456, Ralph, 8, 0.3)      0.3 > 0.5  →  False   DISCARD</pre>
+    <p>So the output relation is:</p>
+    <table class="tt">
+      <tr><th colspan="4">σ_(pop > 0.5)(R)</th></tr>
+      <tr><th>uid</th><th>name</th><th>age</th><th>pop</th></tr>
+      <tr><td>142</td><td>Bart</td><td>10</td><td>0.9</td></tr>
+      <tr><td>857</td><td>Lisa</td><td>8</td><td>0.7</td></tr>
+    </table>
+    <p>All columns remain in the output - the degree is unchanged at 4. Only the rows that satisfied the condition survive, so the cardinality dropped from 4 to 2.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 230" role="img" aria-label="Selection partitions rows horizontally into selected tuples and discarded tuples" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Selection performs a horizontal partition</text>
+
+      <rect x="40" y="60" width="360" height="120" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="220" y="82" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Input relation R (4 rows)</text>
+      <text x="220" y="106" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">Bart     pop = 0.9  ✓</text>
+      <text x="220" y="124" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">Milhouse pop = 0.2  ✗</text>
+      <text x="220" y="142" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">Lisa     pop = 0.7  ✓</text>
+      <text x="220" y="160" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">Ralph    pop = 0.3  ✗</text>
+
+      <line x1="405" y1="120" x2="460" y2="120" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="432" y="110" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">σ</text>
+
+      <rect x="470" y="60" width="390" height="60" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="665" y="82" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Selected tuples (kept)</text>
+      <text x="665" y="102" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">Bart  ·  Lisa</text>
+
+      <rect x="470" y="130" width="390" height="50" rx="8" fill="#fff" stroke="#000" stroke-width="1"/>
+      <text x="665" y="150" text-anchor="middle" font-size="12" fill="#000">Discarded tuples (dropped)</text>
+      <text x="665" y="170" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">Milhouse  ·  Ralph</text>
+
+      <text x="450" y="215" text-anchor="middle" font-size="12" fill="#000">Output is an instance with the same schema - degree stays 4, cardinality drops to 2</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - Selection cuts the table horizontally. Matching rows pass into the output, non-matching rows are thrown away, and the columns stay untouched.</figcaption>
+  </figure>
+
+  <h3>Degree and cardinality rules</h3>
+  <p>Selection has two important effects to remember:</p>
+  <ul>
+    <li><strong>Degree (number of columns) never changes.</strong> Every column of the input appears in the output.</li>
+    <li><strong>Cardinality (number of rows) can change.</strong> It can be anywhere from 0 (nothing matched) up to |R| (everything matched).</li>
+  </ul>
+
+  <h3>Question 3</h3>
+  <p>Apply the selection <code>σ<sub>GPA &gt; 3</sub>(Student)</code> to the following relation.</p>
+
+  <table class="tt">
+    <tr><th colspan="3">Student</th></tr>
+    <tr><th>Name</th><th>GPA</th><th>Country</th></tr>
+    <tr><td>Bob</td><td>3</td><td>Canada</td></tr>
+    <tr><td>John</td><td>3</td><td>Britain</td></tr>
+    <tr><td>Tom</td><td>3.5</td><td>Canada</td></tr>
+    <tr><td>Maria</td><td>4</td><td>Mexico</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Check the condition on each row:</p>
+    <pre>Bob  : 3   > 3  →  False  (discard)
+John : 3   > 3  →  False  (discard)
+Tom  : 3.5 > 3  →  True   (keep)
+Maria: 4   > 3  →  True   (keep)</pre>
+    <p>Output:</p>
+    <table class="tt">
+      <tr><th colspan="3">σ_(GPA > 3)(Student)</th></tr>
+      <tr><th>Name</th><th>GPA</th><th>Country</th></tr>
+      <tr><td>Tom</td><td>3.5</td><td>Canada</td></tr>
+      <tr><td>Maria</td><td>4</td><td>Mexico</td></tr>
+    </table>
+    <p>Notice that Bob and John both have GPA exactly 3, which fails the strict <code>&gt;</code> condition. The schema stays <code>(Name, GPA, Country)</code>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>5. Selection Conditions - One Row at a Time</h2>
+  <p>The selection condition is a <strong>propositional logic</strong> expression over the attributes of the schema. It can use comparison operators:</p>
+  <pre>=,  &lt;,  &gt;,  &le;,  &ge;,  &ne;</pre>
+  <p>and logical connectives:</p>
+  <pre>&and; (and),  &or; (or),  &not; (not)</pre>
+  <p>The critical restriction is that <strong>selection examines one tuple at a time, independently of every other tuple</strong>. It cannot compare a row against other rows in the table - so quantifiers like "for all tuples" or "there exists another tuple" are not part of the selection condition.</p>
+
+  <h3>Question 4</h3>
+  <p>Write the selection condition for the query: "select tuples where popularity is at least 0.9, and age is under 10 or above 12."</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Break the English into pieces:</p>
+    <ul>
+      <li>"popularity is at least 0.9" → <code>pop &ge; 0.9</code></li>
+      <li>"age is under 10 or above 12" → <code>(age &lt; 10) &or; (age &gt; 12)</code></li>
+      <li>"and" joins them with <code>&and;</code></li>
+    </ul>
+    <pre>σ_( (pop ≥ 0.9) ∧ ((age < 10) ∨ (age > 12)) )(R)</pre>
+    <p>Note the nesting: the OR applies only to the two age conditions. Without parentheses the expression would mean something different. Grouping the OR branch in parentheses is essential.</p>
+  </details>
+
+  <h3>Question 5</h3>
+  <p>Write the selection condition for the query: "select employees who either work in department 4 and earn more than $25,000 per year, or work in department 5 and earn more than $30,000."</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Split into two branches connected by OR:</p>
+    <ul>
+      <li>Branch 1: <code>(dept = 4) &and; (salary &gt; 25000)</code></li>
+      <li>Branch 2: <code>(dept = 5) &and; (salary &gt; 30000)</code></li>
+    </ul>
+    <pre>σ_( ((dept = 4) ∧ (salary > 25000)) ∨ ((dept = 5) ∧ (salary > 30000)) )(employee)</pre>
+    <p>The inner parentheses keep each "and" branch together. Without them, the OR would bind to the wrong parts.</p>
+  </details>
+
+  <h3>Question 6</h3>
+  <p>Apply the compound selection <code>σ<sub>(A = B) &and; (D &gt; 5)</sub>(r)</code> to the following relation.</p>
+
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>α</td><td>α</td><td>1</td><td>7</td></tr>
+    <tr><td>α</td><td>β</td><td>5</td><td>7</td></tr>
+    <tr><td>β</td><td>β</td><td>12</td><td>3</td></tr>
+    <tr><td>β</td><td>β</td><td>23</td><td>10</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Evaluate the condition on each row. Both sub-conditions must be true because of the <code>∧</code>:</p>
+    <table class="tt">
+      <tr><th>A</th><th>B</th><th>C</th><th>D</th><th>A = B</th><th>D &gt; 5</th><th>Result</th></tr>
+      <tr><td>α</td><td>α</td><td>1</td><td>7</td><td>True</td><td>True</td><td>Keep</td></tr>
+      <tr><td>α</td><td>β</td><td>5</td><td>7</td><td>False</td><td>True</td><td>Discard</td></tr>
+      <tr><td>β</td><td>β</td><td>12</td><td>3</td><td>True</td><td>False</td><td>Discard</td></tr>
+      <tr><td>β</td><td>β</td><td>23</td><td>10</td><td>True</td><td>True</td><td>Keep</td></tr>
+    </table>
+    <p>Output:</p>
+    <table class="tt">
+      <tr><th colspan="4">σ_(A=B) ∧ (D&gt;5)(r)</th></tr>
+      <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>α</td><td>α</td><td>1</td><td>7</td></tr>
+      <tr><td>β</td><td>β</td><td>23</td><td>10</td></tr>
+    </table>
+    <p>Each row is evaluated independently - row 2 fails the <code>A = B</code> check (α ≠ β) and row 3 fails the <code>D &gt; 5</code> check (3 is not greater than 5).</p>
+  </details>
+
+  <h3>Question 7</h3>
+  <p>On the relation <code>Student(id, marks)</code> below, can we write a selection <code>σ</code> that finds all rows with the maximum marks?</p>
+
+  <table class="tt">
+    <tr><th>ID</th><th>MARKS</th></tr>
+    <tr><td>a</td><td>3</td></tr>
+    <tr><td>b</td><td>4</td></tr>
+    <tr><td>c</td><td>5</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>No.</strong> Selection can only look at one tuple at a time. When <code>σ</code> is examining the row <code>(a, 3)</code>, it has no way of knowing that row <code>(c, 5)</code> exists - because that row is not in the same tuple.</p>
+    <p>A condition like <code>σ<sub>marks ≥ all marks</sub></code> is not expressible: selection uses propositional logic on the attributes of a single tuple, not predicate logic with quantifiers over other tuples.</p>
+    <p>To find the maximum marks in relational algebra, you must use other operators: take the Cartesian product of <code>Student</code> with itself, use selection to find pairs where one row's marks is less than another's, project those "not-maximum" marks, and use set difference to subtract them from the original marks.</p>
+    <pre>Selection: one tuple at a time, propositional logic only
+Quantifiers like ∀ (all), ∃ (exists) over tuples: NOT allowed in σ
+
+Also: a relation instance always has finite cardinality.</pre>
+  </details>
+</section>
+
+<section>
+  <h2>6. Projection (π) - Filtering Columns</h2>
+  <p>Projection (π) is a unary operator that filters <strong>attributes</strong> (columns). It selects a subset of columns from a relation. Unlike selection, projection <strong>does</strong> change the degree: the output has only the columns you listed.</p>
+  <p>More importantly, projection <strong>removes duplicate tuples</strong>. Since a relation is a set of tuples and duplicates are not allowed in set semantics, projecting away columns can cause some rows to look identical after the projection - and those duplicates are collapsed.</p>
+  <p>So projection can change both degree (always) and cardinality (sometimes, due to duplicate removal).</p>
+
+  <h3>Question 8</h3>
+  <p>Apply the projection <code>π<sub>A, C</sub>(R)</code> to the following relation <code>R</code>.</p>
+
+  <table class="tt">
+    <tr><th colspan="3">R</th></tr>
+    <tr><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td>α</td><td>10</td><td>1</td></tr>
+    <tr><td>α</td><td>20</td><td>1</td></tr>
+    <tr><td>β</td><td>30</td><td>1</td></tr>
+    <tr><td>β</td><td>40</td><td>2</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>First, keep only columns <code>A</code> and <code>C</code>:</p>
+    <table class="tt">
+      <tr><th>A</th><th>C</th></tr>
+      <tr><td>α</td><td>1</td></tr>
+      <tr><td>α</td><td>1</td></tr>
+      <tr><td>β</td><td>1</td></tr>
+      <tr><td>β</td><td>2</td></tr>
+    </table>
+    <p>Now rows 1 and 2 are both <code>(α, 1) - a duplicate. Since relations are sets, only one copy survives:</p>
+    <table class="tt">
+      <tr><th colspan="2">π_(A, C)(R)</th></tr>
+      <tr><th>A</th><th>C</th></tr>
+      <tr><td>α</td><td>1</td></tr>
+      <tr><td>β</td><td>1</td></tr>
+      <tr><td>β</td><td>2</td></tr>
+    </table>
+    <p>The output has degree 2 and cardinality 3. The degree dropped from 3 (columns A, B, C) to 2 (A, C), and the cardinality dropped from 4 to 3 because of the duplicate collapse.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 270" role="img" aria-label="Projection keeps selected columns and removes duplicate tuples" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Projection = pick columns, then deduplicate</text>
+
+      <rect x="40" y="55" width="220" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="150" y="78" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">R (A, B, C)</text>
+      <text x="150" y="100" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">α  10  1</text>
+      <text x="150" y="116" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">α  20  1</text>
+      <text x="150" y="132" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">β  30  1</text>
+      <text x="150" y="148" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">β  40  2</text>
+
+      <line x1="265" y1="95" x2="320" y2="95" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="292" y="85" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">π_A,C</text>
+
+      <rect x="325" y="55" width="200" height="95" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="425" y="78" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Kept A, C (4 rows)</text>
+      <text x="425" y="100" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">α  1</text>
+      <text x="425" y="116" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">α  1  ← dup</text>
+      <text x="425" y="132" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">β  1</text>
+      <text x="425" y="148" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">β  2</text>
+
+      <line x1="530" y1="105" x2="585" y2="105" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="557" y="95" text-anchor="middle" font-size="11" fill="#000">dedup</text>
+
+      <rect x="590" y="75" width="230" height="75" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="705" y="98" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">π_(A, C)(R)</text>
+      <text x="705" y="118" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">α  1</text>
+      <text x="705" y="134" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">β  1    β  2</text>
+
+      <text x="450" y="220" text-anchor="middle" font-size="12" fill="#000">Degree drops from 3 to 2 (only columns A, C survive)</text>
+      <text x="450" y="240" text-anchor="middle" font-size="12" fill="#000">Cardinality drops from 4 to 3 (duplicate (α, 1) removed)</text>
+      <text x="450" y="260" text-anchor="middle" font-size="12" fill="#000">Projection never modifies the original database - a new instance is returned</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - Projection keeps only the listed columns and then removes any duplicate tuples that result. Degree always changes; cardinality can also change.</figcaption>
+  </figure>
+
+  <h3>Question 9</h3>
+  <p>Under what condition does projection <code>π<sub>L</sub>(R)</code> guarantee that the output cardinality is the same as the input cardinality?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>When the attribute list <code>L</code> is a superkey of <code>R</code>.</strong></p>
+    <p>A superkey is a set of attributes that is unique on every row. If you project onto a superkey, then no two rows can ever look the same after the projection - because every row already has a distinct value on the superkey columns. So no duplicates are formed, and the row count stays the same.</p>
+    <pre>|π_L(R)| = |R|  for every valid instance  ⇔  L is a superkey of R</pre>
+    <p>If <code>L</code> is not a superkey, some rows can collapse into duplicates and cardinality can drop.</p>
+  </details>
+</section>
+
+<section>
+  <h2>7. A Projection Query With a Superkey Check</h2>
+
+  <h3>Question 10</h3>
+  <p>Let <code>R(A, B, C)</code> be a relation with <code>FD = {a → b, bc → a}</code>. Which of the following projection queries on a relational instance <code>r</code> of <code>R</code> are guaranteed to return the same number of tuples as in <code>r</code>?</p>
+  <ol type="i">
+    <li><code>π<sub>a</sub>(r)</code></li>
+    <li><code>π<sub>b</sub>(r)</code></li>
+    <li><code>π<sub>c</sub>(r)</code></li>
+    <li><code>π<sub>ac</sub>(r)</code></li>
+    <li><code>π<sub>ab</sub>(r)</code></li>
+    <li><code>π<sub>abc</sub>(r)</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>A projection <code>π<sub>L</sub>(r)</code> guarantees the same cardinality if and only if <code>L</code> is a <strong>superkey</strong> of <code>R</code>. So the entire question reduces to: find all superkeys of <code>R</code> under <code>F = {a → b, bc → a}</code>.</p>
+
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <pre>c never appears on the RHS  ⇒  c in every CK
+c+  = {c}
+ac+ = {a, c} -> {a, c, b} (a -> b)     CK
+bc+ = {b, c} -> {b, c, a} (bc -> a)    CK</pre>
+    <p>Candidate keys: <code>ac</code> and <code>bc</code>.</p>
+
+    <p><strong>Step 2 - list all superkeys.</strong></p>
+    <pre>Superkeys = every superset of ac or bc
+          = { ac,  bc,  abc }</pre>
+
+    <p><strong>Step 3 - match the queries.</strong></p>
+    <table class="tt">
+      <tr><th>Query</th><th>Attribute list</th><th>Is it a superkey?</th><th>Cardinality preserved?</th></tr>
+      <tr><td>i. π_a(r)</td><td>{a}</td><td>No</td><td>Not guaranteed</td></tr>
+      <tr><td>ii. π_b(r)</td><td>{b}</td><td>No</td><td>Not guaranteed</td></tr>
+      <tr><td>iii. π_c(r)</td><td>{c}</td><td>No</td><td>Not guaranteed</td></tr>
+      <tr><td>iv. π_ac(r)</td><td>{a, c}</td><td>Yes (candidate key)</td><td>Guaranteed</td></tr>
+      <tr><td>v. π_ab(r)</td><td>{a, b}</td><td>No</td><td>Not guaranteed</td></tr>
+      <tr><td>vi. π_abc(r)</td><td>{a, b, c}</td><td>Yes (all attributes)</td><td>Guaranteed</td></tr>
+    </table>
+
+    <p><strong>Conclusion:</strong> queries <strong>iv</strong> and <strong>vi</strong> are guaranteed to return the same number of tuples as <code>r</code>.</p>
+  </details>
+</section>
+
+<section>
+  <h2>8. Commutativity and Query Transformations</h2>
+  <p>Two selection or projection operators sometimes can be reordered without changing the result - and sometimes cannot. This is the basis of query optimization: the DBMS rewrites queries using valid transformations to make them faster.</p>
+
+  <h3>Selection commutes with itself</h3>
+  <pre>σ_(c1)(σ_(c2)(R))  ≡  σ_(c2)(σ_(c1)(R))</pre>
+  <p>Applying two filters in either order gives the same result. That is because each filter is independent, and both must be true for a row to survive. Equivalently, this is also the <strong>cascading</strong> rule: <code>σ_(c1 ∧ c2)(R) ≡ σ_(c1)(σ_(c2)(R))</code>.</p>
+
+  <h3>Projection does NOT commute with itself</h3>
+  <pre>π_(R1)(π_(R2)(R))  ≠  π_(R2)(π_(R1)(R))</pre>
+  <p>If the outer projection drops columns that the inner projection needs, the whole expression is invalid. For instance, <code>π_a(π_b(R))</code> is not the same as <code>π_b(π_a(R))</code> - in fact, when <code>a</code> is dropped by the inner projection, the outer projection can no longer find it.</p>
+  <p>There is however a valid <strong>cascading</strong> rule: <code>π_Atts(R) ≡ π_Atts(π_Atts'(R))</code> if <code>Atts ⊆ Atts'</code>. That is, you can filter columns in stages, as long as the outer set is contained in the inner set.</p>
+
+  <h3>Selection and projection - the tricky commutativity</h3>
+  <p>Here is the rule that trips people up. Selection and projection can swap places only when the projection keeps all columns that the selection condition needs:</p>
+  <pre>π_Atts(σ_c(R))  ≡  σ_c(π_Atts(R))   if   every attribute in c is in Atts</pre>
+  <p>If the selection condition uses a column that the projection would drop, the right-hand side is meaningless - the column does not exist after the projection.</p>
+
+  <h3>Question 11</h3>
+  <p>Take the following <code>S2</code> relation and evaluate the query <code>π<sub>sname, rating</sub>(σ<sub>rating &gt; 8</sub>(S2))</code>. Then check whether it can be rewritten as <code>σ<sub>rating &gt; 8</sub>(π<sub>sname, rating</sub>(S2))</code>.</p>
+
+  <table class="tt">
+    <tr><th colspan="4">S2</th></tr>
+    <tr><th>sid</th><th>sname</th><th>rating</th><th>age</th></tr>
+    <tr><td>28</td><td>yuppy</td><td>9</td><td>35.0</td></tr>
+    <tr><td>31</td><td>Lubber</td><td>8</td><td>55.5</td></tr>
+    <tr><td>44</td><td>guppy</td><td>5</td><td>35.0</td></tr>
+    <tr><td>58</td><td>Rusty</td><td>10</td><td>35.0</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - evaluate the original query (right to left).</strong></p>
+    <p>First, <code>σ<sub>rating &gt; 8</sub>(S2)</code>:</p>
+    <table class="tt">
+      <tr><th>sid</th><th>sname</th><th>rating</th><th>age</th></tr>
+      <tr><td>28</td><td>yuppy</td><td>9</td><td>35.0</td></tr>
+      <tr><td>58</td><td>Rusty</td><td>10</td><td>35.0</td></tr>
+    </table>
+    <p>Then <code>π<sub>sname, rating</sub></code> of that:</p>
+    <table class="tt">
+      <tr><th>sname</th><th>rating</th></tr>
+      <tr><td>yuppy</td><td>9</td></tr>
+      <tr><td>Rusty</td><td>10</td></tr>
+    </table>
+
+    <p><strong>Step 2 - evaluate the swapped query.</strong></p>
+    <p>First, <code>π<sub>sname, rating</sub>(S2)</code>:</p>
+    <table class="tt">
+      <tr><th>sname</th><th>rating</th></tr>
+      <tr><td>yuppy</td><td>9</td></tr>
+      <tr><td>Lubber</td><td>8</td></tr>
+      <tr><td>guppy</td><td>5</td></tr>
+      <tr><td>Rusty</td><td>10</td></tr>
+    </table>
+    <p>Then <code>σ<sub>rating &gt; 8</sub></code> of that:</p>
+    <table class="tt">
+      <tr><th>sname</th><th>rating</th></tr>
+      <tr><td>yuppy</td><td>9</td></tr>
+      <tr><td>Rusty</td><td>10</td></tr>
+    </table>
+
+    <p><strong>Conclusion:</strong> both expressions produce the same result. The swap is valid because <code>rating</code>, which appears in the selection condition, is included in the projection list <code>{sname, rating}</code>.</p>
+  </details>
+
+  <h3>Question 12</h3>
+  <p>Consider the relation <code>R(a, b, c)</code>. Is the transformation <code>π<sub>bc</sub>(σ<sub>a=5</sub>(R)) → σ<sub>a=5</sub>(π<sub>bc</sub>(R))</code> valid?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>No - it is invalid.</strong></p>
+    <p>The selection condition uses <code>a = 5</code>. But the projection list on the right-hand side is <code>{b, c}</code>, which does <strong>not</strong> contain <code>a</code>. So after applying <code>π<sub>bc</sub>(R)</code>, the column <code>a</code> no longer exists, and the expression <code>σ<sub>a=5</sub>(π<sub>bc</sub>(R))</code> is not even well-formed.</p>
+    <pre>π_bc(σ_(a=5)(R))   →   σ_(a=5)(π_bc(R))
+                          ↑ a is dropped here
+                          selection cannot find a
+⇒ transformation is INVALID</pre>
+    <p>If the projection list included <code>a</code> - as it did in the previous question - the transformation would be valid. The rule of thumb: <em>before you push a selection past a projection, confirm the condition only uses columns that survive the projection.</em></p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 240" role="img" aria-label="Selection and projection can swap places only when the selection condition uses columns that survive the projection" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">When can selection and projection swap?</text>
+
+      <rect x="40" y="70" width="380" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="230" y="95" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">VALID swap</text>
+      <text x="230" y="118" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">π_(sname, rating)(σ_(rating > 8)(S2))</text>
+      <text x="230" y="140" text-anchor="middle" font-size="12" fill="#000">≡  σ_(rating > 8)(π_(sname, rating)(S2))</text>
+      <text x="230" y="155" text-anchor="middle" font-size="11" fill="#000">rating is kept in the projection</text>
+
+      <rect x="480" y="70" width="380" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="670" y="95" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">INVALID swap</text>
+      <text x="670" y="118" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">π_bc(σ_(a=5)(R))</text>
+      <text x="670" y="140" text-anchor="middle" font-size="12" fill="#000">≢  σ_(a=5)(π_bc(R))</text>
+      <text x="670" y="155" text-anchor="middle" font-size="11" fill="#000">column a is dropped, condition can't find it</text>
+
+      <text x="450" y="200" text-anchor="middle" font-size="13" fill="#000">Rule:  π_L(σ_c(R)) ≡ σ_c(π_L(R))   iff  every attribute in c is in L</text>
+      <text x="450" y="222" text-anchor="middle" font-size="12" fill="#000">Query evaluation runs right to left</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - Selection and projection commute only when the projection keeps every column that the selection condition uses.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>9. GATE 1999 - Which Query Transformation Is Incorrect?</h2>
+
+  <h3>Question 13</h3>
+  <p><strong>GATE 1999.</strong> Which of the following query transformations (replacing the LHS expression by the RHS expression) is <strong>incorrect</strong>? <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> are relations, <code>C<sub>1</sub></code> and <code>C<sub>2</sub></code> are selection conditions, and <code>A<sub>1</sub></code> and <code>A<sub>2</sub></code> are attributes of <code>R<sub>1</sub></code>.</p>
+  <ol type="A">
+    <li><code>σ<sub>C1</sub>(σ<sub>C2</sub>(R<sub>1</sub>)) → σ<sub>C2</sub>(σ<sub>C1</sub>(R<sub>1</sub>))</code></li>
+    <li><code>σ<sub>C1</sub>(π<sub>A1</sub>(R<sub>1</sub>)) → π<sub>A1</sub>(σ<sub>C1</sub>(R<sub>1</sub>))</code></li>
+    <li><code>σ<sub>C1</sub>(R<sub>1</sub> ∪ R<sub>2</sub>) → σ<sub>C1</sub>(R<sub>1</sub>) ∪ σ<sub>C1</sub>(R<sub>2</sub>)</code></li>
+    <li><code>π<sub>A1</sub>(σ<sub>C1</sub>(R<sub>1</sub>)) → σ<sub>C1</sub>(π<sub>A1</sub>(R<sub>1</sub>))</code></li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is D - this transformation is incorrect.</strong></p>
+
+    <ul>
+      <li><strong>Option A:</strong> <code>σ<sub>C1</sub>(σ<sub>C2</sub>(R<sub>1</sub>)) ≡ σ<sub>C2</sub>(σ<sub>C1</sub>(R<sub>1</sub>))</code>. Selection is <strong>commutative</strong>. Both expressions keep rows where <code>C1 ∧ C2</code> holds. Valid.</li>
+      <li><strong>Option B:</strong> <code>σ<sub>C1</sub>(π<sub>A1</sub>(R<sub>1</sub>)) → π<sub>A1</sub>(σ<sub>C1</sub>(R<sub>1</sub>))</code>. On the LHS, <code>C1</code> is applied <em>after</em> the projection, so every attribute used in <code>C1</code> must already be in <code>A1</code>. That means pushing <code>C1</code> down under the projection is always safe. Valid.</li>
+      <li><strong>Option C:</strong> <code>σ<sub>C1</sub>(R<sub>1</sub> ∪ R<sub>2</sub>) ≡ σ<sub>C1</sub>(R<sub>1</sub>) ∪ σ<sub>C1</sub>(R<sub>2</sub>)</code>. Selection <strong>distributes over union</strong>. Valid.</li>
+      <li><strong>Option D:</strong> <code>π<sub>A1</sub>(σ<sub>C1</sub>(R<sub>1</sub>)) → σ<sub>C1</sub>(π<sub>A1</sub>(R<sub>1</sub>))</code>. Here, <code>C1</code> is applied <em>before</em> the projection on the LHS - so <code>C1</code> is free to reference columns of <code>R<sub>1</sub></code> that are not in <code>A1</code>. Pushing <code>C1</code> up over the projection is unsafe: if <code>C1</code> uses a column that <code>A1</code> drops, the RHS expression has no way to evaluate <code>C1</code>.</li>
+    </ul>
+
+    <p><strong>Counterexample.</strong> Take <code>R(a, b, c)</code> with <code>A1 = {b, c}</code> and <code>C1: a = 5</code>:</p>
+    <pre>π_bc(σ_(a=5)(R))   →   σ_(a=5)(π_bc(R))
+                          ↑
+                          a is not in {b, c}
+                          ⇒ cannot evaluate a = 5</pre>
+    <p>The left-hand side is perfectly fine - filter first (using <code>a</code>), then project to <code>{b, c}</code>. The right-hand side asks to filter on <code>a</code> after <code>a</code> has been thrown away. So the transformation is incorrect.</p>
+
+    <p><strong>Conclusion:</strong> <strong>Option D.</strong></p>
+  </details>
+</section>
+
+<section>
+  <h2>10. Query Transformation Rules - Summary</h2>
+  <p>Here are the four transformation rules we have collected. These are exactly the kind of rules an optimizer uses to rewrite queries.</p>
+
+  <table class="tt">
+    <tr><th>Rule</th><th>Transformation</th><th>Condition</th></tr>
+    <tr><td>Cascading of selection</td><td><code>σ<sub>c1 &and; c2</sub>(R) ≡ σ<sub>c1</sub>(σ<sub>c2</sub>(R))</code></td><td>always</td></tr>
+    <tr><td>Commutativity of selection</td><td><code>σ<sub>c1</sub>(σ<sub>c2</sub>(R)) ≡ σ<sub>c2</sub>(σ<sub>c1</sub>(R))</code></td><td>always</td></tr>
+    <tr><td>Cascading of projection</td><td><code>π_Atts(R) ≡ π_Atts(π_Atts'(R))</code></td><td>Atts ⊆ Atts'</td></tr>
+    <tr><td>Selection–projection commutativity</td><td><code>π_Atts(σ_c(R)) ≡ σ_c(π_Atts(R))</code></td><td>Atts includes all attributes used in c</td></tr>
+    <tr><td>Selection over union</td><td><code>σ_c(R<sub>1</sub> ∪ R<sub>2</sub>) ≡ σ_c(R<sub>1</sub>) ∪ σ_c(R<sub>2</sub>)</code></td><td>always</td></tr>
+  </table>
+
+  <p>Remember one execution rule: query evaluation runs <strong>right to left</strong> unless parentheses say otherwise. In <code>π<sub>sname, rating</sub>(σ<sub>rating &gt; 8</sub>(S2))</code>, the selection happens first, then the projection.</p>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>Relational model vocabulary:</strong> relation = table, tuple = row, attribute = column, database = collection of tables.</li>
+    <li><strong>Two formal query languages by E.F. Codd:</strong> relational algebra (procedural) and relational calculus (declarative).</li>
+    <li><strong>Procedural vs. declarative:</strong> procedural requires you to specify the procedure as well as the output; declarative only specifies what you want, and the system decides how.</li>
+    <li><strong>SQL is declarative</strong>, heavily influenced by relational calculus, but internally translated into relational algebra for optimization.</li>
+    <li><strong>Closure property:</strong> the input of an RA query is an instance, and the output is also an instance. This is what allows operator nesting.</li>
+    <li><strong>Ordering:</strong> order of attributes matters (positions are fixed by the schema), order of tuples does not (relations are sets).</li>
+    <li><strong>Six basic operators:</strong> σ (select), π (project), × (cartesian product), − (set difference), ∪ (union), ρ (rename). Derived operators like ∩, ⋈ and ÷ are built from these.</li>
+    <li><strong>Selection (σ):</strong> unary, horizontal partition. Filters rows by a condition, keeps the schema intact. Degree never changes; cardinality can change. Conditions use propositional logic on one tuple at a time.</li>
+    <li><strong>Selection cannot compare across rows</strong> - quantifiers like "for all" or "there exists" are not part of selection. Finding maximum marks requires other operators like Cartesian product plus set difference.</li>
+    <li><strong>Projection (π):</strong> unary, vertical column picker. Removes duplicates automatically. Degree always changes; cardinality can change if duplicates are formed.</li>
+    <li><strong>Superkey link:</strong> projection π<sub>L</sub>(R) preserves cardinality for every instance if and only if L is a superkey of R.</li>
+    <li><strong>Commutativity:</strong> selection commutes with itself; projection does not commute with itself; selection and projection commute only when the projection keeps every column the selection condition uses.</li>
+    <li><strong>Cascading rules:</strong> σ_(c1 ∧ c2) = σ_c1(σ_c2(·)); π_Atts = π_Atts(π_Atts') when Atts ⊆ Atts'.</li>
+    <li><strong>Selection over union:</strong> σ_c(R₁ ∪ R₂) ≡ σ_c(R₁) ∪ σ_c(R₂).</li>
+    <li><strong>GATE 1999:</strong> the incorrect transformation is π_A1(σ_C1(R₁)) → σ_C1(π_A1(R₁)), because C1 might use a column that the projection drops.</li>
+    <li><strong>Query evaluation order:</strong> right to left unless parentheses say otherwise.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Write the selection condition for the query: "find employees in department 2 with salary greater than 40,000, or with more than 5 years of experience."<br>
+     (b) Apply <code>σ<sub>rating &ge; 7</sub>(S2)</code> and <code>π<sub>sid, rating</sub>(S2)</code> to the <code>S2</code> table and compute both results.<br>
+     (c) Is <code>π_ab(σ<sub>c=5</sub>(R(a, b, c)))</code> equivalent to <code>σ<sub>c=5</sub>(π_ab(R))</code>? Justify your answer.<br>
+     (d) Under what condition does projection preserve the cardinality of the input relation? Prove it using the superkey definition.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) Query: employees in dept 2 with salary > 40,000, OR more than 5 years experience
+    Condition:
+        σ_( ((dept = 2) ∧ (salary > 40000)) ∨ (experience > 5) )(employee)
+
+(b) S2 was:
+        sid sname   rating age
+        28  yuppy   9      35.0
+        31  Lubber  8      55.5
+        44  guppy   5      35.0
+        58  Rusty   10     35.0
+
+    σ_(rating ≥ 7)(S2):
+        Rows with rating ≥ 7: yuppy (9), Lubber (8), Rusty (10).
+        guppy (5) is discarded.
+        Output (4 columns, 3 rows):
+        28  yuppy   9      35.0
+        31  Lubber  8      55.5
+        58  Rusty   10     35.0
+
+    π_(sid, rating)(S2):
+        Keep only sid and rating columns (2 columns):
+        28  9
+        31  8
+        44  5
+        58  10
+        No duplicates  ⇒  cardinality stays 4.
+
+(c) π_ab(σ_(c=5)(R(a, b, c)))   vs   σ_(c=5)(π_ab(R))
+    The projection list is {a, b}, but the selection condition uses
+    c = 5. Column c is NOT in {a, b}. After projecting to (a, b),
+    the c column disappears, so the selection on c cannot be evaluated.
+    ⇒ The two expressions are NOT equivalent. The transformation is
+    INVALID.
+
+(d) Projection π_L(R) preserves cardinality (for every valid instance)
+    iff L is a superkey of R.
+
+    Proof (⇒ direction):
+        Suppose L is not a superkey. Then there exist two distinct rows
+        in some valid instance that agree on all attributes in L (because
+        no constraint on R enforces uniqueness on L). After projecting onto
+        L, those two rows become identical and collapse to one. So the
+        output cardinality is less than the input cardinality. Hence L not
+        superkey ⇒ cardinality not preserved.
+
+    Proof (⇐ direction):
+        Suppose L is a superkey. Then no two rows in any valid instance
+        can agree on all of L. After projecting onto L, every row keeps
+        a distinct L-tuple, so no duplicate collapse occurs. The output
+        has the same number of rows as the input. Hence L superkey ⇒
+        cardinality preserved.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "In relational algebra terminology, what is a tuple?",
+      options: ["A row of a table", "A column of a table", "An entire database"], answer: 1 },
+    { q: "Who proposed the two formal query languages for the relational model?",
+      options: ["E.F. Codd", "C.J. Date", "Edgar Navathe"], answer: 1 },
+    { q: "Relational algebra is which kind of language?",
+      options: ["Procedural", "Declarative", "Natural"], answer: 1 },
+    { q: "Relational calculus is which kind of language?",
+      options: ["Declarative", "Procedural", "Imperative"], answer: 1 },
+    { q: "Is SQL primarily declarative or procedural?",
+      options: ["Declarative - the user states what they want", "Procedural - the user must specify the algorithm", "Neither"], answer: 1 },
+    { q: "Which of the following is the closure property of relational algebra?",
+      options: ["Input is an instance and output is also an instance", "Output is always a single number", "Output is always empty"], answer: 1 },
+    { q: "In a relation, does the order of attributes matter?",
+      options: ["Yes - positions are fixed by the schema", "No - attribute positions can change", "Only for primary keys"], answer: 1 },
+    { q: "In a relation, does the order of tuples matter?",
+      options: ["No - relations are sets of tuples", "Yes - tuples are ordered by primary key", "Only for NULL values"], answer: 1 },
+    { q: "Which of the following is NOT one of the six basic operators?",
+      options: ["Natural join", "Selection", "Cartesian product"], answer: 1 },
+    { q: "Selection (σ) is a:",
+      options: ["Unary operator that filters rows", "Binary operator that joins tables", "Unary operator that filters columns"], answer: 1 },
+    { q: "What does selection do to the degree of a relation?",
+      options: ["It does not change the degree", "It always decreases the degree", "It always increases the degree"], answer: 1 },
+    { q: "What does selection do to the cardinality of a relation?",
+      options: ["It can change cardinality (typically reduce it)", "It never changes cardinality", "It always doubles cardinality"], answer: 1 },
+    { q: "Apply σ_(pop > 0.5) to rows (142, Bart, 10, 0.9), (123, Milhouse, 10, 0.2), (857, Lisa, 8, 0.7), (456, Ralph, 8, 0.3). How many rows survive?",
+      options: ["2", "4", "1"], answer: 1 },
+    { q: "Selection's filter of a relation is best described as:",
+      options: ["A horizontal partition - rows are split into kept and discarded", "A vertical partition - columns are split", "A Cartesian product"], answer: 1 },
+    { q: "Selection conditions in relational algebra use:",
+      options: ["Propositional logic on the attributes of one tuple", "Predicate logic with quantifiers over all tuples", "Second-order logic"], answer: 1 },
+    { q: "Which comparison operators can appear in a selection condition?",
+      options: ["=, <, >, ≤, ≥, ≠", "Only =", "Only < and >"], answer: 1 },
+    { q: "Can a selection condition compare a row against other rows in the same table?",
+      options: ["No - selection examines one tuple at a time, independently", "Yes - via quantifiers", "Only if both rows have the same primary key"], answer: 1 },
+    { q: "Write the selection for: 'popularity at least 0.9 and (age < 10 or age > 12)'.",
+      options: ["σ_( (pop ≥ 0.9) ∧ ((age < 10) ∨ (age > 12)) )(R)", "σ_( (pop > 0.9) ∨ (age < 10) ∧ (age > 12) )(R)", "σ_( pop ≥ 0.9 )(R)"], answer: 1 },
+    { q: "Apply σ_(A = B) ∧ (D > 5) to (α, α, 1, 7), (α, β, 5, 7), (β, β, 12, 3), (β, β, 23, 10). Which rows survive?",
+      options: ["(α, α, 1, 7) and (β, β, 23, 10)", "(α, β, 5, 7) and (β, β, 12, 3)", "All four rows"], answer: 1 },
+    { q: "Can selection alone find the rows with the maximum marks in a table?",
+      options: ["No - selection cannot compare a row against other rows", "Yes - via σ_(marks ≥ ALL marks)", "Yes - via σ_(marks = MAX(marks))"], answer: 1 },
+    { q: "Can a relation instance have infinite cardinality?",
+      options: ["No - a relation instance is always finite", "Yes - for infinite domains", "Only in theory"], answer: 1 },
+    { q: "Projection (π) is a:",
+      options: ["Unary operator that picks columns and removes duplicates", "Unary operator that filters rows", "Binary operator that joins tables"], answer: 1 },
+    { q: "Apply π_(A, C) to rows (α, 10, 1), (α, 20, 1), (β, 30, 1), (β, 40, 2). What is the cardinality of the output?",
+      options: ["3", "4", "2"], answer: 1 },
+    { q: "Why does the cardinality of a projection sometimes drop?",
+      options: ["Because projecting away columns can create duplicate tuples, which are removed", "Because some rows get deleted randomly", "Because NULL values are removed"], answer: 1 },
+    { q: "Does projection modify the original database?",
+      options: ["No - it returns a new instance; the original relation is unchanged", "Yes - it permanently removes duplicate rows", "Only if duplicates are found"], answer: 1 },
+    { q: "Under what condition is |π_L(R)| guaranteed to equal |R|?",
+      options: ["When L is a superkey of R", "When L has at least 3 attributes", "When R has no NULL values"], answer: 1 },
+    { q: "R(ABC) with F = {a → b, bc → a}. Which query is guaranteed to preserve cardinality?",
+      options: ["π_ac(r)", "π_a(r)", "π_b(r)"], answer: 1 },
+    { q: "Same R(ABC) with F = {a → b, bc → a}. What are the candidate keys?",
+      options: ["ac and bc", "a and b", "c only"], answer: 1 },
+    { q: "Is selection commutative with itself?",
+      options: ["Yes - σ_c1(σ_c2(R)) ≡ σ_c2(σ_c1(R))", "No - the order matters", "Only if c1 and c2 use disjoint attributes"], answer: 1 },
+    { q: "Is projection commutative with itself?",
+      options: ["No - π_R1(π_R2(R)) ≠ π_R2(π_R1(R)) in general", "Yes - always", "Only when R1 and R2 are disjoint"], answer: 1 },
+    { q: "When can selection and projection swap places?",
+      options: ["When the projection keeps every column the selection condition uses", "Always", "Never"], answer: 1 },
+    { q: "Apply π_(sname, rating)(σ_(rating > 8)(S2)) to S2 where yuppy=9, Lubber=8, guppy=5, Rusty=10. What is the output?",
+      options: ["(yuppy, 9) and (Rusty, 10)", "(Lubber, 8) and (Rusty, 10)", "All four rows"], answer: 1 },
+    { q: "Is π_bc(σ_(a=5)(R(a,b,c))) equivalent to σ_(a=5)(π_bc(R))?",
+      options: ["No - the RHS drops column a so the selection can't run", "Yes - they are always equivalent", "Only if a is a superkey"], answer: 1 },
+    { q: "GATE 1999: Which transformation is INCORRECT?",
+      options: ["π_A1(σ_C1(R1)) → σ_C1(π_A1(R1))", "σ_C1(σ_C2(R1)) → σ_C2(σ_C1(R1))", "σ_C1(π_A1(R1)) → π_A1(σ_C1(R1))"], answer: 1 },
+    { q: "Why is Option B of GATE 1999 (σ_C1(π_A1(R1)) → π_A1(σ_C1(R1))) always valid?",
+      options: ["Because C1 already applies after π_A1, so all its attributes must already be in A1", "Because selection always commutes", "Because R1 has only one row"], answer: 1 },
+    { q: "GATE 1999: Does σ_C1(R1 ∪ R2) equal σ_C1(R1) ∪ σ_C1(R2)?",
+      options: ["Yes - selection distributes over union", "No - union changes the condition", "Only if R1 and R2 are disjoint"], answer: 1 },
+    { q: "In which direction does query evaluation run?",
+      options: ["Right to left unless parentheses say otherwise", "Left to right", "Top to bottom"], answer: 1 },
+    { q: "Which of these is a valid cascading rule for projection?",
+      options: ["π_Atts(R) ≡ π_Atts(π_Atts'(R)) if Atts ⊆ Atts'", "π_Atts(R) ≡ π_Atts(π_Atts'(R)) always", "π_Atts(R) ≡ π_Atts'(π_Atts(R)) if Atts ⊆ Atts'"], answer: 1 },
+    { q: "Which derived operator is built from the six basic ones?",
+      options: ["Natural join", "Selection", "Rename"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
