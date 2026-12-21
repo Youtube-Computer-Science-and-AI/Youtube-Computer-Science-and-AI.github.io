@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBMS - Lecture 16 BCNF Decomposition, 3NF Synthesis Algorithm, and Dependency Preservation</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+    .sol-box h4 {
+      margin: 1.2em 0 0.4em 0;
+      font-size: 1em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; DBMS</a></p>
+<h1>Lecture 16: BCNF Decomposition, 3NF Synthesis Algorithm, and Dependency Preservation</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  // PASTE YOUR YOUTUBE LINK BETWEEN THE QUOTES (leave empty to show "coming soon")
+  const VIDEO_LINK = "";
+
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+  <p>In the previous lecture we saw why normalization matters, and we learned how to turn a table into 2NF by splitting off partial dependencies. In this lecture we go further up the ladder and turn decomposition into an actual repeatable algorithm. We will look at two of them: the <strong>BCNF decomposition algorithm</strong> (which splits down whenever a violation appears) and the <strong>3NF synthesis algorithm</strong> (which builds up from a minimal cover).</p>
+  <ul>
+    <li><strong>BCNF, restated</strong> - every non-trivial FD's left side is a superkey, plus database-wide BCNF</li>
+    <li><strong>A worked BCNF example</strong> - <code>R(ABCD)</code> with <code>A → B</code> and <code>C → D</code></li>
+    <li><strong>The lossless-join trap</strong> - splitting into <code>R(AB)</code> and <code>R(CD)</code> is not enough</li>
+    <li><strong>The binary BCNF algorithm</strong> - split on a violation <code>X → α</code>, put <code>X⁺</code> in one table and <code>(R − X⁺) ∪ X</code> in the other, repeat until every table is BCNF</li>
+    <li><strong>Two more worked BCNF examples</strong> - one with a same-LHS pair, one with a transitive chain that needs a recursive split</li>
+    <li><strong>Bernstein's 3NF synthesis algorithm</strong> - minimal cover, one table per FD, add a key table if needed, drop subset relations</li>
+    <li><strong>A complete 3NF synthesis walkthrough</strong> - <code>R(ABCDE)</code> with <code>AB → C, C → B, A → D</code></li>
+    <li><strong>Dependency preservation in practice</strong> - why we care, and an exam question on what "dependency preserving" really means</li>
+  </ul>
+  <p>Every example is built on real sample tables so you can see the redundancy and confirm the joins.</p>
+</section>
+
+<section>
+  <h2>1. BCNF, Restated</h2>
+  <p>A relation <code>R</code> is in <strong>BCNF</strong> if, for every non-trivial functional dependency <code>X → Y</code> in <code>R</code>, <code>X</code> is a <strong>superkey</strong>.</p>
+  <p>Some quick consequences that are worth recalling:</p>
+  <ul>
+    <li>Any relation with <strong>only two attributes</strong> is automatically in BCNF. With only two columns, the only possible non-trivial FDs are single-attribute determinants, and a single attribute is automatically a superkey when the whole relation only has two.</li>
+    <li>A <strong>database schema</strong> is in BCNF if <em>every</em> relation in it is in BCNF. The same rule applies to 3NF, 2NF and 1NF: the database is only as normalized as its weakest table.</li>
+    <li>If a relation is <strong>not</strong> in BCNF, you fix it by <strong>decomposing</strong> it into sub-relations, such that every sub-relation is in BCNF.</li>
+  </ul>
+
+  <h3>Question 1</h3>
+  <p>Answer the following true/false statements briefly.</p>
+  <p><strong>A.</strong> Any relation with exactly two attributes is in BCNF.</p>
+  <p><strong>B.</strong> A database schema is in BCNF if at least one of its relations is in BCNF.</p>
+  <p><strong>C.</strong> If a relation is not in BCNF, the way to fix it is by decomposing it into sub-relations that are in BCNF.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <ul>
+      <li><strong>A is TRUE.</strong> With two attributes, say <code>R(A, B)</code>, any non-trivial FD is <code>A → B</code> or <code>B → A</code>. Whichever attribute is on the left is automatically a superkey, so BCNF holds.</li>
+      <li><strong>B is FALSE.</strong> A database schema is in BCNF only if <em>every</em> relation in it is in BCNF. One good table does not excuse a bad one.</li>
+      <li><strong>C is TRUE.</strong> This is exactly how BCNF is achieved: split the offending relation into smaller sub-relations, each of which is in BCNF.</li>
+    </ul>
+  </details>
+</section>
+
+<section>
+  <h2>2. Finding the Key and Checking BCNF - Worked Example</h2>
+
+  <h3>Question 2</h3>
+  <p>The relation <code>R(A, B, C, D)</code> has <code>FD = {A → B, C → D}</code>. Find the candidate key and decide whether <code>R</code> is in BCNF.</p>
+  <p>Here is a small sample instance that satisfies both FDs:</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>1</td><td>10</td><td>100</td><td>1000</td></tr>
+    <tr><td>1</td><td>10</td><td>200</td><td>2000</td></tr>
+    <tr><td>3</td><td>30</td><td>100</td><td>1000</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides of the two FDs are <code>B</code> and <code>D</code>. The attributes <code>A</code> and <code>C</code> never appear on any right-hand side, so both are in every candidate key.</p>
+    <pre>AC+ = {A, C}          start
+    = {A, C, B}       using A -> B
+    = {A, C, B, D}    using C -> D</pre>
+    <p><code>AC</code> reaches all four attributes, and neither <code>A</code> nor <code>C</code> alone does (A gives {A, B}, C gives {C, D}). So <code>CK = {AC}</code>.</p>
+
+    <p><strong>Step 2 - check BCNF.</strong></p>
+    <p>We test whether each FD's left-hand side is a superkey:</p>
+    <pre>A → B :  A+ = {A, B}     not a superkey  ⇒  VIOLATION
+C → D :  C+ = {C, D}     not a superkey  ⇒  VIOLATION</pre>
+    <p>Both FDs violate BCNF, because neither <code>A</code> nor <code>C</code> determines the whole relation on its own.</p>
+    <p><strong>Conclusion:</strong> <code>R</code> is <strong>not</strong> in BCNF.</p>
+    <p>Look at the redundancy in the sample table: <code>B = 10</code> appears in rows 1 and 2 (for different <code>C</code> values), and <code>D = 1000</code> appears in rows 1 and 3 (for different <code>A</code> values). That is exactly what BCNF violation produces.</p>
+  </details>
+</section>
+
+<section>
+  <h2>3. The Lossless-Join Trap in BCNF Decomposition</h2>
+  <p>Now we want to decompose <code>R(ABCD)</code> with <code>FD = {A → B, C → D}</code> into BCNF. A very common attempt is to split into two tables <code>R<sub>1</sub>(AB)</code> and <code>R<sub>2</sub>(CD)</code>, because those are the two violating FDs. Both tables <em>are</em> in BCNF - but the decomposition is <strong>not lossless</strong>.</p>
+
+  <h3>Question 3</h3>
+  <p>Show why <code>R<sub>1</sub>(AB)</code> and <code>R<sub>2</sub>(CD)</code> is not a valid BCNF decomposition of <code>R(ABCD)</code> with <code>F = {A → B, C → D}</code>. Then give a correct lossless BCNF decomposition using the same sample instance.</p>
+
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>1</td><td>10</td><td>100</td><td>1000</td></tr>
+    <tr><td>1</td><td>10</td><td>200</td><td>2000</td></tr>
+    <tr><td>3</td><td>30</td><td>100</td><td>1000</td></tr>
+  </table>
+
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The trap.</strong> Project the sample instance onto <code>R<sub>1</sub>(AB)</code> and <code>R<sub>2</sub>(CD)</code>:</p>
+
+    <table class="tt">
+      <tr><th colspan="2">R₁(AB)</th></tr>
+      <tr><th>A</th><th>B</th></tr>
+      <tr><td>1</td><td>10</td></tr>
+      <tr><td>3</td><td>30</td></tr>
+    </table>
+
+    <table class="tt">
+      <tr><th colspan="2">R₂(CD)</th></tr>
+      <tr><th>C</th><th>D</th></tr>
+      <tr><td>100</td><td>1000</td></tr>
+      <tr><td>200</td><td>2000</td></tr>
+    </table>
+
+    <p>Both tables are in BCNF - but they share <strong>zero</strong> attributes. <code>R<sub>1</sub> ∩ R<sub>2</sub> = ∅</code>. Joining them produces a Cartesian product of 2 × 2 = 4 rows:</p>
+    <table class="tt">
+      <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>1</td><td>10</td><td>100</td><td>1000</td></tr>
+      <tr><td>1</td><td>10</td><td>200</td><td>2000</td></tr>
+      <tr><td>3</td><td>30</td><td>100</td><td>1000</td></tr>
+      <tr><td>3</td><td>30</td><td>200</td><td>2000</td></tr>
+    </table>
+    <p>The original table had only <strong>3</strong> rows. The extra row <code>(3, 30, 200, 2000)</code> is a spurious tuple - the join is lossy. At schema level, from <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> alone you cannot tell which <code>A</code> pairs with which <code>C</code>.</p>
+
+    <p><strong>The fix - keep a bridge table with the candidate key.</strong></p>
+    <p>To preserve the connection between <code>A</code> and <code>C</code>, we must keep a third table containing the candidate key <code>AC</code>. The correct decomposition is:</p>
+    <ul>
+      <li><code>R<sub>1</sub>(AB)</code> - projection of <code>A → B</code> (in BCNF, CK = <code>{A}</code>)</li>
+      <li><code>R<sub>2</sub>(CD)</code> - projection of <code>C → D</code> (in BCNF, CK = <code>{C}</code>)</li>
+      <li><code>R<sub>3</sub>(AC)</code> - the bridge table containing the candidate key (in BCNF, no non-trivial FDs)</li>
+    </ul>
+    <p>Project the sample instance:</p>
+
+    <table class="tt">
+      <tr><th colspan="2">R₃(AC)</th></tr>
+      <tr><th>A</th><th>C</th></tr>
+      <tr><td>1</td><td>100</td></tr>
+      <tr><td>1</td><td>200</td></tr>
+      <tr><td>3</td><td>100</td></tr>
+    </table>
+
+    <p>Now join back: <code>R<sub>3</sub>(AC) ⋈ R<sub>1</sub>(AB)</code> on <code>A</code> gives <code>(1, 10, 100), (1, 10, 200), (3, 30, 100)</code>. Then join with <code>R<sub>2</sub>(CD)</code> on <code>C</code> gives:</p>
+    <table class="tt">
+      <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>1</td><td>10</td><td>100</td><td>1000</td></tr>
+      <tr><td>1</td><td>10</td><td>200</td><td>2000</td></tr>
+      <tr><td>3</td><td>30</td><td>100</td><td>1000</td></tr>
+    </table>
+    <p>That is the original table exactly. The 3-way decomposition is <strong>lossless</strong> and <strong>dependency preserving</strong> (all FDs <code>A → B</code> and <code>C → D</code> live inside <code>R<sub>1</sub></code> and <code>R<sub>2</sub></code> respectively).</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Decomposing R(ABCD) with A to B and C to D: wrong two-way split vs correct three-way split" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">R(ABCD) with A → B and C → D - wrong vs. correct decomposition</text>
+
+      <!-- Wrong path -->
+      <text x="220" y="55" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Wrong (lossy)</text>
+
+      <rect x="110" y="70" width="220" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="220" y="99" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(ABCD)</text>
+
+      <line x1="220" y1="116" x2="220" y2="130" stroke="#000" stroke-width="2"/>
+      <line x1="130" y1="130" x2="310" y2="130" stroke="#000" stroke-width="2"/>
+      <line x1="130" y1="130" x2="130" y2="150" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="310" y1="130" x2="310" y2="150" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="40" y="155" width="180" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="130" y="184" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₁(AB) - BCNF</text>
+
+      <rect x="220" y="155" width="180" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="310" y="184" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₂(CD) - BCNF</text>
+
+      <text x="220" y="228" text-anchor="middle" font-size="12" fill="#000">R₁ ∩ R₂ = ∅  ⇒  join = Cartesian product</text>
+      <text x="220" y="248" text-anchor="middle" font-size="12" fill="#000">2 × 2 = 4 rows, 1 spurious  ⇒  LOSSY</text>
+
+      <!-- Correct path -->
+      <text x="680" y="55" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Correct (lossless)</text>
+
+      <rect x="570" y="70" width="220" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="680" y="99" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(ABCD)</text>
+
+      <line x1="680" y1="116" x2="680" y2="130" stroke="#000" stroke-width="2"/>
+      <line x1="580" y1="130" x2="780" y2="130" stroke="#000" stroke-width="2"/>
+      <line x1="580" y1="130" x2="580" y2="150" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="680" y1="130" x2="680" y2="150" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="780" y1="130" x2="780" y2="150" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="510" y="155" width="140" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="580" y="184" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">R₁(AB)</text>
+
+      <rect x="610" y="155" width="140" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="680" y="184" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">R₂(CD)</text>
+
+      <rect x="710" y="155" width="140" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="780" y="184" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">R₃(AC)</text>
+
+      <text x="680" y="228" text-anchor="middle" font-size="12" fill="#000">AC is the candidate key - bridge table</text>
+      <text x="680" y="248" text-anchor="middle" font-size="12" fill="#000">R₃ ⋈ R₁ on A, then ⋈ R₂ on C  ⇒  LOSSLESS</text>
+    </svg>
+    <figcaption><strong>Figure 1</strong> - The wrong split isolates the two FDs into <code>R(AB)</code> and <code>R(CD)</code> but loses the link between A and C. The correct split keeps a third table <code>R(AC)</code> containing the candidate key, so the join is lossless.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>4. The Binary BCNF Decomposition Algorithm</h2>
+  <p>Before splitting a relation, there is a priority order to keep in mind:</p>
+  <ol>
+    <li>We want the decomposition to be <strong>lossless</strong>.</li>
+    <li>We want the decomposition to be <strong>dependency preserving</strong>.</li>
+  </ol>
+  <p>The BCNF decomposition algorithm below always gives a <strong>lossless</strong> decomposition, but it may or may not be dependency preserving. The lossless guarantee is exact; the dependency-preservation guarantee is only "when possible".</p>
+
+  <h3>The algorithm</h3>
+  <ol>
+    <li><strong>Step 1:</strong> If <code>R</code> is already in BCNF, stop.</li>
+    <li><strong>Step 2:</strong> Otherwise pick a violating FD <code>X → α</code>. Compute <code>X⁺</code> (the closure, restricted to the attributes of <code>R</code>). Split <code>R</code> into:
+      <pre>R₁ = X⁺
+R₂ = (R − X⁺) ∪ X</pre>
+    </li>
+    <li><strong>Repeat</strong> on <code>R₁</code> and <code>R₂</code> until every relation is in BCNF.</li>
+  </ol>
+  <p>Why is this always lossless? Because <code>R₁ ∩ R₂ = X</code> exactly, and <code>X</code> is always a superkey of <code>R₁(X⁺)</code>. By the binary lossless-join test, the join is lossless.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="BCNF decomposition algorithm flow: check BCNF, if not pick a violation X to alpha, split into R(X+) and R(R minus X+ union X), repeat" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">The binary BCNF decomposition algorithm</text>
+
+      <rect x="340" y="45" width="220" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="13" fill="#000">Relation R with FDs F</text>
+
+      <line x1="450" y1="91" x2="450" y2="110" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="330" y="115" width="240" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="144" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Is R in BCNF?</text>
+
+      <line x1="570" y1="138" x2="635" y2="138" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="602" y="128" text-anchor="middle" font-size="12" fill="#000">yes</text>
+
+      <rect x="640" y="115" width="180" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="730" y="144" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">STOP - done</text>
+
+      <line x1="450" y1="161" x2="450" y2="185" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="466" y="177" text-anchor="start" font-size="12" fill="#000">no</text>
+
+      <rect x="250" y="190" width="400" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="210" text-anchor="middle" font-size="13" fill="#000">Pick a violation X → α; compute X⁺</text>
+      <text x="450" y="228" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">R₁ = X⁺      R₂ = (R − X⁺) ∪ X</text>
+    </svg>
+    <figcaption><strong>Figure 2</strong> - The BCNF decomposition algorithm. Every split uses <code>R₁ = X⁺</code> and <code>R₂ = (R − X⁺) ∪ X</code>, so <code>R₁ ∩ R₂ = X</code> and the join is always lossless. Recurse on each sub-relation until every one is in BCNF.</figcaption>
+  </figure>
+
+  <h3>Question 4</h3>
+  <p>Apply the BCNF decomposition algorithm to <code>R(A, B, C)</code> with <code>F = {A → B}</code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand side of <code>A → B</code> is <code>B</code>. The attributes <code>A</code> and <code>C</code> never appear on the RHS, so both are in every candidate key.</p>
+    <pre>AC+ = {A, C} -> {A, C, B} (A -> B)   ⇒  CK = {AC}</pre>
+
+    <p><strong>Step 2 - check BCNF.</strong></p>
+    <pre>A → B :  A+ = {A, B}     not a superkey  ⇒  VIOLATION</pre>
+    <p>So <code>R</code> is not in BCNF.</p>
+
+    <p><strong>Step 3 - split on the violation A → B.</strong></p>
+    <pre>X = A,  X⁺ = {A, B}
+
+R₁ = X⁺           = {A, B}     with FD A → B, CK = {A}   ⇒  BCNF
+R₂ = (R − X⁺) ∪ X = {C} ∪ {A}  = {A, C}   with no FDs    ⇒  BCNF</pre>
+
+    <p><strong>Step 4 - verify lossless.</strong></p>
+    <p><code>R₁ ∩ R₂ = {A}</code>, and <code>A</code> is the candidate key of <code>R₁</code>, so the join is lossless.</p>
+    <p><strong>Conclusion:</strong> <code>R(ABC)</code> decomposes into <code>R₁(AB)</code> and <code>R₂(AC)</code>. Both are in BCNF, and the decomposition is lossless (and here also dependency preserving, since <code>A → B</code> is retained in <code>R₁</code>).</p>
+  </details>
+</section>
+
+<section>
+  <h2>5. Worked BCNF Example - Two Violations With the Same Left Side</h2>
+
+  <h3>Question 5</h3>
+  <p>Apply the BCNF decomposition algorithm to <code>R(A, B, C, D)</code> with <code>F = {A → B, A → C}</code>. Verify losslessness and dependency preservation.</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>1</td><td>10</td><td>20</td><td>100</td></tr>
+    <tr><td>1</td><td>10</td><td>20</td><td>200</td></tr>
+    <tr><td>2</td><td>30</td><td>40</td><td>100</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>The right-hand sides are <code>B</code> and <code>C</code>. The attributes <code>A</code> and <code>D</code> never appear on any RHS, so both are in every candidate key.</p>
+    <pre>AD+ = {A, D} -> {A, D, B} (A -> B) -> {A, D, B, C} (A -> C)</pre>
+    <p>So <code>CK = {AD}</code>.</p>
+
+    <p><strong>Step 2 - check BCNF.</strong></p>
+    <pre>A → B :  A+ = {A, B, C}   missing D  ⇒  VIOLATION
+A → C :  A+ = {A, B, C}   missing D  ⇒  VIOLATION</pre>
+    <p>Both FDs have the same left side <code>A</code>, and both violate BCNF. We handle them together in one split by using <code>A⁺ = {A, B, C}</code>.</p>
+
+    <p><strong>Step 3 - split on A → BC.</strong></p>
+    <pre>X = A,  X⁺ = {A, B, C}
+
+R₁ = X⁺           = {A, B, C}    with FDs {A → B, A → C}, CK = {A}   ⇒  BCNF
+R₂ = (R − X⁺) ∪ X = {D} ∪ {A}    = {A, D}     with no FDs              ⇒  BCNF</pre>
+
+    <p><strong>Step 4 - verify lossless and dependency preserving.</strong></p>
+    <ul>
+      <li><strong>Lossless:</strong> <code>R₁ ∩ R₂ = {A}</code>, which is the candidate key of <code>R₁</code> → lossless.</li>
+      <li><strong>Dependency preservation:</strong> <code>F₁ ∪ F₂ = {A → B, A → C} ∪ ∅ = F</code>. Every original FD is retained in <code>R₁</code>.</li>
+    </ul>
+
+    <p><strong>Check on the sample instance.</strong> Project onto <code>R₁(ABC)</code> and <code>R₂(AD)</code>:</p>
+    <table class="tt">
+      <tr><th colspan="3">R₁(ABC)</th></tr>
+      <tr><th>A</th><th>B</th><th>C</th></tr>
+      <tr><td>1</td><td>10</td><td>20</td></tr>
+      <tr><td>2</td><td>30</td><td>40</td></tr>
+    </table>
+    <table class="tt">
+      <tr><th colspan="2">R₂(AD)</th></tr>
+      <tr><th>A</th><th>D</th></tr>
+      <tr><td>1</td><td>100</td></tr>
+      <tr><td>1</td><td>200</td></tr>
+      <tr><td>2</td><td>100</td></tr>
+    </table>
+    <p>Join on <code>A</code>: <code>(1, 10, 20, 100), (1, 10, 20, 200), (2, 30, 40, 100)</code> - the original table exactly. Lossless confirmed.</p>
+  </details>
+</section>
+
+<section>
+  <h2>6. Worked BCNF Example - A Transitive Chain That Needs a Recursive Split</h2>
+
+  <h3>Question 6</h3>
+  <p>Apply the BCNF decomposition algorithm to <code>R(A, B, C, D)</code> with <code>F = {A → B, B → C}</code>. Notice that <code>A → B → C</code> is a transitive chain. Verify all steps.</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>1</td><td>10</td><td>100</td><td>1000</td></tr>
+    <tr><td>1</td><td>10</td><td>100</td><td>2000</td></tr>
+    <tr><td>2</td><td>20</td><td>200</td><td>1000</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate key.</strong></p>
+    <p>Right-hand sides are <code>B</code> and <code>C</code>. <code>A</code> and <code>D</code> never appear on the RHS, so both are in every CK.</p>
+    <pre>AD+ = {A, D} -> {A, D, B} (A -> B) -> {A, D, B, C} (B -> C)</pre>
+    <p>So <code>CK = {AD}</code>.</p>
+
+    <p><strong>Step 2 - check BCNF on R(ABCD).</strong></p>
+    <pre>A → B :  A+ = {A, B, C}  missing D  ⇒  VIOLATION
+B → C :  B+ = {B, C}     not superkey  ⇒  VIOLATION</pre>
+    <p>Both FDs violate BCNF.</p>
+
+    <p><strong>Step 3 - split on the first violation A → B.</strong></p>
+    <pre>X = A,  X⁺ = {A, B, C}
+
+R₁ = X⁺           = {A, B, C}    with FDs {A → B, B → C}
+R₃ = (R − X⁺) ∪ X = {D} ∪ {A}    = {A, D}   with no FDs   ⇒  BCNF</pre>
+    <p><code>R₃(AD)</code> has no non-trivial FDs, so it is in BCNF. But <code>R₁(ABC)</code> needs checking - the transitive chain came along inside it.</p>
+
+    <p><strong>Step 4 - check R₁(ABC) for BCNF.</strong></p>
+    <p>Candidate key of <code>R₁(ABC)</code>: <code>A+ = {A, B, C}</code>, so <code>CK = {A}</code>.</p>
+    <pre>A → B :  A is the CK (superkey)  ⇒  OK
+B → C :  B+ = {B, C}  not a superkey  ⇒  VIOLATION inside R₁</pre>
+    <p>So <code>R₁</code> is not in BCNF. Recursively split on <code>B → C</code>:</p>
+    <pre>X = B,  X⁺ ∩ R₁ = {B, C}
+
+R₁₁ = {B, C}       with FD B → C, CK = {B}   ⇒  BCNF
+R₁₂ = {A, B}       with FD A → B, CK = {A}   ⇒  BCNF</pre>
+
+    <p><strong>Step 5 - final decomposition.</strong></p>
+    <pre>Final:  R(AB),  R(BC),  R(AD)</pre>
+
+    <p><strong>Step 6 - verify lossless.</strong></p>
+    <p>Project the sample instance:</p>
+    <table class="tt">
+      <tr><th colspan="2">R(AB)</th></tr>
+      <tr><th>A</th><th>B</th></tr>
+      <tr><td>1</td><td>10</td></tr>
+      <tr><td>2</td><td>20</td></tr>
+    </table>
+    <table class="tt">
+      <tr><th colspan="2">R(BC)</th></tr>
+      <tr><th>B</th><th>C</th></tr>
+      <tr><td>10</td><td>100</td></tr>
+      <tr><td>20</td><td>200</td></tr>
+    </table>
+    <table class="tt">
+      <tr><th colspan="2">R(AD)</th></tr>
+      <tr><th>A</th><th>D</th></tr>
+      <tr><td>1</td><td>1000</td></tr>
+      <tr><td>1</td><td>2000</td></tr>
+      <tr><td>2</td><td>1000</td></tr>
+    </table>
+    <p>Join <code>R(AB)</code> with <code>R(BC)</code> on <code>B</code>: <code>(1, 10, 100), (2, 20, 200)</code>. Then join with <code>R(AD)</code> on <code>A</code>: <code>(1, 10, 100, 1000), (1, 10, 100, 2000), (2, 20, 200, 1000)</code>. That matches the original table exactly. Lossless confirmed.</p>
+    <p><strong>Dependency preservation:</strong> <code>F₁ ∪ F₂ ∪ F₃ = {A → B} ∪ {B → C} ∪ ∅ = F</code>. Every original FD is retained, so the decomposition is also dependency preserving.</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Recursive BCNF decomposition of R(ABCD) with A to B and B to C into R(AB), R(BC), and R(AD)" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Recursive BCNF split for R(ABCD) with A → B and B → C</text>
+
+      <rect x="340" y="45" width="220" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(ABCD)</text>
+
+      <line x1="450" y1="91" x2="450" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="200" y1="105" x2="720" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="200" y1="105" x2="200" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="720" y1="105" x2="720" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <text x="450" y="100" text-anchor="middle" font-size="12" fill="#000">split on A → B (A⁺ = ABC)</text>
+
+      <rect x="80" y="130" width="240" height="52" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="200" y="152" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₁(ABC)</text>
+      <text x="200" y="172" text-anchor="middle" font-size="12" fill="#000">FDs: A → B, B → C</text>
+
+      <rect x="600" y="130" width="240" height="52" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="720" y="152" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R₃(AD)</text>
+      <text x="720" y="172" text-anchor="middle" font-size="12" fill="#000">no FDs  ⇒  BCNF</text>
+
+      <text x="200" y="200" text-anchor="middle" font-size="12" fill="#000">CK = A;  B → C still violates BCNF</text>
+
+      <line x1="200" y1="208" x2="200" y2="222" stroke="#000" stroke-width="2"/>
+      <line x1="100" y1="222" x2="300" y2="222" stroke="#000" stroke-width="2"/>
+      <line x1="100" y1="222" x2="100" y2="242" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="300" y1="222" x2="300" y2="242" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="20" y="247" width="160" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="100" y="276" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">R₁₁(BC)</text>
+
+      <rect x="220" y="247" width="160" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="300" y="276" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">R₁₂(AB)</text>
+
+      <text x="450" y="295" text-anchor="middle" font-size="12" fill="#000">Final decomposition: R(AB), R(BC), R(AD) - all BCNF</text>
+    </svg>
+    <figcaption><strong>Figure 3</strong> - The recursive split for <code>R(ABCD)</code> with <code>A → B</code> and <code>B → C</code>. Splitting on <code>A → B</code> produces <code>R₁(ABC)</code> and <code>R₃(AD)</code>; <code>R₁</code> still fails BCNF because of <code>B → C</code>, so it splits again into <code>R₁₁(BC)</code> and <code>R₁₂(AB)</code>. Final answer: <code>R(AB), R(BC), R(AD)</code>.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>7. Bernstein's 3NF Synthesis Algorithm</h2>
+  <p>The BCNF algorithm is a "split-down" method: start with the big table and chop it wherever a violation appears. It always gives a lossless decomposition, but it may lose dependency preservation. The <strong>3NF synthesis algorithm</strong> (by Philip A. Bernstein) is the opposite: it builds <em>up</em> from a minimal cover and guarantees <strong>both</strong> lossless join and dependency preservation.</p>
+  <p>Notice the contrast. The 2NF and BCNF algorithms focus on <em>violations</em> - they look for something wrong and split around it. The 3NF synthesis algorithm does not look for violations at all. Instead, it looks at what each FD can contribute as its own little table.</p>
+
+  <h3>The four steps</h3>
+  <ol>
+    <li><strong>Step 1 - Find the minimal cover <code>F<sub>m</sub></code> of <code>F</code>.</strong> (Split RHS, remove extraneous LHS attributes, delete redundant FDs, as we learned in the minimal cover lecture.)</li>
+    <li><strong>Step 2 - For every FD <code>X → A</code> in <code>F<sub>m</sub></code>, create a relation <code>R(XA)</code>.</strong> If two FDs have the same left side <code>X</code>, you can group them into a single relation <code>R(X ∪ {A₁, A₂, ...})</code>.</li>
+    <li><strong>Step 3 - Check if any of the new relations contains a candidate key of <code>R</code>.</strong> If none of them does, add one extra relation for a candidate key of <code>R</code> (call it <code>R(CK)</code>). This acts as the master spine that guarantees a lossless join.</li>
+    <li><strong>Step 4 - If any relation is a subset of another (<code>R<sub>i</sub> ⊆ R<sub>j</sub></code>), delete the smaller one.</strong> (This eliminates redundant tables.)</li>
+  </ol>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 280" role="img" aria-label="The four steps of Bernstein's 3NF synthesis algorithm" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Bernstein's 3NF synthesis algorithm - build up, then add a key table</text>
+
+      <rect x="20" y="50" width="200" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="78" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Step 1</text>
+      <text x="120" y="98" text-anchor="middle" font-size="12" fill="#000">Find minimal cover</text>
+      <text x="120" y="114" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">Fm</text>
+
+      <line x1="225" y1="85" x2="255" y2="85" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="260" y="50" width="200" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="360" y="78" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Step 2</text>
+      <text x="360" y="98" text-anchor="middle" font-size="12" fill="#000">For each FD X → A</text>
+      <text x="360" y="114" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">make R(XA)</text>
+
+      <line x1="465" y1="85" x2="495" y2="85" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="500" y="50" width="200" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="600" y="78" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Step 3</text>
+      <text x="600" y="98" text-anchor="middle" font-size="12" fill="#000">If no R contains a CK</text>
+      <text x="600" y="114" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">add R(CK)</text>
+
+      <line x1="705" y1="85" x2="735" y2="85" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="740" y="50" width="150" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="815" y="78" text-anchor="middle" font-size="13" font-weight="bold" fill="#000">Step 4</text>
+      <text x="815" y="98" text-anchor="middle" font-size="12" fill="#000">Drop subset tables</text>
+      <text x="815" y="114" text-anchor="middle" font-size="12" font-family="monospace" fill="#000">Ri ⊆ Rj</text>
+
+      <rect x="170" y="160" width="560" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="186" text-anchor="middle" font-size="14" font-weight="bold" fill="#000">Guarantees for every relation R</text>
+      <text x="450" y="208" text-anchor="middle" font-size="13" fill="#000">Lossless join  ✓</text>
+      <text x="450" y="228" text-anchor="middle" font-size="13" fill="#000">Dependency preservation  ✓</text>
+    </svg>
+    <figcaption><strong>Figure 4</strong> - Bernstein's 3NF synthesis algorithm. Four steps: minimal cover, one relation per FD, add a candidate-key relation if needed, drop subset tables. The result is always in 3NF, always lossless, and always dependency preserving.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>8. 3NF Synthesis - Step 1: Minimal Cover</h2>
+
+  <h3>Question 7</h3>
+  <p>Use the 3NF synthesis algorithm to decompose <code>R(A, B, C, D, E)</code> with <code>FD = {AB → C, C → B, A → D}</code>. Start by computing the minimal cover <code>F<sub>m</sub></code>.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1a - simplify the right-hand sides.</strong></p>
+    <p>Every FD already has a single attribute on the right side:</p>
+    <pre>F = { AB → C,  C → B,  A → D }</pre>
+
+    <p><strong>Step 1b - remove extraneous attributes from left-hand sides.</strong></p>
+    <p>The only compound LHS is <code>AB</code> in <code>AB → C</code>. Test each piece:</p>
+    <pre>A+ (in full F) = {A, D}        does not contain C  ⇒  B is needed
+B+ (in full F) = {B}           does not contain C  ⇒  A is needed</pre>
+    <p>Neither <code>A</code> nor <code>B</code> is extraneous, so the FD stays as <code>AB → C</code>.</p>
+
+    <p><strong>Step 1c - delete redundant FDs one at a time.</strong></p>
+    <pre>a) Test AB → C:  hide it, (AB)+ = {A, B, D}.  C is missing.  Keep.
+b) Test C → B:   hide it, C+ = {C}.           B is missing.  Keep.
+c) Test A → D:   hide it, A+ = {A}.           D is missing.  Keep.</pre>
+    <p>No FD is redundant.</p>
+    <p><strong>Minimal cover:</strong></p>
+    <pre>Fm = { AB → C,  C → B,  A → D }</pre>
+  </details>
+</section>
+
+<section>
+  <h2>9. 3NF Synthesis - Steps 2 to 5: Build the Tables</h2>
+
+  <h3>Question 8</h3>
+  <p>Continue the 3NF synthesis for <code>R(A, B, C, D, E)</code> with <code>F<sub>m</sub> = {AB → C, C → B, A → D}</code>. Run Steps 2, 3 and 4 of the algorithm. Then verify losslessness on a sample instance.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 2 - create one relation per FD in F<sub>m</sub>.</strong></p>
+    <pre>AB → C  ⇒  R₁(ABC)
+C → B   ⇒  R₂(BC)
+A → D   ⇒  R₃(AD)</pre>
+    <p>So far we have <code>R₁(ABC), R₂(BC), R₃(AD)</code>.</p>
+
+    <p><strong>Step 3 - check whether any of these relations contains a candidate key of R.</strong></p>
+    <p>First, find all candidate keys of the original <code>R(A, B, C, D, E)</code>.</p>
+    <p>The right-hand sides of <code>F = {AB → C, C → B, A → D}</code> contain <code>{C, B, D}</code>. The attributes <code>A</code> and <code>E</code> never appear on any RHS, so both are in every candidate key.</p>
+    <pre>AE+  = {A, E} -> {A, E, D} (A → D)          not enough
+ABE+ = {A, B, E} -> {A, B, E, C} (AB → C)
+                 -> {A, B, E, C, D} (A → D)   CK
+ACE+ = {A, C, E} -> {A, C, E, B} (C → B)
+                 -> {A, C, E, B, D} (A → D)   CK
+ADE+ = {A, D, E}                              not enough</pre>
+    <p>So the candidate keys are <code>ABE</code> and <code>ACE</code>.</p>
+    <p>Now check the three tables from Step 2:</p>
+    <pre>R₁(ABC) contains neither ABE nor ACE (missing E)
+R₂(BC)  contains neither ABE nor ACE (missing A and E)
+R₃(AD)  contains neither ABE nor ACE (missing B and E)</pre>
+    <p>None of them contains a candidate key. So we must add one extra relation for a candidate key. Let us add <code>R₄(ABE)</code> (we could equally well add <code>R₄(ACE)</code>).</p>
+    <p>Current list: <code>R₁(ABC), R₂(BC), R₃(AD), R₄(ABE)</code>.</p>
+
+    <p><strong>Step 4 - remove subset relations.</strong></p>
+    <p>Compare each pair: <code>R₂(BC) ⊂ R₁(ABC)</code>. So delete <code>R₂(BC)</code>. The other relations are not subsets of each other.</p>
+    <p><strong>Final 3NF decomposition:</strong></p>
+    <pre>R(ABC),  R(AD),  R(ABE)</pre>
+
+    <p><strong>Verify on a sample instance.</strong> Consider the following table that satisfies all three FDs:</p>
+    <table class="tt">
+      <tr><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><td>1</td><td>10</td><td>100</td><td>1000</td><td>x</td></tr>
+      <tr><td>1</td><td>10</td><td>100</td><td>1000</td><td>y</td></tr>
+      <tr><td>1</td><td>11</td><td>101</td><td>1000</td><td>x</td></tr>
+      <tr><td>2</td><td>20</td><td>200</td><td>2000</td><td>z</td></tr>
+    </table>
+    <p>Check: <code>AB → C</code> holds (<code>(1,10) → 100, (1,11) → 101, (2,20) → 200</code>), <code>C → B</code> holds (<code>100→10, 101→11, 200→20</code>), <code>A → D</code> holds (<code>1→1000, 2→2000</code>), and both <code>ABE</code> and <code>ACE</code> are unique across the four rows.</p>
+    <p>Project onto the three final tables:</p>
+    <table class="tt">
+      <tr><th colspan="3">R(ABC)</th></tr>
+      <tr><th>A</th><th>B</th><th>C</th></tr>
+      <tr><td>1</td><td>10</td><td>100</td></tr>
+      <tr><td>1</td><td>11</td><td>101</td></tr>
+      <tr><td>2</td><td>20</td><td>200</td></tr>
+    </table>
+    <table class="tt">
+      <tr><th colspan="2">R(AD)</th></tr>
+      <tr><th>A</th><th>D</th></tr>
+      <tr><td>1</td><td>1000</td></tr>
+      <tr><td>2</td><td>2000</td></tr>
+    </table>
+    <table class="tt">
+      <tr><th colspan="3">R(ABE)</th></tr>
+      <tr><th>A</th><th>B</th><th>E</th></tr>
+      <tr><td>1</td><td>10</td><td>x</td></tr>
+      <tr><td>1</td><td>10</td><td>y</td></tr>
+      <tr><td>1</td><td>11</td><td>x</td></tr>
+      <tr><td>2</td><td>20</td><td>z</td></tr>
+    </table>
+
+    <p>Now join <code>R(ABE) ⋈ R(ABC)</code> on <code>(A, B)</code>: <code>(1, 10, x, 100), (1, 10, y, 100), (1, 11, x, 101), (2, 20, z, 200)</code>. Then join with <code>R(AD)</code> on <code>A</code>:</p>
+    <table class="tt">
+      <tr><th>A</th><th>B</th><th>E</th><th>C</th><th>D</th></tr>
+      <tr><td>1</td><td>10</td><td>x</td><td>100</td><td>1000</td></tr>
+      <tr><td>1</td><td>10</td><td>y</td><td>100</td><td>1000</td></tr>
+      <tr><td>1</td><td>11</td><td>x</td><td>101</td><td>1000</td></tr>
+      <tr><td>2</td><td>20</td><td>z</td><td>200</td><td>2000</td></tr>
+    </table>
+    <p>That is the original table exactly. The decomposition <code>R(ABC), R(AD), R(ABE)</code> is <strong>lossless</strong>, <strong>dependency preserving</strong>, and every relation is in 3NF (in fact BCNF).</p>
+  </details>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Final 3NF decomposition of R(ABCDE) into R(ABC), R(AD), and R(ABE)" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+      <text x="450" y="24" text-anchor="middle" font-size="15" fill="#000">Final 3NF decomposition of R(ABCDE)</text>
+
+      <rect x="340" y="45" width="220" height="46" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="74" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(ABCDE)</text>
+
+      <line x1="450" y1="91" x2="450" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="120" y1="105" x2="780" y2="105" stroke="#000" stroke-width="2"/>
+      <line x1="120" y1="105" x2="120" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="450" y1="105" x2="450" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="780" y1="105" x2="780" y2="125" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="20" y="130" width="200" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="120" y="158" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(ABC)</text>
+      <text x="120" y="176" text-anchor="middle" font-size="12" fill="#000">FD: AB → C</text>
+      <text x="120" y="192" text-anchor="middle" font-size="12" fill="#000">from step 2 (AB → C)</text>
+
+      <rect x="350" y="130" width="200" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+      <text x="450" y="158" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(AD)</text>
+      <text x="450" y="176" text-anchor="middle" font-size="12" fill="#000">FD: A → D</text>
+      <text x="450" y="192" text-anchor="middle" font-size="12" fill="#000">from step 2 (A → D)</text>
+
+      <rect x="680" y="130" width="200" height="70" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+      <text x="780" y="158" text-anchor="middle" font-size="13" font-family="monospace" fill="#000">R(ABE)</text>
+      <text x="780" y="176" text-anchor="middle" font-size="12" fill="#000">candidate key</text>
+      <text x="780" y="192" text-anchor="middle" font-size="12" fill="#000">added at step 3</text>
+
+      <text x="450" y="238" text-anchor="middle" font-size="12" fill="#000">R(BC) was removed at step 4 (BC ⊂ ABC)</text>
+      <text x="450" y="260" text-anchor="middle" font-size="12" fill="#000">Join R(ABE) ⋈ R(ABC) on (A,B), then ⋈ R(AD) on A ⇒ lossless</text>
+      <text x="450" y="280" text-anchor="middle" font-size="12" fill="#000">F₁ ∪ F₂ ∪ F₃ = {AB → C, A → D}  -  C → B is implied by the cycle inside R(ABC)</text>
+    </svg>
+    <figcaption><strong>Figure 5</strong> - The final 3NF synthesis result for <code>R(ABCDE)</code> with <code>F = {AB → C, C → B, A → D}</code>. Three tables <code>R(ABC)</code>, <code>R(AD)</code>, <code>R(ABE)</code>, all in BCNF, lossless join, and dependency preserving.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>10. When BCNF Loses Dependency Preservation</h2>
+  <p>The 3NF synthesis algorithm always gives dependency preservation, but the BCNF decomposition algorithm does not. Here is the classic example where a BCNF split is forced to lose an FD.</p>
+
+  <h3>Question 9</h3>
+  <p>The relation <code>R(A, B, C)</code> has <code>F = {AB → C, C → B}</code>. Decide the highest normal form, and try to decompose it into BCNF. Does the BCNF decomposition preserve every FD?</p>
+  <table class="tt">
+    <tr><th>A</th><th>B</th><th>C</th></tr>
+    <tr><td>1</td><td>2</td><td>10</td></tr>
+    <tr><td>1</td><td>3</td><td>20</td></tr>
+    <tr><td>2</td><td>2</td><td>30</td></tr>
+  </table>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Step 1 - find the candidate keys.</strong></p>
+    <pre>AB+ = {A, B} -> {A, B, C} (AB → C)      CK
+AC+ = {A, C} -> {A, C, B} (C → B)       CK</pre>
+    <p>So <code>CK = {AB, AC}</code>. Prime attributes: <code>{A, B, C}</code>. Non-prime attributes: none.</p>
+
+    <p><strong>Step 2 - normal form check.</strong></p>
+    <ul>
+      <li><strong>3NF:</strong> every attribute is prime, so the 3NF condition (LHS superkey OR RHS prime) is satisfied for every FD. The relation <strong>is</strong> in 3NF.</li>
+      <li><strong>BCNF:</strong> <code>AB → C</code>: AB is a superkey → OK. <code>C → B</code>: C⁺ = {C, B} ≠ {A, B, C} → C is not a superkey → <strong>BCNF violation</strong>.</li>
+    </ul>
+    <p>So the relation is in 3NF but not in BCNF.</p>
+
+    <p><strong>Step 3 - try to decompose into BCNF.</strong></p>
+    <p>Split on <code>C → B</code>:</p>
+    <pre>X = C,  X⁺ = {C, B}
+
+R₁ = X⁺           = {C, B}      with FD C → B, CK = {C}   ⇒  BCNF
+R₂ = (R − X⁺) ∪ X = {A} ∪ {C}   = {A, C}   with no FDs     ⇒  BCNF</pre>
+    <p>The decomposition <code>R₁(CB), R₂(AC)</code> is in BCNF and lossless (<code>R₁ ∩ R₂ = {C}</code>, and <code>C</code> is the CK of <code>R₁</code>).</p>
+
+    <p><strong>Step 4 - check dependency preservation.</strong></p>
+    <p>Project the original FDs onto the two sub-relations:</p>
+    <pre>Project onto R₁(CB):
+  C+ (in F) ∩ {C, B} = {C, B}  ⇒  C → B      (preserved)
+  B+ (in F) ∩ {C, B} = {B}     ⇒  no FD
+
+Project onto R₂(AC):
+  A+ (in F) ∩ {A, C} = {A}     ⇒  no FD
+  C+ (in F) ∩ {A, C} = {A, C}  ⇒  no non-trivial FD
+
+F₁ ∪ F₂ = { C → B }</pre>
+    <p>The FD <code>AB → C</code> is <strong>not</strong> in <code>F₁ ∪ F₂</code>, and it cannot be derived from <code>C → B</code> alone. So the BCNF decomposition is <strong>lossless but not dependency preserving</strong>.</p>
+    <p>This is exactly the scenario the 3NF synthesis theorem protects against: for this relation, the 3NF synthesis gives a lossless and dependency-preserving decomposition, but any BCNF decomposition will lose at least one FD.</p>
+  </details>
+</section>
+
+<section>
+  <h2>11. Dependency Preservation - What It Really Means in Practice</h2>
+  <p>A decomposition <code>D</code> of a relation <code>R</code> with FD set <code>F</code> is <strong>dependency preserving</strong> if the union of the projected FD sets <code>(F₁ ∪ F₂ ∪ ... ∪ Fₖ)⁺</code> equals <code>F⁺</code>. In plain English: every original rule can be enforced by looking only at the smaller tables - you do not have to join them together to check an FD.</p>
+  <p>Why does this matter? Every time a row is inserted or updated, the DBMS must check that no functional dependency is broken. If the decomposition is dependency preserving, each rule can be checked locally on its own table using ordinary constraints (primary keys, unique constraints, check constraints). If not, the DBMS would have to perform a join across multiple tables on every single write - far too expensive.</p>
+
+  <h3>Question 10</h3>
+  <p>A decomposition <code>D</code> of a relation <code>R</code> (with FD set <code>F</code>) is dependency preserving. Which of the following is then true?</p>
+  <ol type="A">
+    <li>Each dependency of <code>F</code> can be enforced by dealing with an individual relation in <code>D</code>.</li>
+    <li>Each dependency of <code>F</code> can be enforced by combining one or more relations of <code>D</code>, but may not be enforceable by individual relations.</li>
+    <li>We need to join all relations of <code>D</code> to enforce the dependencies of <code>F</code>.</li>
+    <li>None of the above.</li>
+  </ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>The correct answer is A.</strong></p>
+    <p>Dependency preservation means that the projected FD sets of the sub-relations, taken together, are equivalent to <code>F</code>. Since each projected FD set is enforced locally inside its own relation, every original dependency is checked by enforcing the local constraints on the individual relations - no joins required.</p>
+    <ul>
+      <li>Option B describes a <em>non</em>-dependency-preserving decomposition: some FDs require joining multiple tables to enforce them.</li>
+      <li>Option C describes a decomposition where every check needs a join - also non-dependency-preserving.</li>
+      <li>Option D is wrong because A is correct.</li>
+    </ul>
+    <pre>Dependency preserving  ⇒  every FD of F is enforced locally
+                          by individual relations in D</pre>
+  </details>
+</section>
+
+<section>
+  <h2>12. Comparing the Two Algorithms</h2>
+
+  <h3>Question 11</h3>
+  <p>Compare the BCNF decomposition algorithm and Bernstein's 3NF synthesis algorithm on the following points: how they start, whether they always guarantee lossless join, and whether they always guarantee dependency preservation.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <table class="tt">
+      <tr><th>Aspect</th><th>BCNF decomposition</th><th>3NF synthesis (Bernstein)</th></tr>
+      <tr><td>Starting point</td><td>Start from the big table <code>R</code> and split wherever a violation appears</td><td>Start from the minimal cover <code>F<sub>m</sub></code> and build small tables one FD at a time</td></tr>
+      <tr><td>Focus</td><td>Looks for <strong>violations</strong></td><td>Does <strong>not</strong> look for violations</td></tr>
+      <tr><td>Lossless join</td><td>Always guaranteed</td><td>Always guaranteed (with the optional key-table step)</td></tr>
+      <tr><td>Dependency preservation</td><td>May or may not be preserved</td><td>Always guaranteed</td></tr>
+      <tr><td>Result</td><td>Every table is in BCNF (and therefore in 3NF too)</td><td>Every table is in 3NF (may not be BCNF)</td></tr>
+    </table>
+    <p>In short: BCNF is stricter (no FD violations allowed at all), but you may lose the ability to enforce some FDs locally. 3NF is slightly more permissive (prime attributes are forgiven), but you are guaranteed to keep every FD locally enforceable. For this reason, 3NF is usually considered the practical standard, with BCNF as an optional stronger target when dependency preservation is not required.</p>
+  </details>
+</section>
+
+<section>
+  <h2>Summary</h2>
+  <ul>
+    <li><strong>BCNF:</strong> for every non-trivial FD <code>X → Y</code>, <code>X</code> is a superkey.</li>
+    <li><strong>Two-attribute relations</strong> are always in BCNF.</li>
+    <li><strong>Database in BCNF</strong> iff every relation in it is in BCNF. Same for 3NF, 2NF, 1NF.</li>
+    <li><strong>Fixing a non-BCNF relation:</strong> decompose into sub-relations that are each in BCNF.</li>
+    <li><strong>The lossless-join trap:</strong> splitting <code>R(ABCD)</code> with <code>A → B, C → D</code> into <code>R(AB)</code> and <code>R(CD)</code> is not enough - they share no attributes, so the join is a Cartesian product. You must also keep a bridge table with the candidate key <code>AC</code>.</li>
+    <li><strong>Priority while decomposing:</strong> (1) lossless, (2) dependency preserving.</li>
+    <li><strong>BCNF decomposition algorithm:</strong> for a violation <code>X → α</code>, set <code>R₁ = X⁺</code> and <code>R₂ = (R − X⁺) ∪ X</code>. Recurse until every relation is in BCNF. Always lossless (since <code>R₁ ∩ R₂ = X</code> and <code>X</code> is a superkey of <code>R₁</code>). May lose dependency preservation.</li>
+    <li><strong>Handling same-LHS violations:</strong> combine them into one split using <code>X⁺</code> for the whole right side.</li>
+    <li><strong>Handling transitive chains:</strong> after one split, a child relation may still contain a violation, requiring recursion.</li>
+    <li><strong>Bernstein's 3NF synthesis algorithm - 4 steps:</strong>
+      <ol>
+        <li>Find minimal cover <code>F<sub>m</sub></code>.</li>
+        <li>For each <code>X → A</code> in <code>F<sub>m</sub></code>, make relation <code>R(XA)</code>.</li>
+        <li>If none of those relations contains a candidate key of <code>R</code>, add one relation <code>R(CK)</code>.</li>
+        <li>Delete any relation that is a subset of another.</li>
+      </ol>
+    </li>
+    <li><strong>3NF synthesis guarantees:</strong> lossless join AND dependency preservation, always, for every relation.</li>
+    <li><strong>BCNF may lose dependency preservation</strong> - the classic example is <code>R(ABC)</code> with <code>AB → C</code> and <code>C → B</code>.</li>
+    <li><strong>Dependency preservation in practice:</strong> every original FD can be enforced by checking local constraints on individual relations - no joins required.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Homework</h2>
+  <p>(a) Apply the BCNF decomposition algorithm to <code>R(A, B, C, D)</code> with <code>F = {AB → C, C → D, D → B}</code>. Show all steps and verify losslessness.<br>
+     (b) Apply Bernstein's 3NF synthesis algorithm to <code>R(A, B, C, D, E)</code> with <code>F = {A → BC, CD → E, B → D, E → A}</code>. Show the minimal cover, the candidate keys, and the final tables.<br>
+     (c) For <code>R(ABC)</code> with <code>F = {A → B, B → C}</code>, decide whether there is a BCNF decomposition that is also dependency preserving. Justify your answer.<br>
+     (d) Explain in your own words why the BCNF decomposition algorithm is always lossless, while the 3NF synthesis algorithm is always both lossless and dependency preserving.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+  <pre>(a) R(ABCD), F = {AB -> C, C -> D, D -> B}
+    Find CK:
+        A never appears on RHS (RHS = {C, D, B})
+        A+  = {A}
+        AB+ = {A, B} -> {A, B, C} (AB->C) -> {A, B, C, D} (C->D)    CK
+        AC+ = {A, C} -> {A, C, D} (C->D) -> {A, C, D, B} (D->B)     CK
+        AD+ = {A, D} -> {A, D, B} (D->B) -> {A, D, B, C} (AB->C)    CK
+    CK = {AB, AC, AD}
+
+    Check BCNF on R:
+        AB -> C : AB is CK => superkey. OK
+        C -> D  : C+ = {C, D}, not superkey. VIOLATION
+        D -> B  : D+ = {D, B}, not superkey. VIOLATION
+
+    Split on C -> D (C+ = {C, D}):
+        R1 = {C, D}    with FD C -> D, CK = {C}    => BCNF
+        R2 = (R - {C,D}) ∪ {C} = {A, B} ∪ {C} = {A, B, C}
+             with FD AB -> C, CK = {A, B}    => BCNF
+
+    Final: R(CD), R(ABC). Both BCNF.
+
+    Verify lossless:
+        R1 ∩ R2 = {C}, C+ in R1 = {C, D} = R1  =>  C is superkey of R1
+        => lossless join.
+
+    Dependency preservation check:
+        Project F onto R1(CD): C -> D preserved
+        Project F onto R2(ABC): AB -> C preserved
+        But D -> B is not in F1 ∪ F2! D -> B is LOST.
+        So this BCNF decomposition is lossless but NOT dependency preserving.
+
+(b) R(ABCDE), F = {A -> BC, CD -> E, B -> D, E -> A}
+    Step 1: Minimal cover.
+    Split RHS: F1 = {A -> B, A -> C, CD -> E, B -> D, E -> A}
+    Remove extraneous LHS: CD -> E
+        C+ in F1 = {C}
+        D+ in F1 = {D}
+        So neither is extraneous, keep CD -> E.
+    Remove redundant FDs:
+        A -> B: hide it. A+ = {A} then A->C gives {A,C}, E->A? no E.
+                A+ = {A, C}. B missing => keep.
+        A -> C: hide it. A+ = {A} -> {A, B} (A->B) -> {A, B, D} (B->D)
+                -> {A, B, D}. C missing => keep.
+        CD -> E: hide it. CD+ = {C, D}. E missing => keep.
+        B -> D: hide it. B+ = {B}. D missing => keep.
+        E -> A: hide it. E+ = {E}. A missing => keep.
+    Fm = {A -> B, A -> C, CD -> E, B -> D, E -> A}
+
+    Find CK of R(ABCDE):
+        Every attribute appears on RHS? RHS = {B, C, E, D, A}. All five! 
+        Try single attributes:
+        A+ = {A} -> {A, B} (A->B) -> {A, B, D} (B->D)
+                 -> {A, B, C, D}? A->C adds C -> {A,B,C,D}
+                 -> E? CD->E: CD not in set. E missing. Not CK.
+        B+ = {B} -> {B, D}. Not CK.
+        C+ = {C}. Not CK.
+        D+ = {D}. Not CK.
+        E+ = {E} -> {E, A} (E->A) -> {E, A, B} (A->B)
+                 -> {E, A, B, C} (A->C) -> {E, A, B, C, D} (B->D). CK!
+        So CK = {E}.
+        Wait, check A+ again: after A->B, A->C, B->D we have {A, B, C, D}.
+        CD->E requires CD which we have => E! So A+ = {A, B, C, D, E}. CK!
+        So CKs = {A, E}.
+
+    Step 2: For each FD in Fm, make relation:
+        A -> B    => R(A, B)
+        A -> C    => R(A, C)
+        CD -> E   => R(C, D, E)
+        B -> D    => R(B, D)
+        E -> A    => R(E, A)
+
+    Step 3: Does any relation contain a CK (A or E)?
+        R(A, B)     contains A, but CK is A (single attribute) - wait A+ = whole R,
+                     so R containing A is not automatically containing CK. We need
+                     relation to contain ALL attributes of the CK.
+        A CK is {A} or {E}.
+        R(A, B) contains {A} - yes A itself is the CK! Contains CK {A}!
+        R(E, A) contains {E} - yes E itself is the CK! Contains CK {E}!
+        So we do not need to add a CK relation.
+
+    Step 4: Remove subset relations?
+        R(A, B) ⊂ nothing else
+        R(A, C) ⊂ nothing else
+        R(C, D, E) ⊂ nothing else
+        R(B, D) ⊂ nothing else
+        R(E, A) ⊂ nothing else
+        No subsets to remove.
+
+    Final: R(AB), R(AC), R(CDE), R(BD), R(EA).
+    This decomposition is lossless and dependency preserving.
+
+(c) R(ABC), F = {A -> B, B -> C}
+    Find CK:
+        A never on RHS of A->B,B->C (RHS = {B, C})
+        A+ = {A} -> {A, B} (A->B) -> {A, B, C} (B->C). CK!
+        CK = {A}
+    Check BCNF:
+        A -> B: A is CK => superkey. OK.
+        B -> C: B+ = {B, C} not superkey => VIOLATION.
+    BCNF split on B -> C (B+ = {B, C}):
+        R1 = {B, C}, FD B -> C, CK = {B}, BCNF
+        R2 = (R - {B, C}) ∪ {B} = {A} ∪ {B} = {A, B}, FD A -> B, CK = {A}, BCNF
+    F1 ∪ F2 = {B -> C} ∪ {A -> B} = F. So this BCNF decomposition IS
+    dependency preserving.
+    
+    However, not every BCNF decomposition is dependency preserving. Here it
+    works because the split is cleanly on the second FD and the first FD
+    stays inside R2. In general, we cannot promise dependency preservation
+    for BCNF decomposition (the classic counterexample is R(ABC) with
+    {AB -> C, C -> B}).
+
+(d) BCNF decomposition is always lossless because each split satisfies
+    R1 ∩ R2 = X, where X is a superkey of R1. The binary lossless-join
+    test guarantees a lossless decomposition. Recursing on both sides
+    preserves the guarantee by induction.
+
+    3NF synthesis is always lossless and dependency preserving because:
+      - Every FD in the minimal cover lives inside its own relation, so
+        each local FD set is enforced separately => dependency preservation.
+      - The optional key-table step (step 3) ensures at least one relation
+        contains a CK, providing the "spine" that makes the join lossless.
+      - Removing subset relations (step 4) does not affect either property.
+    
+    The key difference: BCNF decomposition targets violations and can
+    split across an FD (losing it), whereas 3NF synthesis preserves every
+    FD by construction.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  // answer: 1 = first option.
+  const questions = [
+    { q: "A relation R is in BCNF if:",
+      options: ["For every non-trivial FD X -> Y, X is a superkey", "For every FD X -> Y, Y is prime", "Every attribute is prime"], answer: 1 },
+    { q: "Is a relation with exactly two attributes always in BCNF?",
+      options: ["Yes - any non-trivial FD has a single-attribute LHS, which is automatically a superkey", "No - because X -> Y can violate BCNF", "Only if it has no FDs"], answer: 1 },
+    { q: "A database schema is in BCNF if:",
+      options: ["Every relation in it is in BCNF", "At least one relation is in BCNF", "The largest relation is in BCNF"], answer: 1 },
+    { q: "If a relation R is not in BCNF, how do we fix it?",
+      options: ["Decompose it into sub-relations that are in BCNF", "Delete all FDs", "Add a foreign key"], answer: 1 },
+    { q: "R(ABCD) with F = {A -> B, C -> D}: what is the candidate key?",
+      options: ["AC", "A", "C"], answer: 1 },
+    { q: "R(ABCD) with F = {A -> B, C -> D}: is R in BCNF?",
+      options: ["No - both A and C are not superkeys", "Yes - A and C both exist", "Only if A and C are unique"], answer: 1 },
+    { q: "Splitting R(ABCD) with F = {A -> B, C -> D} into only R1(AB) and R2(CD) produces:",
+      options: ["A lossy decomposition (Cartesian product, no shared attributes)", "A lossless decomposition", "A 2NF but not BCNF decomposition"], answer: 1 },
+    { q: "For R(ABCD) with F = {A -> B, C -> D}, what is the correct lossless BCNF decomposition?",
+      options: ["R(AB), R(CD), R(AC)", "R(AB), R(CD)", "R(ABC), R(CD)"], answer: 1 },
+    { q: "In the BCNF decomposition algorithm, when a violation X -> α is found, the split is:",
+      options: ["R1 = X+ and R2 = (R - X+) ∪ X", "R1 = X and R2 = α", "R1 = R - α and R2 = α"], answer: 1 },
+    { q: "Why is the binary BCNF split always lossless?",
+      options: ["Because R1 ∩ R2 = X and X is a superkey of R1", "Because X is a prime attribute", "Because α is in both tables"], answer: 1 },
+    { q: "R(ABC) with F = {A -> B}: what is the candidate key?",
+      options: ["AC", "A", "B"], answer: 1 },
+    { q: "R(ABC) with F = {A -> B}: what is the BCNF violation?",
+      options: ["A -> B, because A is not a superkey", "A -> B is not a violation", "C is missing from the RHS"], answer: 1 },
+    { q: "R(ABC) with F = {A -> B}: what is the BCNF decomposition?",
+      options: ["R1(AB) and R2(AC)", "R1(AB) and R2(BC)", "R1(ABC) alone"], answer: 1 },
+    { q: "R(ABCD) with F = {A -> B, A -> C}: what is the candidate key?",
+      options: ["AD", "A", "BC"], answer: 1 },
+    { q: "R(ABCD) with F = {A -> B, A -> C}: what is the BCNF decomposition?",
+      options: ["R1(ABC) and R2(AD)", "R1(AB) and R2(CD)", "R1(AB), R2(AC), R3(AD)"], answer: 1 },
+    { q: "R(ABCD) with F = {A -> B, A -> C}: is the decomposition lossless and dependency preserving?",
+      options: ["Yes - A is the CK of R1 and all FDs are in R1", "Lossless but not dependency preserving", "Dependency preserving but lossy"], answer: 1 },
+    { q: "R(ABCD) with F = {A -> B, B -> C}: what is the candidate key?",
+      options: ["AD", "A", "AB"], answer: 1 },
+    { q: "R(ABCD) with F = {A -> B, B -> C}: after the first BCNF split on A -> B, what two tables result?",
+      options: ["R1(ABC) and R3(AD)", "R1(AB) and R2(CD)", "R1(ABCD) alone"], answer: 1 },
+    { q: "In the R(ABCD) F = {A -> B, B -> C} example, why does R1(ABC) still need splitting?",
+      options: ["Because B -> C is still a BCNF violation inside R1", "Because A -> B is still a violation", "Because C is not prime"], answer: 1 },
+    { q: "What is the final BCNF decomposition for R(ABCD) with F = {A -> B, B -> C}?",
+      options: ["R(AB), R(BC), R(AD)", "R(AB), R(CD)", "R(ABC), R(AD)"], answer: 1 },
+    { q: "Who gave the 3NF synthesis algorithm?",
+      options: ["Philip A. Bernstein", "Boyce and Codd", "Armstrong"], answer: 1 },
+    { q: "What does Bernstein's 3NF synthesis algorithm guarantee?",
+      options: ["Lossless join AND dependency preservation for every relation", "Lossless join only", "Dependency preservation only"], answer: 1 },
+    { q: "What is the difference in focus between BCNF decomposition and 3NF synthesis?",
+      options: ["BCNF focuses on violations; 3NF synthesis does not focus on violations", "BCNF ignores violations; 3NF synthesis targets them", "They focus on the same thing"], answer: 1 },
+    { q: "Step 1 of Bernstein's 3NF synthesis algorithm is:",
+      options: ["Find the minimal cover Fm of F", "Find all candidate keys", "Split every violating FD"], answer: 1 },
+    { q: "Step 2 of 3NF synthesis is:",
+      options: ["For each FD X -> A in Fm, create a relation R(XA)", "Delete redundant FDs", "Add a candidate key table"], answer: 1 },
+    { q: "Step 3 of 3NF synthesis (add a CK relation) is needed when:",
+      options: ["None of the new relations contains a candidate key of R", "Always, regardless of the relations", "When the minimal cover is empty"], answer: 1 },
+    { q: "Step 4 of 3NF synthesis is:",
+      options: ["If any relation Ri is a subset of another Rj, delete Ri", "Add a new foreign key", "Split every relation again"], answer: 1 },
+    { q: "R(ABCDE) with F = {AB -> C, C -> B, A -> D}: what is the minimal cover?",
+      options: ["{AB -> C, C -> B, A -> D} (unchanged)", "{A -> C, C -> B, A -> D}", "{AB -> BC, A -> D}"], answer: 1 },
+    { q: "R(ABCDE) with F = {AB -> C, C -> B, A -> D}: what are the candidate keys?",
+      options: ["ABE and ACE", "A and E", "AE only"], answer: 1 },
+    { q: "R(ABCDE) with F = {AB -> C, C -> B, A -> D}: after Step 2 of 3NF synthesis, we have R(ABC), R(BC), R(AD). What must be added at Step 3?",
+      options: ["R(ABE) - a candidate key relation, because none of the three contains ABE or ACE", "R(AE) only", "Nothing - the decomposition is already complete"], answer: 1 },
+    { q: "R(ABCDE) with F = {AB -> C, C -> B, A -> D}: after removing subsets at Step 4, what is the final decomposition?",
+      options: ["R(ABC), R(AD), R(ABE)", "R(AB), R(BC), R(AD), R(ABE)", "R(ABC), R(BC), R(AD), R(ABE)"], answer: 1 },
+    { q: "R(ABC) with F = {AB -> C, C -> B}: what is the highest normal form?",
+      options: ["3NF but not BCNF", "BCNF", "2NF but not 3NF"], answer: 1 },
+    { q: "R(ABC) with F = {AB -> C, C -> B}: what is the BCNF decomposition?",
+      options: ["R(CB), R(AC)", "R(AB), R(CB)", "R(ABC) alone"], answer: 1 },
+    { q: "For R(ABC) with F = {AB -> C, C -> B} decomposed into R(CB) and R(AC), is the FD AB -> C preserved?",
+      options: ["No - AB -> C cannot be derived from {C -> B} alone", "Yes - it is in R(AC)", "Yes - it is in R(CB)"], answer: 1 },
+    { q: "A decomposition D of R (with FD set F) is dependency preserving. Which is true?",
+      options: ["Each dependency of F can be enforced by dealing with an individual relation in D", "Each dependency requires joining multiple tables to enforce", "We must join all relations in D to enforce dependencies"], answer: 1 },
+    { q: "Why is dependency preservation important in practice?",
+      options: ["Because FDs can be checked locally on each table without expensive joins on every write", "Because it eliminates all redundancy", "Because it guarantees BCNF"], answer: 1 },
+    { q: "Which algorithm always guarantees lossless join for every relation R?",
+      options: ["Both BCNF decomposition and 3NF synthesis", "Only BCNF decomposition", "Only 3NF synthesis"], answer: 1 },
+    { q: "Which algorithm always guarantees dependency preservation for every relation R?",
+      options: ["3NF synthesis (Bernstein) only", "BCNF decomposition only", "Both algorithms"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
