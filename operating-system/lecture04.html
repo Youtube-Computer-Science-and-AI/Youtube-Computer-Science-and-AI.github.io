@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OS - Lecture 4 exec(), fork()-exec() and System Calls</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; OS</a></p>
+<h1>OS Lecture 4: exec(), fork()-exec(), and System Calls</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  const VIDEO_LINK = "";
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+<p><code>fork()</code> creates a new process, and <code>exec()</code> loads a new program into an existing one. Both rely on <strong>system calls</strong>, the way a user program asks the operating system for a service.</p><ul><li><strong>exec()</strong> - replacing the running program</li><li><strong>fork() + exec()</strong> - how new programs are launched</li><li><strong>User mode and kernel mode</strong> - the mode bit</li><li><strong>System calls</strong> - wrappers, traps and the system call table</li></ul>
+</section>
+<section>
+  <h2>1. The exec() System Call</h2>
+<p><code>fork()</code> creates a new process that is a copy of the calling process. <code>exec()</code> creates no process. It replaces the calling program's code, data, heap and stack with those of an executable file, and the PID does not change. This is called an <strong>overlay</strong>.</p><p><code>exec()</code> needs an executable file, so <code>b.c</code> must first be compiled into <code>b.out</code>. Code after a successful <code>exec()</code> never runs. It runs only if <code>exec()</code> fails.</p>
+  <h3>Question 1</h3>
+  <p>What is the output when we run <code>a.out</code>?</p>
+<pre>/* a.c -&gt; a.out */
+int main() {
+    printf(&quot;hey\n&quot;);
+    fflush(stdout);
+    char *args[] = { &quot;b.out&quot;, NULL };
+    execv(&quot;b.out&quot;, args);
+    printf(&quot;hello\n&quot;);
+}
+
+/* b.c -&gt; b.out */
+int main() {
+    printf(&quot;go\n&quot;);
+}</pre>
+  <details class="sol-box"><summary>Check answer</summary>
+<p><code>a.out</code> prints <code>hey</code>, then <code>b.out</code> takes its place and prints <code>go</code>. The line that prints <code>hello</code> is gone.</p><pre>hey
+go</pre><figure class="fig">
+<svg viewBox="0 0 520 230" role="img" aria-label="exec() replaces the program inside the same process. The PID stays the same." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
+<text x="120" y="20" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">Before exec()</text>
+<text x="400" y="20" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">After exec()</text>
+<rect x="20" y="35" width="200" height="150" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="78.5" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">Process, PID 1050</text><text x="120.0" y="96.5" text-anchor="middle" font-size="13" fill="#000">program: a.out</text><text x="120.0" y="114.5" text-anchor="middle" font-size="13" fill="#000">printf(&quot;hey&quot;)</text><text x="120.0" y="132.5" text-anchor="middle" font-size="13" fill="#000">exec(&quot;b.out&quot;)</text><text x="120.0" y="150.5" text-anchor="middle" font-size="13" fill="#000">printf(&quot;hello&quot;)</text>
+<rect x="300" y="35" width="200" height="150" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="400.0" y="96.5" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">Process, PID 1050</text><text x="400.0" y="114.5" text-anchor="middle" font-size="13" fill="#000">program: b.out</text><text x="400.0" y="132.5" text-anchor="middle" font-size="13" fill="#000">printf(&quot;go&quot;)</text>
+<path d="M220,110 L298,110" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="260" y="100" text-anchor="middle" font-size="13" fill="#000">exec</text>
+<text x="260" y="215" text-anchor="middle" font-size="13" fill="#000">Output: hey go (printf(&quot;hello&quot;) never runs)</text>
+</svg>
+<figcaption><strong>Figure 1</strong> - <code>exec()</code> replaces the program inside the same process. The PID stays the same.</figcaption>
+</figure>
+  </details>
+
+</section>
+<section>
+  <h2>2. Process Creation with fork() and exec()</h2>
+<p>Launching a program takes two steps: create a new process with <code>fork()</code>, then load the program into it with <code>exec()</code>. <code>fork()</code> alone only copies the old program, and <code>exec()</code> alone destroys the caller.</p>
+  <h3>Question 2</h3>
+  <p>What can this program print?</p>
+<pre>/* a.c */
+int main() {
+    int pid = fork();
+    if (!pid) {
+        char *args[] = { &quot;b.out&quot;, NULL };
+        execv(&quot;b.out&quot;, args);
+    }
+    printf(&quot;in a.out\n&quot;);
+}
+
+/* b.c -&gt; b.out */
+int main() {
+    printf(&quot;in b file\n&quot;);
+}</pre>
+  <details class="sol-box"><summary>Check answer</summary>
+<p>In the child <code>pid</code> is 0, so it calls <code>execv</code> and becomes <code>b.out</code>. The parent skips the <code>if</code>. There is no <code>wait()</code>, so either line can come first.</p><pre>in a.out          in b file
+in b file    or   in a.out</pre><figure class="fig">
+<svg viewBox="0 0 520 400" role="img" aria-label="The parent calls fork(), and only the child calls exec()." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
+<text x="260" y="20" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">Step 1: before fork()</text>
+<rect x="180" y="32" width="160" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="260.0" y="58.5" text-anchor="middle" font-size="13" fill="#000">Parent: a.out</text>
+<path d="M260,76 L260,110 L110,110 L110,148" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M260,76 L260,110 L410,110 L410,148" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="270" y="95" text-anchor="start" font-size="13" fill="#000">pid = fork()</text>
+<text x="260" y="135" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">Step 2</text>
+<rect x="20" y="150" width="180" height="64" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="110.0" y="168.5" text-anchor="middle" font-size="13" fill="#000">Parent: a.out</text><text x="110.0" y="186.5" text-anchor="middle" font-size="13" fill="#000">pid &gt; 0</text><text x="110.0" y="204.5" text-anchor="middle" font-size="13" fill="#000">!pid is false</text>
+<rect x="320" y="150" width="180" height="64" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="410.0" y="168.5" text-anchor="middle" font-size="13" fill="#000">Child: a.out</text><text x="410.0" y="186.5" text-anchor="middle" font-size="13" fill="#000">pid == 0</text><text x="410.0" y="204.5" text-anchor="middle" font-size="13" fill="#000">!pid is true</text>
+<path d="M110,214 L110,298" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M410,214 L410,298" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="400" y="260" text-anchor="end" font-size="13" fill="#000">exec(b.out)</text>
+<text x="260" y="285" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">Step 3</text>
+<rect x="20" y="300" width="180" height="64" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="110.0" y="327.5" text-anchor="middle" font-size="13" fill="#000">Parent: a.out</text><text x="110.0" y="345.5" text-anchor="middle" font-size="13" fill="#000">prints &quot;in a.out&quot;</text>
+<rect x="320" y="300" width="180" height="64" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="410.0" y="327.5" text-anchor="middle" font-size="13" fill="#000">Child: b.out</text><text x="410.0" y="345.5" text-anchor="middle" font-size="13" fill="#000">prints &quot;in b file&quot;</text>
+<text x="260" y="390" text-anchor="middle" font-size="13" fill="#000">The two lines can print in either order.</text>
+</svg>
+<figcaption><strong>Figure 2</strong> - The parent calls <code>fork()</code>, and only the child calls <code>exec()</code>.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 3</h3>
+  <p>You write a UNIX shell, but it calls <code>exec()</code> first and then <code>fork()</code>. Does it work? What is the impact?</p>
+<pre>exec(cmd, args);
+fork();</pre>
+  <details class="sol-box"><summary>Check answer</summary>
+<p>No. <code>exec()</code> overwrites the shell with <code>cmd</code>, so <code>fork()</code> never runs. When <code>cmd</code> finishes, the process ends and the shell is gone after one command. With <code>fork()</code> first, only the child is overwritten.</p><figure class="fig">
+<svg viewBox="0 0 520 250" role="img" aria-label="The order of fork() and exec() decides whether the shell survives." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
+<text x="120" y="20" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">exec() then fork()</text>
+<text x="400" y="20" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">fork() then exec()</text>
+<rect x="40" y="40" width="160" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="64.5" text-anchor="middle" font-size="13" fill="#000">shell</text>
+<path d="M120,80 L120,158" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="130" y="124" text-anchor="start" font-size="13" fill="#000">exec(cmd)</text>
+<rect x="40" y="160" width="160" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="183.5" text-anchor="middle" font-size="13" fill="#000">cmd</text><text x="120.0" y="201.5" text-anchor="middle" font-size="13" fill="#000">the shell is gone</text>
+<rect x="320" y="40" width="160" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="400.0" y="64.5" text-anchor="middle" font-size="13" fill="#000">shell</text>
+<path d="M400,80 L400,100 L335,100 L335,158" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M400,80 L400,100 L465,100 L465,158" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="410" y="93" text-anchor="start" font-size="13" fill="#000">fork()</text>
+<rect x="280" y="160" width="110" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="335.0" y="183.5" text-anchor="middle" font-size="13" fill="#000">shell</text><text x="335.0" y="201.5" text-anchor="middle" font-size="13" fill="#000">survives</text>
+<rect x="410" y="160" width="100" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="460.0" y="183.5" text-anchor="middle" font-size="13" fill="#000">child</text><text x="460.0" y="201.5" text-anchor="middle" font-size="13" fill="#000">exec(cmd)</text>
+</svg>
+<figcaption><strong>Figure 3</strong> - The order of <code>fork()</code> and <code>exec()</code> decides whether the shell survives.</figcaption>
+</figure>
+  </details>
+
+</section>
+<section>
+  <h2>3. exec() Inside a Program That Runs Itself</h2>
+
+  <h3>Question 4</h3>
+  <p>This program is compiled as <code>whatA</code>. What does it print?</p>
+<pre>int main() {
+    int i = 0;
+    printf(&quot;%d &quot;, i);
+    i = i + 1;
+    if (i &gt;= 2)
+        exit(0);
+    execv(&quot;./whatA&quot;);
+}</pre><ol type="A"><li><code>0 1 2</code></li><li><code>0 1 0</code></li><li><code>0 1 0 1 0 1 …</code> (forever)</li><li><code>0 1 2 0 1 2 …</code> (forever)</li><li>None of the above</li></ol type="A">
+  <details class="sol-box"><summary>Check answer</summary>
+<p><strong>Answer: E.</strong> The program prints <code>0</code>, sets <code>i = 1</code> and restarts itself, so the output is <code>0 0 0 0 …</code> forever. This assumes the output is flushed before <code>execv</code>, as exam questions usually do; otherwise the buffered text is lost.</p><p>The class slide ticks C. That would need a second <code>printf</code> after <code>i = i + 1</code>. The call is also shortened: real <code>execv</code> takes an argument array as its second parameter.</p><figure class="fig">
+<svg viewBox="0 0 520 200" role="img" aria-label="Each execv() restarts whatA with i = 0, so exit(0) is never reached." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
+<rect x="20" y="70" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="85.0" y="96.5" text-anchor="middle" font-size="13" fill="#000">main(): i = 0</text>
+<rect x="195" y="70" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="260.0" y="96.5" text-anchor="middle" font-size="13" fill="#000">print i → 0</text>
+<rect x="370" y="70" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="435.0" y="96.5" text-anchor="middle" font-size="13" fill="#000">i = 1</text>
+<path d="M150,92 L193,92" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M325,92 L368,92" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M435,114 L435,155 L85,155 L85,116" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+<text x="260" y="147" text-anchor="middle" font-size="13" fill="#000">execv(&quot;./whatA&quot;): same PID, fresh memory</text>
+<text x="260" y="35" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">i &gt;= 2 is false every time</text>
+<text x="260" y="188" text-anchor="middle" font-size="13" fill="#000">Output: 0 0 0 0 … (forever)</text>
+</svg>
+<figcaption><strong>Figure 4</strong> - Each <code>execv()</code> restarts <code>whatA</code> with <code>i = 0</code>, so <code>exit(0)</code> is never reached.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 5</h3>
+  <p>After <code>exec()</code>, does the new program have the same PID as the process that called it?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+<p>Yes. No new process is created, so the PID stays the same.</p>
+  </details>
+
+</section>
+<section>
+  <h2>4. System Calls</h2>
+<p>A <strong>system call</strong> is an entry point into the kernel: a request for the OS to perform a service. The <strong>kernel</strong> is the core of the OS, connecting programs to the hardware. System calls differ from one operating system to another.</p><p>A function call stays inside one address space (logical memory). A system call moves from the untrusted user program to the trusted OS.</p><figure class="fig">
+<svg viewBox="0 0 520 200" role="img" aria-label="A function call stays inside the process. A system call crosses into the kernel." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
+<text x="120" y="20" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">Function call</text>
+<text x="400" y="20" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">System call</text>
+<rect x="50" y="35" width="140" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="59.5" text-anchor="middle" font-size="13" fill="#000">caller</text>
+<rect x="50" y="135" width="140" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="159.5" text-anchor="middle" font-size="13" fill="#000">callee</text>
+<path d="M120,75 L120,133" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="330" y="35" width="140" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="400.0" y="59.5" text-anchor="middle" font-size="13" fill="#000">process</text>
+<rect x="330" y="135" width="140" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="400.0" y="159.5" text-anchor="middle" font-size="13" fill="#000">OS kernel</text>
+<path d="M400,75 L400,133" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<line x1="270" y1="105" x2="520" y2="105" stroke="#000" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="512" y="97" text-anchor="end" font-size="12" fill="#000">user</text>
+<text x="512" y="122" text-anchor="end" font-size="12" fill="#000">kernel</text>
+</svg>
+<figcaption><strong>Figure 5</strong> - A function call stays inside the process. A system call crosses into the kernel.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 520 260" role="img" aria-label="printf() is a library function that ends up using the write() system call." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
+<rect x="20" y="30" width="160" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="100.0" y="47.5" text-anchor="middle" font-size="13" fill="#000">main.c</text><text x="100.0" y="65.5" text-anchor="middle" font-size="13" fill="#000">printf(&quot;Hello\n&quot;)</text>
+<rect x="340" y="30" width="160" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="420.0" y="47.5" text-anchor="middle" font-size="13" fill="#000">C library</text><text x="420.0" y="65.5" text-anchor="middle" font-size="13" fill="#000">printf()</text>
+<path d="M180,44 L338,44" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="260" y="36" text-anchor="middle" font-size="13" fill="#000">call</text>
+<path d="M340,62 L182,62" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="260" y="80" text-anchor="middle" font-size="13" fill="#000">return</text>
+<line x1="10" y1="135" x2="510" y2="135" stroke="#000" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="14" y="127" text-anchor="start" font-size="12" fill="#000">User mode</text>
+<text x="14" y="153" text-anchor="start" font-size="12" fill="#000">Kernel mode</text>
+<rect x="340" y="190" width="160" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="420.0" y="207.5" text-anchor="middle" font-size="13" fill="#000">write()</text><text x="420.0" y="225.5" text-anchor="middle" font-size="13" fill="#000">system call code</text>
+<path d="M390,74 L390,188" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="380" y="110" text-anchor="end" font-size="13" fill="#000">trap</text>
+<path d="M450,190 L450,76" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="460" y="110" text-anchor="start" font-size="13" fill="#000">return</text>
+</svg>
+<figcaption><strong>Figure 6</strong> - <code>printf()</code> is a library function that ends up using the <code>write()</code> system call.</figcaption>
+</figure><h3>Types of system calls</h3>
+<div style="overflow-x:auto"><table class="tt"><tr><th>Category</th><th>Windows</th><th>Unix</th></tr><tr><td>Process control</td><td><code>CreateProcess(), ExitProcess(), WaitForSingleObject()</code></td><td><code>fork(), exit(), wait()</code></td></tr><tr><td>File manipulation</td><td><code>CreateFile(), ReadFile(), WriteFile(), CloseHandle()</code></td><td><code>open(), read(), write(), close()</code></td></tr><tr><td>Device manipulation</td><td><code>SetConsoleMode(), ReadConsole(), WriteConsole()</code></td><td><code>ioctl(), read(), write()</code></td></tr><tr><td>Information maintenance</td><td><code>GetCurrentProcessID(), SetTimer(), Sleep()</code></td><td><code>getpid(), alarm(), sleep()</code></td></tr><tr><td>Communication</td><td><code>CreatePipe(), CreateFileMapping(), MapViewOfFile()</code></td><td><code>pipe(), shmget(), mmap()</code></td></tr><tr><td>Protection</td><td><code>SetFileSecurity(), InitializeSecurityDescriptor(), SetSecurityDescriptorGroup()</code></td><td><code>chmod(), umask(), chown()</code></td></tr></table></div>
+</section>
+<section>
+  <h2>5. User Mode and Kernel Mode</h2>
+<p>Users may make mistakes or act maliciously, so the OS never trusts a user program with critical tasks. The CPU runs in one of two modes, recorded in the <strong>mode bit</strong>. The bit is stored in a flip-flop inside the CPU so it can be checked quickly.</p><table class="tt"><tr><th>Mode</th><th>Mode bit</th><th>What it can do</th></tr><tr><td>User</td><td>1</td><td>Arithmetic, reading and writing the program's own memory</td></tr><tr><td>Kernel</td><td>0</td><td>CPU and memory management, I/O, privileged instructions</td></tr></table><p><code>a = b + c</code> needs no OS help. <code>printf("hello")</code> does, because the output is written by the kernel.</p><figure class="fig">
+<svg viewBox="0 0 560 250" role="img" aria-label="The mode bit changes from 1 to 0 on the trap and back to 1 on return." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<line x1="10" y1="120" x2="550" y2="120" stroke="#000" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="14" y="112" text-anchor="start" font-size="12" fill="#000">User mode (mode bit = 1)</text>
+<text x="14" y="138" text-anchor="start" font-size="12" fill="#000">Kernel mode (mode bit = 0)</text>
+<rect x="20" y="30" width="150" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="95.0" y="47.5" text-anchor="middle" font-size="13" fill="#000">user process</text><text x="95.0" y="65.5" text-anchor="middle" font-size="13" fill="#000">executing</text>
+<rect x="210" y="30" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="275.0" y="47.5" text-anchor="middle" font-size="13" fill="#000">calls system</text><text x="275.0" y="65.5" text-anchor="middle" font-size="13" fill="#000">call</text>
+<rect x="400" y="30" width="140" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="470.0" y="47.5" text-anchor="middle" font-size="13" fill="#000">return from</text><text x="470.0" y="65.5" text-anchor="middle" font-size="13" fill="#000">system call</text>
+<path d="M170,52 L208,52" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="230" y="180" width="180" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="320.0" y="206.5" text-anchor="middle" font-size="13" fill="#000">execute system call</text>
+<path d="M275,74 L275,178" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="265" y="162" text-anchor="end" font-size="13" fill="#000">trap: bit = 0</text>
+<path d="M380,180 L380,150 L470,150 L470,76" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="478" y="162" text-anchor="start" font-size="13" fill="#000">bit = 1</text>
+</svg>
+<figcaption><strong>Figure 7</strong> - The mode bit changes from 1 to 0 on the trap and back to 1 on return.</figcaption>
+</figure>
+</section>
+<section>
+  <h2>6. Is fork() a System Call?</h2>
+<p>In this course: <code>fork()</code> is a C library (wrapper) function, and <code>sys_fork()</code> is the system call inside the kernel. The wrapper puts the system call number in a register and runs a trap instruction.</p><pre>mov rax, 57   ; system call number of fork (x86-64 Linux)
+syscall       ; issue the system call</pre><figure class="fig">
+<svg viewBox="0 0 560 110" role="img" aria-label="fork() is the library wrapper. sys_fork() is the code in the kernel." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="10" y="25" width="120" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="70.0" y="48.5" text-anchor="middle" font-size="13" fill="#000">fork()</text><text x="70.0" y="66.5" text-anchor="middle" font-size="13" fill="#000">C library</text>
+<rect x="220" y="25" width="140" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="290.0" y="48.5" text-anchor="middle" font-size="13" fill="#000">syscall</text><text x="290.0" y="66.5" text-anchor="middle" font-size="13" fill="#000">rax = 57</text>
+<rect x="440" y="25" width="110" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="495.0" y="48.5" text-anchor="middle" font-size="13" fill="#000">sys_fork()</text><text x="495.0" y="66.5" text-anchor="middle" font-size="13" fill="#000">kernel</text>
+<path d="M130,53 L218,53" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M360,53 L438,53" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="400" y="44" text-anchor="middle" font-size="12" fill="#000">table</text>
+</svg>
+<figcaption><strong>Figure 8</strong> - <code>fork()</code> is the library wrapper. <code>sys_fork()</code> is the code in the kernel.</figcaption>
+</figure><p><strong>Note:</strong> the class notes say this mapping uses the Interrupt Vector Table (IVT). The number is actually looked up in the <strong>system call table</strong>. An interrupt table is involved when the trap is a software interrupt such as <code>int 0x80</code>; the <code>syscall</code> instruction jumps to an entry address held in a CPU register. Also, many Linux C libraries implement <code>fork()</code> with the <code>clone</code> system call, and everyday UNIX documentation calls <code>fork()</code> a system call.</p>
+</section>
+<section>
+  <h2>7. How a System Call Executes</h2>
+<ol><li>The program calls a wrapper function in the C library.</li><li>The wrapper puts the arguments and the system call number in registers.</li><li>The wrapper runs a special instruction such as <code>syscall</code>, switching to kernel mode.</li><li>The kernel handler uses the number to find the service routine and runs it.</li><li>The result is placed in a register, and the CPU returns to user mode.</li></ol><h3>Inside the trap</h3>
+<p>The lecture's model of the switch:</p><ol><li>Save the user stack pointer and switch to the kernel stack.</li><li>Save the user program counter (the return address).</li><li>Save the old privilege mode and set the new one.</li><li>Set the program counter to the kernel system call handler.</li></ol><p>This is a simplified model. On x86-64, <code>syscall</code> itself does not switch stacks; the kernel's entry code does that. One slide writes the privileged mode as 1, while these notes use kernel = 0.</p><h3>System call table</h3>
+<p>Each system call has a unique number. The table is an array of function addresses, so a program passes only a number and cannot jump to any kernel address it likes. The address 2008 below is only an example.</p><figure class="fig">
+<svg viewBox="0 0 560 230" role="img" aria-label="The number is an index into a table of function addresses kept in kernel space." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="10" y="70" width="150" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="85.0" y="93.5" text-anchor="middle" font-size="13" fill="#000">User program</text><text x="85.0" y="111.5" text-anchor="middle" font-size="13" fill="#000">rax = 57</text>
+<text x="345" y="22" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">System call table (kernel space)</text>
+<rect x="260" y="35" width="80" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="300.0" y="55.5" text-anchor="middle" font-size="13" fill="#000">Number</text>
+<rect x="340" y="35" width="110" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="395.0" y="55.5" text-anchor="middle" font-size="13" fill="#000">Address</text>
+<rect x="260" y="67" width="80" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="300.0" y="87.5" text-anchor="middle" font-size="13" fill="#000">…</text>
+<rect x="340" y="67" width="110" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="395.0" y="87.5" text-anchor="middle" font-size="13" fill="#000">…</text>
+<rect x="260" y="99" width="80" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="300.0" y="119.5" text-anchor="middle" font-size="13" fill="#000">57</text>
+<rect x="340" y="99" width="110" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="395.0" y="119.5" text-anchor="middle" font-size="13" fill="#000">2008</text>
+<rect x="260" y="131" width="80" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="300.0" y="151.5" text-anchor="middle" font-size="13" fill="#000">…</text>
+<rect x="340" y="131" width="110" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="395.0" y="151.5" text-anchor="middle" font-size="13" fill="#000">…</text>
+<path d="M85,126 L85,200 L220,200 L220,115 L258,115" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="152" y="192" text-anchor="middle" font-size="13" fill="#000">syscall</text>
+<path d="M450,115 L500,115 L500,178" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="450" y="180" width="100" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="500.0" y="204.5" text-anchor="middle" font-size="13" fill="#000">sys_fork()</text>
+</svg>
+<figcaption><strong>Figure 9</strong> - The number is an index into a table of function addresses kept in kernel space.</figcaption>
+</figure><p>System calls are much slower than ordinary function calls, often costing hundreds to thousands of clock cycles.</p>
+  <h3>Question 6</h3>
+  <p>System calls must be used to:</p><ol type="a"><li>modify global variables</li><li>call a user-written function</li><li>write to a file</li><li>all of the above</li></ol type="a">
+  <details class="sol-box"><summary>Check answer</summary>
+<p><strong>Answer: (c).</strong> Global variables and user functions are in the program's own address space. A file is managed by the OS, so writing to it needs a system call.</p>
+  </details>
+
+</section>
+<section>
+  <h2>Summary</h2>
+<ul><li><code>exec()</code> replaces the program but keeps the process and its PID.</li><li><code>fork()</code> then <code>exec()</code> runs a new program without losing the parent.</li><li>User mode has mode bit 1; kernel mode has mode bit 0.</li><li>A system call traps into the kernel and returns to user mode.</li><li>The system call number indexes the system call table.</li></ul>
+</section>
+<section>
+  <h2>Homework</h2>
+  <p>(a) How many new processes does a successful <code>exec()</code> create?<br>
+     (b) In Question 2, what happens in the child if <code>execv</code> fails?<br>
+     (c) Why does a shell call <code>fork()</code> before <code>exec()</code>?<br>
+     (d) Why does <code>a = b + c</code> need no system call?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+<pre>(a) None. The calling process gets a new program.
+(b) The child continues after the if block and also prints &quot;in a.out&quot;.
+(c) So that only the child is replaced and the shell survives.
+(d) It works only on the program's own memory and registers.</pre>
+  </details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  const questions = [
+    { q: "What does exec() do?",
+      options: ["Replaces the calling program with a new one", "Creates a child process", "Waits for a child to exit"], answer: 1 },
+    { q: "Does exec() change the PID?",
+      options: ["No", "Yes", "Only in the child"], answer: 1 },
+    { q: "When does code after exec() run?",
+      options: ["Only if exec() fails", "Always", "After the new program ends"], answer: 1 },
+    { q: "What must be given to exec()?",
+      options: ["An executable file", "A C source file", "A process ID"], answer: 1 },
+    { q: "Which order lets a shell survive after a command?",
+      options: ["fork() then exec() in the child", "exec() then fork()", "exec() only"], answer: 1 },
+    { q: "What is the mode bit in user mode?",
+      options: ["1", "0", "57"], answer: 1 },
+    { q: "What is the mode bit in kernel mode?",
+      options: ["0", "1", "2008"], answer: 1 },
+    { q: "Where is the mode bit stored?",
+      options: ["In the CPU", "On the disk", "In the user stack"], answer: 1 },
+    { q: "Which of these needs a system call?",
+      options: ["Writing to a file", "Changing a global variable", "Calling your own function"], answer: 1 },
+    { q: "What is the x86-64 Linux system call number of fork?",
+      options: ["57", "2008", "1"], answer: 1 },
+    { q: "What does the system call table map?",
+      options: ["Numbers to kernel function addresses", "PIDs to files", "Variables to registers"], answer: 1 },
+    { q: "What is a system call?",
+      options: ["An entry point into the kernel", "Any C function", "A compiler error"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
