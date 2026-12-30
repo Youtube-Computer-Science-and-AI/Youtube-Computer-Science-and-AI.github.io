@@ -174,6 +174,10 @@
 </svg>
 <figcaption><strong>Figure 1</strong> - After <code>fork()</code>, parent and child both execute the rest of the program.</figcaption>
 </figure>
+  <h3>Four rules for drawing a process graph</h3><ol><li>Time flows downward. Start with one vertical line for the parent, P0.</li><li>Every <code>fork()</code> draws a branch to the right with a new vertical line for the child.</li><li>Both lines resume at the next statement; neither goes back up.</li><li>Count the vertical lines at the bottom: that is the number of processes. Subtract 1 for the number of child processes.</li></ol><p><strong>Tip:</strong> draw the process graph in reverse manner. Work out the lowest splits first, or leave wide space for the first branch, so the lines do not collide.</p>
+
+  <h3>Intuition</h3>
+  <p>Think of <code>fork()</code> as a magic photocopier for a running program. The moment it is called, the OS makes a clone (the child) of the running program (the parent). Neither one restarts from <code>main()</code>; both carry on from the very next line.</p>
 </section>
 
 <section>
@@ -200,7 +204,10 @@ two</pre>
 <section>
   <h2>3. Two Sequential Forks</h2>
 
-  <h3>Question 2</h3>
+  
+  <h3>Intuition</h3>
+  <p>With two <code>fork()</code> calls back to back, the child of the first one also runs the second. That is why the first branch needs plenty of space: the child will branch again, and the lines would otherwise collide on paper.</p>
+<h3>Question 2</h3>
   <p>What is the output of the following program? Also state the total number of processes and the number of child processes created.</p>
   <pre>int main() {
     fork();
@@ -319,6 +326,7 @@ i = 1:  fork();  printf("Hello\n");</pre>
 <figcaption><strong>Figure 3</strong> - 2 prints at <code>i = 0</code> and 4 prints at <code>i = 1</code>.</figcaption>
 </figure>
 </details>
+  <p><strong>Rule:</strong> if there is a <code>for</code> loop in the program, open it up.</p>
 </section>
 
 <section>
@@ -394,7 +402,10 @@ After second fork(): 4 processes</pre>
     child processes created = 2^n - 1</pre>
   <p>The <code>-1</code> subtracts the original parent that already existed before the first fork.</p>
 
-  <h3>Question 5</h3>
+  
+  <h3>Intuition</h3>
+  <p>Imagine bacteria that split in half every minute: 1 → 2 → 4 → 8 → … → 2<sup>n</sup>. When forks run one after another with nothing filtering them, <em>every</em> existing process splits at each step. The total includes the original parent; the number of children does not.</p>
+<h3>Question 5</h3>
   <p>How many child processes are created?</p>
   <pre>for (i = 1; i <= 3; i++) {
     fork();
@@ -528,12 +539,16 @@ Child processes = 64 - 1 = 63</pre>
 Child processes = 2^n - 1</pre>
     <p><strong>Correct answer: Option B.</strong></p>
   </details>
+  
 </section>
 
 <section>
   <h2>7. Conditional Fork - if (pid == 0) fork()</h2>
 
-  <h3>Question 8</h3>
+  
+  <h3>Intuition</h3>
+  <p>Only half the processes enter the <code>if</code> because each <code>fork()</code> overwrites <code>pid</code>. At the third fork, 4 processes become 8: the 4 parents get a positive <code>pid</code> and skip the block, while the 4 new children get 0 and enter it. Picture 4 identical families, each growing to 3 members and then doubling to 6.</p>
+<h3>Question 8</h3>
   <p>How many processes are created in total by the following program?</p>
   <pre>int main(void) {
     pid_t pid = fork();
@@ -693,6 +708,7 @@ final fork();:
 </svg>
 <figcaption><strong>Figure 7</strong> - All 24 process lines. Only the 4 children of fork #3 branch inside the <code>if</code> block.</figcaption>
 </figure>
+<p>Family view: after the third fork there are 4 parent and child pairs. Each pair becomes 3 processes at the <code>if</code>, and the final fork doubles that to 6. So 4 × 6 = 24 (also written 8 × 3 = 24). Each <code>fork()</code> assignment overwrites <code>pid</code>.</p>
 </details>
 
 </section>
@@ -701,7 +717,10 @@ final fork();:
   <h2>8. wait() and waitpid() - Output Patterns</h2>
   <p><code>wait(NULL)</code> and <code>waitpid(-1, NULL, 0)</code> make the parent block until a child process exits. The child does not wait for the parent. This creates a partial ordering that limits which output sequences are possible.</p>
 
-  <h3>Question 9</h3>
+  
+  <h3>Intuition</h3>
+  <p><code>fork()</code> returns 0 in the child, so the child takes the <code>if</code> branch. It returns the child's PID in the parent, so the parent takes the <code>else</code> branch.</p><p>Think of <code>waitpid()</code> as a pause button for the parent: it freezes there until its child has finished. The child runs freely and waits for nobody.</p>
+<h3>Question 9</h3>
   <p>List all possible output patterns printed by the following program.</p>
   <pre>int main() {
     if (fork() == 0) {
@@ -752,13 +771,17 @@ a c b c</pre>
 </svg>
 <figcaption><strong>Figure 8</strong> - The dashed arrow shows that the child must finish before the parent passes <code>waitpid()</code>.</figcaption>
 </figure>
+<p>The child is not held back by anything. Its own <code>wait(0)</code> returns -1 at once because it has no children.</p>
 </details>
 </section>
 
 <section>
   <h2>9. wait() Example - A, B, C</h2>
 
-  <h3>Question 10</h3>
+  
+  <h3>Intuition</h3>
+  <p><code>if (child)</code> is true only in the parent, because only the parent holds a non-zero value. So the parent prints its letters and then has to stand and wait for the child before it may print its final <code>C</code>.</p>
+<h3>Question 10</h3>
   <p>List all legal output strings of the following program.</p>
   <pre>#include &lt;unistd.h&gt;
 #include &lt;sys/wait.h&gt;
@@ -817,7 +840,10 @@ A B C B C</pre>
 <section>
   <h2>10. Variables After fork()</h2>
 
-  <h3>Question 11</h3>
+  
+  <h3>Intuition</h3>
+  <p>After <code>fork()</code>, every process has its own private copy of each variable. It is like photocopying a notebook: writing in one copy changes nothing in the others.</p>
+<h3>Question 11</h3>
   <p>(a) How many times does the following program print <code>Hello</code>?<br>
      (b) What is the largest value of <code>a</code> displayed by the program?</p>
   <pre>int a = 0;
@@ -866,13 +892,17 @@ printf("%d\n", a);</pre>
 </svg>
 <figcaption><strong>Figure 10</strong> - Each process has its own copy of <code>a</code>.</figcaption>
 </figure>
-  </details>
+  <p>Options for (a): 2, 3, 4, 6, none of the above. Options for (b): 2, 3, 6, 8, none of the above.</p>
+</details>
 </section>
 
 <section>
   <h2>11. Loop With while and Topological Patterns</h2>
 
-  <h3>Question 12</h3>
+  
+  <h3>Intuition</h3>
+  <p>When a process prints <code>0</code> and then forks, both resulting processes print <code>1</code> afterwards. Draw arrows from that <code>0</code> down to its two <code>1</code>s. A letter or number lower in such a tree can never appear before the one above it.</p>
+<h3>Question 12</h3>
   <p>Which of the following are possible outputs of the program?</p>
   <pre>int main() {
     int i = 0;
@@ -966,6 +996,7 @@ position 4:  0 1 1 0 1 1     (D)</pre>
 </figure>
 </details>
 
+  <p><strong>Topological sort:</strong> draw an arrow from each <code>0</code> to the two <code>1</code>s that follow it. A node can be printed only after the node above it. The outputs are the arrangements of 0, 0, 1, 1, 1, 1 that obey this rule, and <code>pf()</code> runs 6 times in all.</p>
 </section>
 
 <section>

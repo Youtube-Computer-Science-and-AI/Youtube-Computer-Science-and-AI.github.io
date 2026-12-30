@@ -132,7 +132,10 @@
 <section>
   <h2>1. The exec() System Call</h2>
 <p><code>fork()</code> creates a new process that is a copy of the calling process. <code>exec()</code> creates no process. It replaces the calling program's code, data, heap and stack with those of an executable file, and the PID does not change. This is called an <strong>overlay</strong>.</p><p><code>exec()</code> needs an executable file, so <code>b.c</code> must first be compiled into <code>b.out</code>. Code after a successful <code>exec()</code> never runs. It runs only if <code>exec()</code> fails.</p>
-  <h3>Question 1</h3>
+  
+  <h3>Intuition</h3>
+  <p><code>fork()</code> is like <strong>cloning</strong>: you start with one running program and end with two copies of it. <code>exec()</code> is like a <strong>brain transplant</strong>: no new process appears. The same process, with the same PID, throws away its old code and data, takes in a new program and starts it from <code>main()</code>.</p><p>Lines written after <code>exec()</code> are erased before the CPU ever reaches them. And since the CPU understands only machine code, <code>exec()</code> needs a compiled file such as <code>b.out</code>, not the source file <code>b.c</code>.</p>
+<h3>Question 1</h3>
   <p>What is the output when we run <code>a.out</code>?</p>
 <pre>/* a.c -&gt; a.out */
 int main() {
@@ -163,11 +166,27 @@ go</pre><figure class="fig">
 </figure>
   </details>
 
+  <p><code>exec()</code> removes the calling program from memory and replaces it with the file passed to it.</p><h3>A complete example</h3><pre>/* a.c */
+#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+
+int main() {
+    printf("hey its a.c\n");
+    fflush(stdout);
+    char *char_array[] = { "Welcome", "To", "GOClasses", NULL };
+    execv("b.out", char_array);
+    printf("Welcome back to a.c");
+    return 0;
+}</pre><p>Here <code>b.c</code> prints <code>hey its b.c</code>. Running <code>./a.out</code> shows:</p><pre>hey its a.c
+hey its b.c</pre>
 </section>
 <section>
   <h2>2. Process Creation with fork() and exec()</h2>
 <p>Launching a program takes two steps: create a new process with <code>fork()</code>, then load the program into it with <code>exec()</code>. <code>fork()</code> alone only copies the old program, and <code>exec()</code> alone destroys the caller.</p>
-  <h3>Question 2</h3>
+  
+  <h3>Intuition</h3>
+  <p>To run a new command, the OS needs a new process, so that your shell is not destroyed, and the new program's code inside it. <code>fork()</code> alone only clones the old program. <code>exec()</code> alone destroys whoever calls it. Together they work: the parent makes a disposable clone, and the clone turns itself into the new program.</p><p>A shell is itself just a running program. If it called <code>exec()</code> first, it would overwrite itself, and your terminal would close after one command.</p>
+<h3>Question 2</h3>
   <p>What can this program print?</p>
 <pre>/* a.c */
 int main() {
@@ -231,11 +250,15 @@ fork();</pre>
 </figure>
   </details>
 
+  <p><strong>Steps to run <code>hello.out</code>:</strong> (i) create space for it, (ii) load it into that space. <code>fork()</code> creates the space for a process, and <code>exec()</code> replaces the child's program with the new executable. This is how double-clicking an app or typing a shell command starts it.</p>
 </section>
 <section>
   <h2>3. exec() Inside a Program That Runs Itself</h2>
 
-  <h3>Question 4</h3>
+  
+  <h3>Intuition</h3>
+  <p>Every <code>execv("./whatA")</code> wipes the memory and starts a fresh copy from the top of <code>main()</code>. It is like restarting a game without saving: <code>i</code> is back to 0 each time and never gets to 2.</p>
+<h3>Question 4</h3>
   <p>This program is compiled as <code>whatA</code>. What does it print?</p>
 <pre>int main() {
     int i = 0;
@@ -246,7 +269,7 @@ fork();</pre>
     execv(&quot;./whatA&quot;);
 }</pre><ol type="A"><li><code>0 1 2</code></li><li><code>0 1 0</code></li><li><code>0 1 0 1 0 1 …</code> (forever)</li><li><code>0 1 2 0 1 2 …</code> (forever)</li><li>None of the above</li></ol type="A">
   <details class="sol-box"><summary>Check answer</summary>
-<p><strong>Answer: E.</strong> The program prints <code>0</code>, sets <code>i = 1</code> and restarts itself, so the output is <code>0 0 0 0 …</code> forever. This assumes the output is flushed before <code>execv</code>, as exam questions usually do; otherwise the buffered text is lost.</p><p>The class slide ticks C. That would need a second <code>printf</code> after <code>i = i + 1</code>. The call is also shortened: real <code>execv</code> takes an argument array as its second parameter.</p><figure class="fig">
+<p><strong>Answer: E.</strong> The program prints <code>0</code>, sets <code>i = 1</code> and restarts itself, so the output is <code>0 0 0 0 …</code> forever. This assumes the output is flushed before <code>execv</code> (otherwise the buffered text is lost).</p><p>Option C would need a second <code>printf</code> after <code>i = i + 1</code>. The call is also shortened here: real <code>execv</code> takes an argument array as its second parameter.</p><figure class="fig">
 <svg viewBox="0 0 520 200" role="img" aria-label="Each execv() restarts whatA with i = 0, so exit(0) is never reached." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
 <rect x="20" y="70" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="85.0" y="96.5" text-anchor="middle" font-size="13" fill="#000">main(): i = 0</text>
 <rect x="195" y="70" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="260.0" y="96.5" text-anchor="middle" font-size="13" fill="#000">print i → 0</text>
@@ -306,6 +329,10 @@ fork();</pre>
 <figcaption><strong>Figure 6</strong> - <code>printf()</code> is a library function that ends up using the <code>write()</code> system call.</figcaption>
 </figure><h3>Types of system calls</h3>
 <div style="overflow-x:auto"><table class="tt"><tr><th>Category</th><th>Windows</th><th>Unix</th></tr><tr><td>Process control</td><td><code>CreateProcess(), ExitProcess(), WaitForSingleObject()</code></td><td><code>fork(), exit(), wait()</code></td></tr><tr><td>File manipulation</td><td><code>CreateFile(), ReadFile(), WriteFile(), CloseHandle()</code></td><td><code>open(), read(), write(), close()</code></td></tr><tr><td>Device manipulation</td><td><code>SetConsoleMode(), ReadConsole(), WriteConsole()</code></td><td><code>ioctl(), read(), write()</code></td></tr><tr><td>Information maintenance</td><td><code>GetCurrentProcessID(), SetTimer(), Sleep()</code></td><td><code>getpid(), alarm(), sleep()</code></td></tr><tr><td>Communication</td><td><code>CreatePipe(), CreateFileMapping(), MapViewOfFile()</code></td><td><code>pipe(), shmget(), mmap()</code></td></tr><tr><td>Protection</td><td><code>SetFileSecurity(), InitializeSecurityDescriptor(), SetSecurityDescriptorGroup()</code></td><td><code>chmod(), umask(), chown()</code></td></tr></table></div>
+  <p>All system calls are part of the kernel. If we want some functionality from the OS, we use a system call. A function call has the same user and the same "domain of trust". With a system call, the OS is trusted and has extra privileges; the user is not.</p><h3>The four categories</h3><ul><li><strong>Process control:</strong> create and terminate a process; end, abort; load, execute; get and set process attributes.</li><li><strong>File management:</strong> create, delete, open, close, read and write files.</li><li><strong>Device management:</strong> request and release a device.</li><li><strong>Information maintenance:</strong> get and set time or date.</li></ul>
+
+  <h3>Intuition</h3>
+  <p>A normal function call is like walking from your bedroom to your kitchen: you stay in your own house, your address space, where you may do as you like. A system call is like going to a bank teller's window: you may not enter the vault, so you hand over a request and the trusted OS does the work for you.</p>
 </section>
 <section>
   <h2>5. User Mode and Kernel Mode</h2>
@@ -326,10 +353,14 @@ fork();</pre>
 </svg>
 <figcaption><strong>Figure 7</strong> - The mode bit changes from 1 to 0 on the trap and back to 1 on return.</figcaption>
 </figure>
+  <h3>Why users are not trusted</h3><ul><li>Most users do not know how hardware works and may mismanage resources.</li><li>Any user can make mistakes.</li><li>A malicious user can do it deliberately and bring the system down.</li></ul><p>The OS answer: never trust a user with critical tasks.</p><ul><li><strong>Normal task</strong> (<code>a = b + c</code>): needs no OS support and can run in user or kernel mode.</li><li><strong>Privileged task</strong> (I/O, files, process creation): needs OS support and runs in kernel mode.</li></ul><p>A system call's code cannot run in user mode. Mode 0 can be remembered as the highest privilege (root, ring 0). The CPU must check the bit constantly, which is why it is inside the CPU.</p>
+
+  <h3>Intuition</h3>
+  <p>Imagine every driver being able to reprogram the traffic lights, by accident or out of malice. There would be crashes at once. In the same way, one buggy program writing straight to the disk or to another program's memory could wreck the whole computer.</p><p>So the CPU keeps a one-bit switch. In <strong>user mode</strong>, safe work such as arithmetic runs at full speed. Anything touching hardware, files or process creation is done in <strong>kernel mode</strong>, under the OS's control. Think of 0 as the administrator and 1 as the guest.</p>
 </section>
 <section>
   <h2>6. Is fork() a System Call?</h2>
-<p>In this course: <code>fork()</code> is a C library (wrapper) function, and <code>sys_fork()</code> is the system call inside the kernel. The wrapper puts the system call number in a register and runs a trap instruction.</p><pre>mov rax, 57   ; system call number of fork (x86-64 Linux)
+<p><code>fork()</code> is a C library (wrapper) function, and <code>sys_fork()</code> is the system call inside the kernel. The wrapper puts the system call number in a register and runs a trap instruction.</p><pre>mov rax, 57   ; system call number of fork (x86-64 Linux)
 syscall       ; issue the system call</pre><figure class="fig">
 <svg viewBox="0 0 560 110" role="img" aria-label="fork() is the library wrapper. sys_fork() is the code in the kernel." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
 <rect x="10" y="25" width="120" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="70.0" y="48.5" text-anchor="middle" font-size="13" fill="#000">fork()</text><text x="70.0" y="66.5" text-anchor="middle" font-size="13" fill="#000">C library</text>
@@ -340,12 +371,16 @@ syscall       ; issue the system call</pre><figure class="fig">
 <text x="400" y="44" text-anchor="middle" font-size="12" fill="#000">table</text>
 </svg>
 <figcaption><strong>Figure 8</strong> - <code>fork()</code> is the library wrapper. <code>sys_fork()</code> is the code in the kernel.</figcaption>
-</figure><p><strong>Note:</strong> the class notes say this mapping uses the Interrupt Vector Table (IVT). The number is actually looked up in the <strong>system call table</strong>. An interrupt table is involved when the trap is a software interrupt such as <code>int 0x80</code>; the <code>syscall</code> instruction jumps to an entry address held in a CPU register. Also, many Linux C libraries implement <code>fork()</code> with the <code>clone</code> system call, and everyday UNIX documentation calls <code>fork()</code> a system call.</p>
+</figure><p><strong>Note:</strong> the number is looked up in the <strong>system call table</strong>. An interrupt table is involved when the trap is a software interrupt such as <code>int 0x80</code>; the <code>syscall</code> instruction jumps to an entry address held in a CPU register. Also, many Linux C libraries implement <code>fork()</code> with the <code>clone</code> system call, and everyday UNIX documentation calls <code>fork()</code> a system call.</p>
+  <p>Standard C has no statement for a trap instruction such as <code>syscall</code> or <code>int 0x80</code>, so the library wrapper does it. System call numbers are listed in <code>unistd.h</code> and its related headers.</p>
+
+  <h3>Intuition</h3>
+  <p>The C function you call is a front desk. It fills in the request (the number 57 in a register), rings the bell (the trap instruction), and the real work is done behind the desk by <code>sys_fork()</code>.</p>
 </section>
 <section>
   <h2>7. How a System Call Executes</h2>
 <ol><li>The program calls a wrapper function in the C library.</li><li>The wrapper puts the arguments and the system call number in registers.</li><li>The wrapper runs a special instruction such as <code>syscall</code>, switching to kernel mode.</li><li>The kernel handler uses the number to find the service routine and runs it.</li><li>The result is placed in a register, and the CPU returns to user mode.</li></ol><h3>Inside the trap</h3>
-<p>The lecture's model of the switch:</p><ol><li>Save the user stack pointer and switch to the kernel stack.</li><li>Save the user program counter (the return address).</li><li>Save the old privilege mode and set the new one.</li><li>Set the program counter to the kernel system call handler.</li></ol><p>This is a simplified model. On x86-64, <code>syscall</code> itself does not switch stacks; the kernel's entry code does that. One slide writes the privileged mode as 1, while these notes use kernel = 0.</p><h3>System call table</h3>
+<p>A simple model of the switch:</p><ol><li>Save the user stack pointer and switch to the kernel stack.</li><li>Save the user program counter (the return address).</li><li>Save the old privilege mode and set the new one.</li><li>Set the program counter to the kernel system call handler.</li></ol><p>This model is simplified. On x86-64, <code>syscall</code> itself does not switch stacks; the kernel's entry code does that. Some texts write the privileged mode as 1; here kernel = 0.</p><h3>System call table</h3>
 <p>Each system call has a unique number. The table is an array of function addresses, so a program passes only a number and cannot jump to any kernel address it likes. The address 2008 below is only an example.</p><figure class="fig">
 <svg viewBox="0 0 560 230" role="img" aria-label="The number is an index into a table of function addresses kept in kernel space." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
 <rect x="10" y="70" width="150" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="85.0" y="93.5" text-anchor="middle" font-size="13" fill="#000">User program</text><text x="85.0" y="111.5" text-anchor="middle" font-size="13" fill="#000">rax = 57</text>
@@ -364,13 +399,17 @@ syscall       ; issue the system call</pre><figure class="fig">
 <rect x="450" y="180" width="100" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="500.0" y="204.5" text-anchor="middle" font-size="13" fill="#000">sys_fork()</text>
 </svg>
 <figcaption><strong>Figure 9</strong> - The number is an index into a table of function addresses kept in kernel space.</figcaption>
-</figure><p>System calls are much slower than ordinary function calls, often costing hundreds to thousands of clock cycles.</p>
-  <h3>Question 6</h3>
+</figure><p>System calls are much slower than ordinary function calls, costing thousands of clock cycles.</p>
+  
+  <h3>Intuition</h3>
+  <p>A program is not allowed to jump to any address it likes inside the kernel, or an attacker could skip past a permission check. It passes only a row number, and the OS looks up the real address in its own protected table.</p><p>Global variables live in your program's own memory, so changing them needs no permission. A file lives on a shared disk managed by the OS, so writing to it does.</p><p>An ordinary function call costs a few clock cycles. A system call is like passing through a security check in both directions.</p>
+<h3>Question 6</h3>
   <p>System calls must be used to:</p><ol type="a"><li>modify global variables</li><li>call a user-written function</li><li>write to a file</li><li>all of the above</li></ol type="a">
   <details class="sol-box"><summary>Check answer</summary>
 <p><strong>Answer: (c).</strong> Global variables and user functions are in the program's own address space. A file is managed by the OS, so writing to it needs a system call.</p>
   </details>
 
+  <p><strong>Definitions:</strong> a system call is a gateway to kernel space, a request to the kernel to perform a service, or an entry point into kernel space. A <code>syscall</code> is one of the few ways a program can ask to run kernel code. User space is less privileged; kernel space holds the OS, and no user application should be able to change it.</p><pre>user space  --(system calls)--&gt;  kernel space  --&gt;  hardware</pre><p>The table gives protected entry points, so a program cannot jump into any part of the OS. On return, the kernel puts the result in a register and restores the user's stack pointer and program counter (on x86-64, with <code>sysret</code>).</p><p><strong>Why slow:</strong> the CPU saves state, switches stack and privilege, the kernel checks user pointers, looks up the table, runs the code and restores state. This is why <code>printf</code> collects output in a buffer before one <code>write()</code>.</p>
 </section>
 <section>
   <h2>Summary</h2>
