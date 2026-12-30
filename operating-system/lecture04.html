@@ -136,19 +136,16 @@
   <h3>Intuition</h3>
   <p><code>fork()</code> is like <strong>cloning</strong>: you start with one running program and end with two copies of it. <code>exec()</code> is like a <strong>brain transplant</strong>: no new process appears. The same process, with the same PID, throws away its old code and data, takes in a new program and starts it from <code>main()</code>.</p><p>Lines written after <code>exec()</code> are erased before the CPU ever reaches them. And since the CPU understands only machine code, <code>exec()</code> needs a compiled file such as <code>b.out</code>, not the source file <code>b.c</code>.</p>
 <h3>Question 1</h3>
-  <p>What is the output when we run <code>a.out</code>?</p>
-<pre>/* a.c -&gt; a.out */
-int main() {
-    printf(&quot;hey\n&quot;);
-    fflush(stdout);
-    char *args[] = { &quot;b.out&quot;, NULL };
-    execv(&quot;b.out&quot;, args);
-    printf(&quot;hello\n&quot;);
+  <p>What is the output we get when we run <code>a.out</code>?</p><pre>/* a.c -&gt; a.out */
+main() {
+    pf(hey)
+    exec(b.out)
+    pf(hello)
 }
 
 /* b.c -&gt; b.out */
-int main() {
-    printf(&quot;go\n&quot;);
+main() {
+    pf(go)
 }</pre>
   <details class="sol-box"><summary>Check answer</summary>
 <p><code>a.out</code> prints <code>hey</code>, then <code>b.out</code> takes its place and prints <code>go</code>. The line that prints <code>hello</code> is gone.</p><pre>hey
@@ -187,20 +184,18 @@ hey its b.c</pre>
   <h3>Intuition</h3>
   <p>To run a new command, the OS needs a new process, so that your shell is not destroyed, and the new program's code inside it. <code>fork()</code> alone only clones the old program. <code>exec()</code> alone destroys whoever calls it. Together they work: the parent makes a disposable clone, and the clone turns itself into the new program.</p><p>A shell is itself just a running program. If it called <code>exec()</code> first, it would overwrite itself, and your terminal would close after one command.</p>
 <h3>Question 2</h3>
-  <p>What can this program print?</p>
-<pre>/* a.c */
-int main() {
-    int pid = fork();
+  <p>What can the following program print?</p><pre>/* a.c */
+main() {
+    pid = fork()
     if (!pid) {
-        char *args[] = { &quot;b.out&quot;, NULL };
-        execv(&quot;b.out&quot;, args);
+        exec(b.out)
     }
-    printf(&quot;in a.out\n&quot;);
+    pf("in a.out")
 }
 
 /* b.c -&gt; b.out */
-int main() {
-    printf(&quot;in b file\n&quot;);
+main() {
+    pf("in b file");
 }</pre>
   <details class="sol-box"><summary>Check answer</summary>
 <p>In the child <code>pid</code> is 0, so it calls <code>execv</code> and becomes <code>b.out</code>. The parent skips the <code>if</code>. There is no <code>wait()</code>, so either line can come first.</p><pre>in a.out          in b file
@@ -227,9 +222,12 @@ in b file    or   in a.out</pre><figure class="fig">
   </details>
 
   <h3>Question 3</h3>
-  <p>You write a UNIX shell, but it calls <code>exec()</code> first and then <code>fork()</code>. Does it work? What is the impact?</p>
-<pre>exec(cmd, args);
-fork();</pre>
+  <p>You write a UNIX shell, but instead of calling <code>fork()</code> then <code>exec()</code> to launch a new job, you insert a subtle difference: the code first calls <code>exec()</code> and then calls <code>fork()</code> like the following:</p><pre>shell (..) {
+    .. ..
+    exec (cmd, args);
+    fork();
+    .. ..
+}</pre><p>Does it work? What is the impact of this change to the shell, if any? (Explain)</p>
   <details class="sol-box"><summary>Check answer</summary>
 <p>No. <code>exec()</code> overwrites the shell with <code>cmd</code>, so <code>fork()</code> never runs. When <code>cmd</code> finishes, the process ends and the shell is gone after one command. With <code>fork()</code> first, only the child is overwritten.</p><figure class="fig">
 <svg viewBox="0 0 520 250" role="img" aria-label="The order of fork() and exec() decides whether the shell survives." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
@@ -286,7 +284,7 @@ fork();</pre>
   </details>
 
   <h3>Question 5</h3>
-  <p>After <code>exec()</code>, does the new program have the same PID as the process that called it?</p>
+  <p>When exec replaces child process with new process, does new process have same pid as of child process?</p>
   <details class="sol-box"><summary>Check answer</summary>
 <p>Yes. No new process is created, so the PID stays the same.</p>
   </details>
@@ -333,6 +331,12 @@ fork();</pre>
 
   <h3>Intuition</h3>
   <p>A normal function call is like walking from your bedroom to your kitchen: you stay in your own house, your address space, where you may do as you like. A system call is like going to a bank teller's window: you may not enter the vault, so you hand over a request and the trusted OS does the work for you.</p>
+
+  <h3>Question 6</h3>
+  <p>What is a system call?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>A gateway to kernel space; in other words, a request to the kernel to perform a service, or an entry point into the kernel.</p>
+  </details>
 </section>
 <section>
   <h2>5. User Mode and Kernel Mode</h2>
@@ -360,7 +364,7 @@ fork();</pre>
 </section>
 <section>
   <h2>6. Is fork() a System Call?</h2>
-<p><code>fork()</code> is a C library (wrapper) function, and <code>sys_fork()</code> is the system call inside the kernel. The wrapper puts the system call number in a register and runs a trap instruction.</p><pre>mov rax, 57   ; system call number of fork (x86-64 Linux)
+<p>The wrapper puts the system call number in a register and runs a trap instruction.</p><pre>mov rax, 57   ; system call number of fork (x86-64 Linux)
 syscall       ; issue the system call</pre><figure class="fig">
 <svg viewBox="0 0 560 110" role="img" aria-label="fork() is the library wrapper. sys_fork() is the code in the kernel." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
 <rect x="10" y="25" width="120" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="70.0" y="48.5" text-anchor="middle" font-size="13" fill="#000">fork()</text><text x="70.0" y="66.5" text-anchor="middle" font-size="13" fill="#000">C library</text>
@@ -376,6 +380,12 @@ syscall       ; issue the system call</pre><figure class="fig">
 
   <h3>Intuition</h3>
   <p>The C function you call is a front desk. It fills in the request (the number 57 in a register), rings the bell (the trap instruction), and the real work is done behind the desk by <code>sys_fork()</code>.</p>
+
+  <h3>Question 7</h3>
+  <p>Is <code>fork()</code> a system call?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>No. <code>fork()</code> is a library function, which calls the function inside the kernel, <code>sys_fork()</code>. That one is the system call.</p>
+  </details>
 </section>
 <section>
   <h2>7. How a System Call Executes</h2>
@@ -403,7 +413,7 @@ syscall       ; issue the system call</pre><figure class="fig">
   
   <h3>Intuition</h3>
   <p>A program is not allowed to jump to any address it likes inside the kernel, or an attacker could skip past a permission check. It passes only a row number, and the OS looks up the real address in its own protected table.</p><p>Global variables live in your program's own memory, so changing them needs no permission. A file lives on a shared disk managed by the OS, so writing to it does.</p><p>An ordinary function call costs a few clock cycles. A system call is like passing through a security check in both directions.</p>
-<h3>Question 6</h3>
+<h3>Question 8</h3>
   <p>System calls must be used to:</p><ol type="a"><li>modify global variables</li><li>call a user-written function</li><li>write to a file</li><li>all of the above</li></ol type="a">
   <details class="sol-box"><summary>Check answer</summary>
 <p><strong>Answer: (c).</strong> Global variables and user functions are in the program's own address space. A file is managed by the OS, so writing to it needs a system call.</p>

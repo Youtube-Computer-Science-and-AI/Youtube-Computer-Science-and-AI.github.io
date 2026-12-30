@@ -184,8 +184,7 @@
   <h2>2. First Example - one and two</h2>
 
   <h3>Question 1</h3>
-  <p>What is the output of the following program?</p>
-  <pre>int main() {
+  <p>what is the output of the following program.</p><pre>int main() {
     printf("one\n");
     fork();
     printf("two\n");
@@ -208,8 +207,8 @@ two</pre>
   <h3>Intuition</h3>
   <p>With two <code>fork()</code> calls back to back, the child of the first one also runs the second. That is why the first branch needs plenty of space: the child will branch again, and the lines would otherwise collide on paper.</p>
 <h3>Question 2</h3>
-  <p>What is the output of the following program? Also state the total number of processes and the number of child processes created.</p>
-  <pre>int main() {
+  <p>what is the output of following program.</p><pre>int main()
+{
     fork();
     fork();
     printf("hello\n");
@@ -266,21 +265,14 @@ Child processes = 4 - 1 = 3</pre>
   <h2>4. Fork Inside a Loop - printf Inside the Loop</h2>
 
   <h3>Question 3</h3>
-  <p>How many times is <code>Hello</code> printed?</p>
-  <pre>int main() {
+  <p>How many Hello's are printed. (Assume fork does not fail.)</p><pre>int main() {
     int i;
-    for (i = 0; i < 2; i++) {
+    for(i = 0; i &lt; 2; i++) {
         fork();
         printf("Hello\n");
     }
     return 0;
-}</pre>
-  <ol type="1">
-    <li>2</li>
-    <li>4</li>
-    <li>6</li>
-    <li>8</li>
-  </ol>
+}</pre><ol type="1"><li>2</li><li>4</li><li>6</li><li>8</li></ol>
   <details class="sol-box"><summary>Check answer</summary>
     <p>Unroll the loop:</p>
     <pre>i = 0:  fork();  printf("Hello\n");
@@ -333,21 +325,14 @@ i = 1:  fork();  printf("Hello\n");</pre>
   <h2>5. Fork Inside a Loop - printf Outside the Loop</h2>
 
   <h3>Question 4</h3>
-  <p>How many times is <code>Hello</code> printed?</p>
-  <pre>int main() {
+  <p>How many Hello's are printed. (Assume fork does not fail.)</p><pre>int main() {
     int i;
-    for (i = 0; i < 2; i++) {
+    for(i = 0; i &lt; 2; i++) {
         fork();
     }
     printf("Hello\n");
     return 0;
-}</pre>
-  <ol type="1">
-    <li>2</li>
-    <li>4</li>
-    <li>6</li>
-    <li>8</li>
-  </ol>
+}</pre><ol type="1"><li>2</li><li>4</li><li>6</li><li>8</li></ol>
   <details class="sol-box"><summary>Check answer</summary>
     <p>Unroll the loop: the two loop iterations execute <code>fork(); fork();</code> with no printing inside.</p>
     <pre>Start: 1 process
@@ -406,8 +391,8 @@ After second fork(): 4 processes</pre>
   <h3>Intuition</h3>
   <p>Imagine bacteria that split in half every minute: 1 → 2 → 4 → 8 → … → 2<sup>n</sup>. When forks run one after another with nothing filtering them, <em>every</em> existing process splits at each step. The total includes the original parent; the number of children does not.</p>
 <h3>Question 5</h3>
-  <p>How many child processes are created?</p>
-  <pre>for (i = 1; i <= 3; i++) {
+  <p>How many child process will create ?</p><pre>for ( i = 1; i&lt;=3; i++ )
+{
     fork();
 }</pre>
   <details class="sol-box"><summary>Check answer</summary>
@@ -484,8 +469,8 @@ Child processes = 8 - 1 = 7</pre>
 </details>
 
   <h3>Question 6</h3>
-  <p>How many child processes are created?</p>
-  <pre>for (i = 1; i <= 3; i++) {
+  <p>How many child process will create ?</p><pre>for ( i = 1; i&lt;=3; i++ )
+{
     fork();
     fork();
 }</pre>
@@ -524,15 +509,7 @@ Child processes = 64 - 1 = 63</pre>
 </details>
 
   <h3>Question 7</h3>
-  <p><strong>GATE CSE 2008.</strong> A process executes the following code:</p>
-  <pre>for (i = 0; i &lt; n; i++) fork();</pre>
-  <p>The total number of child processes created is:</p>
-  <ol type="A">
-    <li><code>n</code></li>
-    <li><code>2^n - 1</code></li>
-    <li><code>2^n</code></li>
-    <li><code>2^{n+1} - 1</code></li>
-  </ol>
+  <p>A process executes the following code</p><pre>for(i=0; i&lt;n; i++) fork();</pre><p>The total number of child processes created is</p><ol type="A"><li><i>n</i></li><li>2<sup>n</sup> − 1</li><li>2<sup>n</sup></li><li>2<sup>n+1</sup> − 1</li></ol>
   <details class="sol-box"><summary>Check answer</summary>
     <p>The loop executes <code>fork()</code> exactly <code>n</code> times, contiguously.</p>
     <pre>Total processes = 2^n
@@ -549,12 +526,17 @@ Child processes = 2^n - 1</pre>
   <h3>Intuition</h3>
   <p>Only half the processes enter the <code>if</code> because each <code>fork()</code> overwrites <code>pid</code>. At the third fork, 4 processes become 8: the 4 parents get a positive <code>pid</code> and skip the block, while the 4 new children get 0 and enter it. Picture 4 identical families, each growing to 3 members and then doubling to 6.</p>
 <h3>Question 8</h3>
-  <p>How many processes are created in total by the following program?</p>
-  <pre>int main(void) {
+  <p>No. of process created with these <code>fork()</code> statements?</p><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+
+int main(void)
+{
     pid_t pid = fork();
     pid = fork();
     pid = fork();
-    if (pid == 0) {
+    if (pid == 0)
+    {
         fork();
     }
     fork();
@@ -721,8 +703,8 @@ final fork();:
   <h3>Intuition</h3>
   <p><code>fork()</code> returns 0 in the child, so the child takes the <code>if</code> branch. It returns the child's PID in the parent, so the parent takes the <code>else</code> branch.</p><p>Think of <code>waitpid()</code> as a pause button for the parent: it freezes there until its child has finished. The child runs freely and waits for nobody.</p>
 <h3>Question 9</h3>
-  <p>List all possible output patterns printed by the following program.</p>
-  <pre>int main() {
+  <p>Write down all possible patterns printed by following code.</p><pre>int main()
+{
     if (fork() == 0) {
         printf("a");
     }
@@ -782,13 +764,14 @@ a c b c</pre>
   <h3>Intuition</h3>
   <p><code>if (child)</code> is true only in the parent, because only the parent holds a non-zero value. So the parent prints its letters and then has to stand and wait for the child before it may print its final <code>C</code>.</p>
 <h3>Question 10</h3>
-  <p>List all legal output strings of the following program.</p>
-  <pre>#include &lt;unistd.h&gt;
+  <p>Consider the following example program. List all legal outputs this program may produce when executed on a Unix system. The output consists of strings made up of multiple letters.</p><pre>#include &lt;unistd.h&gt;
 #include &lt;sys/wait.h&gt;
 
+// w(A) means write(1, "A", sizeof "A")
 #define w(s) write(1, #s, sizeof #s)
 
-int main() {
+int main()
+{
     w(A);
     int child = fork();
     w(B);
@@ -844,9 +827,7 @@ A B C B C</pre>
   <h3>Intuition</h3>
   <p>After <code>fork()</code>, every process has its own private copy of each variable. It is like photocopying a notebook: writing in one copy changes nothing in the others.</p>
 <h3>Question 11</h3>
-  <p>(a) How many times does the following program print <code>Hello</code>?<br>
-     (b) What is the largest value of <code>a</code> displayed by the program?</p>
-  <pre>int a = 0;
+  <p>(a) How many times does the following program print "Hello"?</p><pre>int a = 0;
 int rc = fork();
 a++;
 if (rc == 0) {
@@ -855,7 +836,7 @@ if (rc == 0) {
     a++;
 }
 printf("Hello\n");
-printf("%d\n", a);</pre>
+printf("%d\n", a);</pre><ol type="A"><li>2</li><li>3</li><li>4</li><li>6</li><li>None of the above</li></ol><p>(b) Considering the same program, what will be the largest value of a, displayed by the program?</p><ol type="A"><li>2</li><li>3</li><li>6</li><li>8</li><li>None of the above</li></ol>
   <details class="sol-box"><summary>Check answer</summary>
     <p>The parent skips the <code>if</code>, so its <code>a</code> stays 1. The first child forks inside the <code>if</code>, and both it and the grandchild increment <code>a</code> twice more, giving 3.</p>
     <pre>(a) Hello is printed 3 times
@@ -892,7 +873,6 @@ printf("%d\n", a);</pre>
 </svg>
 <figcaption><strong>Figure 10</strong> - Each process has its own copy of <code>a</code>.</figcaption>
 </figure>
-  <p>Options for (a): 2, 3, 4, 6, none of the above. Options for (b): 2, 3, 6, 8, none of the above.</p>
 </details>
 </section>
 
@@ -903,24 +883,14 @@ printf("%d\n", a);</pre>
   <h3>Intuition</h3>
   <p>When a process prints <code>0</code> and then forks, both resulting processes print <code>1</code> afterwards. Draw arrows from that <code>0</code> down to its two <code>1</code>s. A letter or number lower in such a tree can never appear before the one above it.</p>
 <h3>Question 12</h3>
-  <p>Which of the following are possible outputs of the program?</p>
-  <pre>int main() {
+  <p>Which of the following are possible outputs of the program?</p><pre>int main() {
     int i = 0;
-    while (i < 2) {
+    while (i &lt; 2) {
         fork();
         printf("%d ", i);
         i = i + 1;
     }
-    return 0;
-}</pre>
-  <p>Options:</p>
-  <ol type="A">
-    <li><code>0 1 0 1</code></li>
-    <li><code>0 0 1 1 1 1</code></li>
-    <li><code>0 1 0 1 1 1</code></li>
-    <li><code>0 1 1 0 1 1</code></li>
-    <li><code>0 1 1 1 0 1</code></li>
-  </ol>
+}</pre><ol type="A"><li><code>0 1 0 1</code></li><li><code>0 0 1 1 1 1</code></li><li><code>0 1 0 1 1 1</code></li><li><code>0 1 1 0 1 1</code></li><li><code>0 1 1 1 0 1</code></li></ol>
   <details class="sol-box"><summary>Check answer</summary>
     <p>Unroll the loop:</p>
     <pre>i = 0:  fork();  printf("0 ");  i = 1;

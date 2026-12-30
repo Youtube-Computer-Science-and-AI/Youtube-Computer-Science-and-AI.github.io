@@ -166,12 +166,18 @@
   <h3>Intuition</h3>
   <p>Think of a process as a <strong>restaurant kitchen</strong>, with one recipe book (code), one pantry (data and heap) and open delivery doors (files). A single-threaded process has one chef who chops, fries and plates in turn.</p><p>A multithreaded process has three chefs in the <em>same</em> kitchen. They share the book, the pantry and the doors, but each needs their own hands and notepad (registers and program counter) and their own cutting board (stack), so they do not mix up each other's steps.</p>
 <h3>Question 1</h3>
-  <p>Is the heap shared between the threads of a process?</p>
+  <p>Is heap shared between Threads?</p>
   <details class="sol-box"><summary>Check answer</summary>
 <p>Yes. All threads of a process share its heap.</p>
   </details>
 
   <p>A <strong>PCB</strong> holds process-wide information: PID, open files and the memory map. A <strong>TCB</strong> holds one thread's thread ID, PC, stack pointer, general purpose registers and state (ready, running, blocked).</p>
+
+  <h3>Question 2</h3>
+  <p>What are the things that thread will not share?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Register values (including the general purpose registers), stacks and the program counter.</p>
+  </details>
 </section>
 <section>
   <h2>2. Concurrency and Parallelism</h2>
@@ -251,8 +257,8 @@
   
   <h3>Intuition</h3>
   <p>All threads read the same code, but T1 may be on line 10 while T2 is on line 85, so each needs its own bookmark, the PC. All share the heap, but each needs its own stack so that local variables and return addresses do not collide.</p><p>Each <em>process</em> is given the illusion of owning the memory, so one process cannot accidentally touch another's variables. Threads of one process deliberately live in the same space so that sharing is easy.</p>
-<h3>Question 2</h3>
-  <p><strong>True or false:</strong> the OS gives each thread the illusion that it has its own address space.</p>
+<h3>Question 3</h3>
+  <p><strong>T/F:</strong> The OS provides the illusion to each thread that it has its own address space.</p>
   <details class="sol-box"><summary>Check answer</summary>
 <p><strong>False.</strong> Threads of one process share its address space. The illusion of a private address space is given to each process.</p>
   </details>
@@ -293,29 +299,47 @@
 <text x="270" y="190" text-anchor="middle" font-size="12" fill="#000">kernel</text>
 </svg>
 <figcaption><strong>Figure 4</strong> - The kernel cannot see user-level threads, but it sees every kernel-level thread.</figcaption>
-</figure><table class="tt"><tr><th></th><th>User-level threads</th><th>Kernel-level threads</th></tr><tr><td>Created by</td><td>Function (library) calls</td><td>System calls</td></tr><tr><td>Kernel knows about them</td><td>No</td><td>Yes</td></tr><tr><td>One thread makes a blocking system call</td><td>Whole process blocks</td><td>Other threads can run</td></tr><tr><td>Scheduled by</td><td>Thread library</td><td>OS kernel</td></tr><tr><td>Run in parallel on several CPUs</td><td>No</td><td>Yes</td></tr><tr><td>Speed</td><td>Faster</td><td>Slower</td></tr></table><h3>User-level threads: advantages</h3><ul><li>No kernel context switch when switching threads.</li><li>Fast to create.</li><li>The application can use its own scheduler.</li><li>They work on any OS, even one without thread support.</li></ul><h3>User-level threads: disadvantages</h3><ul><li>The kernel cannot use the available hardware for them, because it cannot see them.</li><li>A blocking call by one thread blocks the whole process.</li><li>A process with 100 such threads gets the same CPU share as a process with one.</li></ul><p>A user-level thread can still make system calls and so run kernel code.</p>
+</figure><table class="tt"><tr><th></th><th>User-level threads</th><th>Kernel-level threads</th></tr><tr><td>Created by</td><td>Function (library) calls</td><td>System calls</td></tr><tr><td>Kernel knows about them</td><td>No</td><td>Yes</td></tr><tr><td>One thread makes a blocking system call</td><td>Whole process blocks</td><td>Other threads can run</td></tr><tr><td>Scheduled by</td><td>Thread library</td><td>OS kernel</td></tr><tr><td>Run in parallel on several CPUs</td><td>No</td><td>Yes</td></tr><tr><td>Speed</td><td>Faster</td><td>Slower</td></tr></table><h3>User-level threads: advantages</h3><ul><li>No kernel context switch when switching threads.</li><li>Fast to create.</li><li>The application can use its own scheduler.</li><li>They work on any OS, even one without thread support.</li></ul><h3>User-level threads: disadvantages</h3><ul><li>The kernel cannot use the available hardware for them, because it cannot see them.</li><li>A blocking call by one thread blocks the whole process.</li><li>A process with 100 such threads gets the same CPU share as a process with one.</li></ul>
   
   <h3>Intuition</h3>
   <p><strong>User-level threads are secret roommates.</strong> You rent a one-room flat (one process) and share it among three people with your own chore chart (the thread library). Swapping chores needs no paperwork. But the landlord (the kernel) thinks one person lives there: if one of you blocks the door waiting for a parcel, everyone is stuck, and the landlord will never hand you extra parking spots (more cores).</p><p><strong>Kernel-level threads are registered tenants.</strong> If one is waiting for the disk, the kernel runs another, even on a second core. The price is paperwork: each creation and switch goes through the kernel.</p>
-<h3>Question 3</h3>
+<h3>Question 4</h3>
   <p>What is the biggest advantage of implementing threads in user space? What is the biggest disadvantage?</p>
   <details class="sol-box"><summary>Check answer</summary>
 <p>The advantage is efficiency: switching threads needs no trip to the kernel. The disadvantage is that if one thread blocks, the whole process blocks.</p>
   </details>
 
-  <h3>Question 4</h3>
-  <p><strong>True or false:</strong> if a user-level thread blocks for I/O, the kernel switches to another user-level thread that is not blocked.</p>
+  <h3>Question 5</h3>
+  <p><strong>T/F:</strong> If a user-level-thread is blocked for I/O operation, then kernel of OS will perform context switching to run another user-level-thread which is not blocked.</p>
   <details class="sol-box"><summary>Check answer</summary>
 <p><strong>False.</strong> The kernel sees only the process, so the whole process blocks.</p>
   </details>
 
-  <h3>Question 5</h3>
-  <p><strong>True or false:</strong> with kernel-level threads, threads of one process can run on several CPUs at the same time.</p>
+  <h3>Question 6</h3>
+  <p><strong>T/F:</strong> With kernel-level threads, multiple threads from the same process can be scheduled on multiple CPUs simultaneously.</p>
   <details class="sol-box"><summary>Check answer</summary>
 <p><strong>True.</strong> The kernel knows each thread and can schedule them on different CPUs.</p>
   </details>
 
   <p><strong>Types:</strong> user-level threads are made with function calls, kernel-level threads with system calls. Every thread has a TCB. pthreads and Win32 threads are operating system thread libraries; Java threads are implemented using one of them. (Strictly, pthreads is a standard interface; it can also be provided as a user-level library, <code>libpthread.a</code>.)</p><p>A user-level thread is just a PC, registers, a stack and a small TCB. Creating, switching and synchronizing are procedure calls, so these operations can be <strong>10–100x faster</strong> than with kernel threads.</p><p><strong>Kernel threads:</strong> the OS manages threads and address spaces, so I/O and computation can overlap inside one process, and a process with more threads gets more CPU time slices. They are cheaper than processes (less state to allocate) but orders of magnitude slower than a procedure call, because each operation is a system call with a context switch and argument checks.</p>
+
+  <h3>Question 7</h3>
+  <p>How to initiate the Threads?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>With a thread library. The three major ones are pthread, Win32 thread and Java thread.</p>
+  </details>
+
+  <h3>Question 8</h3>
+  <p>Can user level threads run kernel code?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Yes. A user-level thread can make system calls.</p>
+  </details>
+
+  <h3>Question 9</h3>
+  <p>What are major advantages and disadvantages of user level threads?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Advantages:</strong> no kernel context switch between threads; fast to create; easy scheduling with your own scheduler; they run on any OS.</p><p><strong>Disadvantages:</strong> the kernel cannot see them, so it cannot schedule them according to the available hardware; if one thread blocks, the whole process blocks.</p>
+  </details>
 </section>
 <section>
   <h2>5. Speed and Cost</h2>
@@ -339,17 +363,41 @@
 <path d="M425,126 L425,168" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
 </svg>
 <figcaption><strong>Figure 5</strong> - Software interrupts come from the running program. Hardware interrupts come from devices.</figcaption>
-</figure><p><strong>Note:</strong> <code>printf()</code> is a library function; the system call it uses is <code>write()</code>. Many books call divide-by-zero and page faults <em>exceptions</em>, detected by the CPU.</p><p>User-level threads are scheduled by the thread library, or by a scheduler the developer writes.</p>
-  <h3>How does P2 get the CPU?</h3><ul><li><strong>P1 is running and we want P2:</strong> the scheduler program (<code>scheduler.c</code>) must be run.</li><li><strong>Who schedules <code>scheduler.c</code>?</strong> The OS.</li><li><strong>How does the OS get to do that?</strong> Through interrupts. Before giving P1 the CPU, it sets a hardware timer, for example 10 ms.</li></ul><p><code>fork()</code> and <code>exec()</code> are examples of system calls. Divide by zero, segmentation fault and page fault are examples of traps.</p>
+</figure><p><strong>Note:</strong> <code>printf()</code> is a library function; the system call it uses is <code>write()</code>. Many books call divide-by-zero and page faults <em>exceptions</em>, detected by the CPU.</p>
+  <p>Before giving P1 the CPU, the OS sets a hardware timer, for example 10 ms.</p><p><code>fork()</code> and <code>exec()</code> are examples of system calls. Divide by zero, segmentation fault and page fault are examples of traps.</p>
 
   <h3>Intuition</h3>
   <p>While P1 is running on a core, the scheduler is not. So before handing over the CPU, the OS sets an alarm clock, the hardware timer. When it rings, the CPU jumps into the kernel, which runs the scheduler and can pick P2.</p><p>Hardware interrupts knock from outside (timer, mouse, keyboard). Software interrupts come from inside the running program, either on purpose (a system call) or by mistake (a trap).</p>
+
+  <h3>Question 10</h3>
+  <p>How can we schedule user level threads?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>A developer can write a scheduler for them, or use a thread library, which has a scheduler and thread manager.</p>
+  </details>
+
+  <h3>Question 11</h3>
+  <p>Currently P1 is running on CPU, we want to schedule P2 on CPU, how can we do it?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The scheduler program, <code>scheduler.c</code>, has to be run.</p>
+  </details>
+
+  <h3>Question 12</h3>
+  <p>Who is going to schedule <code>scheduler.c</code> itself?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The OS.</p>
+  </details>
+
+  <h3>Question 13</h3>
+  <p>How is OS getting to know how to schedule the <code>scheduler.c</code>?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Through interrupts.</p>
+  </details>
 </section>
 <section>
   <h2>7. Round-Robin Scheduling of Threads</h2>
 
-  <h3>Question 6</h3>
-  <p>A system uses preemptive round-robin scheduling. P1 has threads T11, T12, T13; P2 has T21, T22; P3 has T31. T11 is running when the quantum expires.</p><ol type="a"><li>Which threads might run next if the threads are user-level?</li><li>Which might run next if they are kernel-level?</li><li>How does the answer change with two processors?</li></ol type="a">
+  <h3>Question 14</h3>
+  <p>Suppose that three processes exist in a system, as described in the table below. Suppose that the system uses preemptive, round-robin scheduling, and that T11 is running when the quantum expires.</p><table class="tt"><tr><th>Process</th><th>Threads within the process</th></tr><tr><td>P1</td><td>T11, T12, T13</td></tr><tr><td>P2</td><td>T21, T22</td></tr><tr><td>P3</td><td>T31</td></tr></table><ol type="a"><li>If the threads are implemented entirely at the user level (with no support from the operating system), which threads might possibly execute at the beginning of the next quantum?</li><li>If threads are supported by the operating system (i.e., lightweight processes / kernel-level threads), which threads might possibly execute at the beginning of the next quantum?</li><li>How does your answer change if the system has two processors?</li></ol>
   <details class="sol-box"><summary>Check answer</summary>
 <p>(a) <strong>T21, T22 or T31</strong>, assuming P2 or P3 is ready. The kernel switches processes; the library inside that process picks the thread.</p><p>(b) <strong>Any of T11, T12, T13, T21, T22, T31.</strong> T11 itself would normally run again only if no other thread were ready.</p><p>(c) Two threads run at once. With user-level threads they must belong to different processes. With kernel-level threads they can be any two, including two from the same process.</p><figure class="fig">
 <svg viewBox="0 0 540 260" role="img" aria-label="Which threads can run after the quantum of T11 expires (one CPU)." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:540px;margin:0 auto">
@@ -377,12 +425,23 @@
 <section>
   <h2>8. True or False Practice</h2>
 
-  <h3>Question 7</h3>
-  <p>Mark each statement true or false.</p><ol><li>A blocking kernel-scheduled thread blocks all threads in the process.</li><li>Threads are cheaper to context switch than processes.</li><li>A blocking user-level thread blocks the process.</li><li>With kernel-level threads, all threads of a process must share one thread state (ready, blocked or running).</li><li>With only user-level threads, all threads of a process share one context, including the PC.</li><li>With only kernel-level threads, all threads of a process share one context, including the PC.</li><li>All threads of a process have the same Processor Status Word.</li><li>Thread creation takes more time than process creation.</li><li>A file opened by one thread is not available to the other threads of the process.</li><li>Each thread of a process has its own code (text) area.</li></ol>
+  <h3>Question 15</h3>
+  <p><strong>T/F:</strong> In multi-threaded processing with Kernel-Level threads, the various threads associated with a single process must share a common Thread State (e.g., Ready, Blocked, or Running).</p>
   <details class="sol-box"><summary>Check answer</summary>
-<table class="tt"><tr><th>No.</th><th>Answer</th></tr><tr><td>1</td><td>False</td></tr><tr><td>2</td><td>True</td></tr><tr><td>3</td><td>True</td></tr><tr><td>4</td><td>False</td></tr><tr><td>5</td><td>False</td></tr><tr><td>6</td><td>False</td></tr><tr><td>7</td><td>False</td></tr><tr><td>8</td><td>False</td></tr><tr><td>9</td><td>False</td></tr><tr><td>10</td><td>False</td></tr></table><p>Statement 8 is false because creating a thread is quicker than creating a process.</p>
+    <p><strong>False.</strong> Each thread has its own TCB and state: T1 can be blocked while T2 is running.</p>
   </details>
 
+  <h3>Question 16</h3>
+  <p>Mark each statement true or false.</p><ol type="a"><li>A blocking kernel-scheduled thread blocks all threads in the process</li><li>Threads are cheaper to context switch than processes</li><li>A blocking user-level thread blocks the process</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>(a) False &nbsp; (b) True &nbsp; (c) True</p>
+  </details>
+
+  <h3>Question 17</h3>
+  <p>Indicate which statements are True, and which are False, regarding a single process and its threads:</p><ol start="38"><li>In an operating system environment that operates with User Level threads only (no Kernel Level threads), the various threads associated with a single process all share a common context, including a common PC.</li><li>In an operating system environment that operates with Kernel Level threads only (no User Level threads), the various threads associated with a single process all share a common context, including a common PC.</li><li>The different threads associated with a single process all share a single processor context, i.e., the value of the Processor Status Word is the same for all such threads.</li><li>Thread creation takes more time than process creation.</li><li>Each thread associated with a single process has exclusive ownership of any files that it has opened; they are not available to other threads associated with the same process.</li><li>Each thread associated with a single process has a separate text (program code) area.</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>38 to 43 are all <strong>False</strong>. For 41, creating a thread takes less time than creating a process.</p>
+  </details>
 </section>
 <section>
   <h2>9. Multithreading Models</h2>
