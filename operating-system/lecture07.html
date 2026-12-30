@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OS - Lecture 7 Process States, Schedulers and Scheduling Algorithms</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; OS</a></p>
+<h1>OS Lecture 7: Process States, Schedulers, and CPU Scheduling</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  const VIDEO_LINK = "";
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+<p>This page covers the states a process passes through, the three schedulers, how CPU scheduling is judged, and the FCFS, SJF and Round Robin algorithms.</p>
+</section>
+<section>
+  <h2>1. Process States</h2>
+<p>A <strong>process state</strong> is the state a process is in; for example, "running".</p><ul><li><strong>New:</strong> the process is being created, using <code>fork</code> and <code>exec</code>.</li><li><strong>Ready:</strong> in RAM, not waiting for I/O and not on the CPU.</li><li><strong>Running:</strong> running on the CPU.</li><li><strong>Waiting:</strong> waiting for I/O.</li><li><strong>Exit (terminated):</strong> finished execution.</li></ul><figure class="fig">
+<svg viewBox="0 0 600 300" role="img" aria-label="The five states. Ready, running and waiting processes are in main memory." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:600px;margin:0 auto">
+<rect x="128" y="20" width="334" height="270" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="295" y="40" text-anchor="middle" font-size="12" fill="#000" font-weight="bold">in main memory (RAM)</text>
+<rect x="10" y="90" width="70" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="45.0" y="114.5" text-anchor="middle" font-size="13" fill="#000">New</text>
+<rect x="140" y="90" width="100" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="190.0" y="114.5" text-anchor="middle" font-size="13" fill="#000">Ready</text>
+<rect x="350" y="90" width="100" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="400.0" y="114.5" text-anchor="middle" font-size="13" fill="#000">Running</text>
+<rect x="245" y="220" width="100" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="295.0" y="244.5" text-anchor="middle" font-size="13" fill="#000">Waiting</text>
+<rect x="520" y="90" width="70" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="555.0" y="114.5" text-anchor="middle" font-size="13" fill="#000">Exit</text>
+<path d="M80,110 L138,110" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="104" y="101" text-anchor="middle" font-size="12" fill="#000">admit</text>
+<path d="M240,100 L348,100" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="295" y="90" text-anchor="middle" font-size="12" fill="#000">dispatch</text>
+<path d="M350,122 L242,122" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="295" y="140" text-anchor="middle" font-size="12" fill="#000">interrupt</text>
+<path d="M450,110 L518,110" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="491" y="101" text-anchor="middle" font-size="12" fill="#000">release</text>
+<path d="M420,130 L420,240 L347,240" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="412" y="190" text-anchor="end" font-size="12" fill="#000">I/O or event wait</text>
+<path d="M245,240 L165,240 L165,132" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="173" y="190" text-anchor="start" font-size="12" fill="#000">I/O or event done</text>
+</svg>
+<figcaption><strong>Figure 1</strong> - The five states. Ready, running and waiting processes are in main memory.</figcaption>
+</figure><p><strong>Not every transition is a system call.</strong> Creating a process, asking for I/O and exiting happen through system calls. Running → Ready (timer) and Waiting → Ready (I/O finished) are caused by hardware interrupts.</p><p><strong>Running → Ready happens only with a preemptive scheduling algorithm.</strong> Without preemption, a process keeps the CPU until it exits or waits for I/O.</p><p>In the ready, running and waiting states, the process is in main memory.</p><h3>Intuition</h3><p>Think of a doctor's clinic. A <strong>new</strong> patient is filling in forms. A <strong>ready</strong> patient sits in the waiting room. The <strong>running</strong> patient is with the doctor. A <strong>waiting</strong> patient has been sent for an X-ray, and afterwards goes back to the waiting room, never straight into the doctor's office. <strong>Exit</strong> is going home.</p>
+  <h3>Question 1</h3>
+  <p>Mark each thread state transition as legal or illegal:</p><ol type="i"><li>BLOCKED to RUNNING</li><li>RUNNING to BLOCKED</li><li>RUNNABLE to BLOCKED</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <ol type="i"><li><strong>Illegal.</strong> It must become runnable (ready) first and be picked by the scheduler.</li><li><strong>Legal.</strong> For example, it asks for I/O or waits on a lock.</li><li><strong>Illegal.</strong> A thread that is not executing cannot ask for anything that blocks it.</li></ol>
+  </details>
+
+</section>
+<section>
+  <h2>2. Suspend States and the Seven-State Diagram</h2>
+<p>RAM is limited. A <strong>suspended</strong> process has been moved to the hard disk. <strong>Suspend ready</strong> means ready to run but on disk. <strong>Suspend wait</strong> means waiting and on disk; when its I/O finishes there, it moves to suspend ready.</p><figure class="fig">
+<svg viewBox="0 0 680 360" role="img" aria-label="The seven states. Two of them are on the hard disk." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:680px;margin:0 auto">
+<rect x="10" y="20" width="660" height="200" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="20" y="38" text-anchor="start" font-size="12" fill="#000" font-weight="bold">Main memory (RAM)</text>
+<rect x="10" y="250" width="660" height="100" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="20" y="342" text-anchor="start" font-size="12" fill="#000" font-weight="bold">Hard disk (swap space)</text>
+<rect x="30" y="70" width="80" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="70.0" y="94.5" text-anchor="middle" font-size="13" fill="#000">New</text>
+<rect x="190" y="70" width="110" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="245.0" y="94.5" text-anchor="middle" font-size="13" fill="#000">Ready</text>
+<rect x="420" y="70" width="110" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="475.0" y="94.5" text-anchor="middle" font-size="13" fill="#000">Running</text>
+<rect x="575" y="70" width="85" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="617.5" y="94.5" text-anchor="middle" font-size="13" fill="#000">Exit</text>
+<rect x="320" y="160" width="110" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="375.0" y="184.5" text-anchor="middle" font-size="13" fill="#000">Waiting</text>
+<rect x="170" y="275" width="150" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="245.0" y="299.5" text-anchor="middle" font-size="13" fill="#000">Suspend ready</text>
+<rect x="420" y="275" width="150" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="495.0" y="299.5" text-anchor="middle" font-size="13" fill="#000">Suspend wait</text>
+<path d="M110,90 L188,90" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="149" y="82" text-anchor="middle" font-size="12" fill="#000">admit</text>
+<path d="M300,80 L418,80" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="360" y="71" text-anchor="middle" font-size="12" fill="#000">dispatch</text>
+<path d="M420,100 L302,100" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="360" y="116" text-anchor="middle" font-size="12" fill="#000">time-out</text>
+<path d="M530,90 L573,90" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="552" y="62" text-anchor="middle" font-size="12" fill="#000">exit</text>
+<path d="M500,110 L500,180 L432,180" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="508" y="150" text-anchor="start" font-size="12" fill="#000">I/O request</text>
+<path d="M320,180 L280,180 L280,112" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="288" y="150" text-anchor="start" font-size="12" fill="#000">I/O done</text>
+<path d="M205,110 L205,273" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="198" y="240" text-anchor="end" font-size="12" fill="#000">suspend</text>
+<path d="M250,273 L250,112" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="258" y="240" text-anchor="start" font-size="12" fill="#000">resume</text>
+<path d="M400,200 L400,240 L460,240 L460,273" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="392" y="240" text-anchor="end" font-size="12" fill="#000">suspend</text>
+<path d="M520,273 L520,230 L415,230 L415,202" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="528" y="240" text-anchor="start" font-size="12" fill="#000">resume</text>
+<path d="M420,295 L322,295" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="371" y="330" text-anchor="middle" font-size="12" fill="#000">I/O done on disk</text>
+<path d="M70,110 L70,295 L168,295" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="76" y="238" text-anchor="start" font-size="12" fill="#000">RAM full</text>
+</svg>
+<figcaption><strong>Figure 2</strong> - The seven states. Two of them are on the hard disk.</figcaption>
+</figure><h3>Intuition</h3><p>Picture a two-floor building: RAM upstairs, the disk in the basement. If 50 processes are waiting on slow I/O and fill the memory, the OS sends some downstairs. One whose I/O finishes in the basement cannot run from there; it can only say "I am ready, bring me back up".</p>
+  <h3>Question 2</h3>
+  <p>What is suspend state?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>The process is present on the hard disk instead of main memory.</p>
+  </details>
+
+</section>
+<section>
+  <h2>3. Types of Schedulers</h2>
+<h3>a) Long-Term Scheduler (LTS)</h3><ul><li>Loads a program into main memory, that is, into the ready queue (New → Ready).</li><li>Controls the <strong>degree of multiprogramming</strong>: the number of processes in main memory.</li></ul><h3>b) Medium-Term Scheduler (MTS)</h3><ul><li>Moves a ready or waiting process to disk and back (swapping).</li><li>Swapping out reduces the degree of multiprogramming.</li></ul><h3>c) Short-Term Scheduler (STS)</h3><ul><li>Also called the CPU scheduler.</li><li>Selects a process from the ready queue and assigns it the CPU (Ready → Running).</li></ul><figure class="fig">
+<svg viewBox="0 0 590 385" role="img" aria-label="Queueing diagram: the long-term, short-term and medium-term schedulers." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:590px;margin:0 auto">
+<rect x="175" y="10" width="130" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="240.0" y="34.5" text-anchor="middle" font-size="13" fill="#000">Hard disk</text>
+<rect x="175" y="100" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="240.0" y="126.5" text-anchor="middle" font-size="13" fill="#000">Ready queue</text>
+<rect x="10" y="100" width="90" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="55.0" y="126.5" text-anchor="middle" font-size="13" fill="#000">Job pool</text>
+<rect x="390" y="100" width="80" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="430.0" y="126.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="520" y="100" width="60" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="550.0" y="126.5" text-anchor="middle" font-size="13" fill="#000">End</text>
+<path d="M100,122 L173,122" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="137" y="113" text-anchor="middle" font-size="12" fill="#000" font-weight="bold">LTS</text>
+<path d="M305,122 L388,122" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="347" y="113" text-anchor="middle" font-size="12" fill="#000" font-weight="bold">STS</text>
+<path d="M470,122 L518,122" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M215,100 L215,52" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="207" y="80" text-anchor="end" font-size="12" fill="#000">swap out</text>
+<path d="M265,50 L265,98" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="273" y="80" text-anchor="start" font-size="12" fill="#000">swap in</text>
+<text x="345" y="35" text-anchor="start" font-size="12" fill="#000" font-weight="bold">MTS</text>
+<rect x="400" y="190" width="140" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="470.0" y="214.5" text-anchor="middle" font-size="13" fill="#000">I/O request</text>
+<rect x="190" y="190" width="120" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="250.0" y="214.5" text-anchor="middle" font-size="13" fill="#000">I/O queue</text>
+<rect x="400" y="260" width="140" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="470.0" y="284.5" text-anchor="middle" font-size="13" fill="#000">Fork a child</text>
+<rect x="190" y="260" width="120" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="250.0" y="284.5" text-anchor="middle" font-size="13" fill="#000">Child runs</text>
+<rect x="400" y="330" width="140" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="470.0" y="354.5" text-anchor="middle" font-size="13" fill="#000">Interrupt</text>
+<line x1="455" y1="144" x2="455" y2="165" stroke="#000" stroke-width="2"/>
+<line x1="455" y1="165" x2="560" y2="165" stroke="#000" stroke-width="2"/>
+<line x1="560" y1="165" x2="560" y2="350" stroke="#000" stroke-width="2"/>
+<path d="M560,210 L542,210" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M560,280 L542,280" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M560,350 L542,350" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M400,210 L312,210" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M400,280 L312,280" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<line x1="190" y1="210" x2="140" y2="210" stroke="#000" stroke-width="2"/>
+<line x1="190" y1="280" x2="140" y2="280" stroke="#000" stroke-width="2"/>
+<line x1="400" y1="350" x2="140" y2="350" stroke="#000" stroke-width="2"/>
+<line x1="140" y1="350" x2="140" y2="165" stroke="#000" stroke-width="2"/>
+<line x1="140" y1="165" x2="240" y2="165" stroke="#000" stroke-width="2"/>
+<path d="M240,165 L240,146" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+</svg>
+<figcaption><strong>Figure 3</strong> - Queueing diagram: the long-term, short-term and medium-term schedulers.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Scheduler</th><th>Other name</th><th>Transition</th><th>Multiprogramming</th><th>How often</th></tr><tr><td>Long-term</td><td>Job scheduler</td><td>New → Ready</td><td>Controls it</td><td>Seldom (seconds or minutes)</td></tr><tr><td>Medium-term</td><td>Swapper</td><td>Ready or Waiting ↔ Suspended</td><td>Reduces on swap-out</td><td>Sometimes</td></tr><tr><td>Short-term</td><td>CPU scheduler</td><td>Ready → Running</td><td>No change</td><td>Very often (milliseconds)</td></tr></table></div><h3>Intuition</h3><p>The long-term scheduler is the bouncer at the door of a club: it decides how many guests get in, and tries to mix CPU-bound and I/O-bound ones.</p>
+</section>
+<section>
+  <h2>4. Scheduling Criteria and Terms</h2>
+<div style="overflow-x:auto"><table class="tt"><tr><th>Criterion</th><th>Meaning</th><th>Goal</th></tr><tr><td>CPU utilization</td><td>Keep the CPU as busy as possible</td><td>Maximize</td></tr><tr><td>Throughput</td><td>Processes completed per unit time</td><td>Maximize</td></tr><tr><td>Turnaround time</td><td>Time taken to execute a process</td><td>Minimize</td></tr><tr><td>Waiting time</td><td>Time spent waiting in the ready queue</td><td>Minimize</td></tr><tr><td>Response time</td><td>Time from a request until the first response (not the full output), for time-sharing systems</td><td>Minimize</td></tr></table></div><ul><li><strong>Arrival time (AT):</strong> when the process arrives in the ready queue.</li><li><strong>Completion time (CT):</strong> when it finishes execution.</li><li><strong>Burst time (BT):</strong> CPU time it needs.</li><li><strong>TAT = CT − AT</strong></li><li><strong>WT = TAT − BT</strong></li><li><strong>Schedule length = maximum CT − minimum AT</strong></li><li><strong>Throughput = number of processes / schedule length</strong></li></ul><figure class="fig">
+<svg viewBox="0 0 560 205" role="img" aria-label="Arrival, response, waiting and turnaround time on one timeline." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<line x1="30" y1="60" x2="530" y2="60" stroke="#000" stroke-width="2"/>
+<line x1="30" y1="50" x2="30" y2="70" stroke="#000" stroke-width="2"/>
+<line x1="230" y1="50" x2="230" y2="70" stroke="#000" stroke-width="2"/>
+<line x1="530" y1="50" x2="530" y2="70" stroke="#000" stroke-width="2"/>
+<text x="30" y="30" text-anchor="start" font-size="12" fill="#000">arrival (AT)</text>
+<text x="230" y="30" text-anchor="middle" font-size="12" fill="#000">first CPU time</text>
+<text x="530" y="30" text-anchor="end" font-size="12" fill="#000">completion (CT)</text>
+<path d="M32,100 L228,100" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="130" y="92" text-anchor="middle" font-size="12" fill="#000">response time</text>
+<path d="M32,150 L528,150" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="280" y="142" text-anchor="middle" font-size="12" fill="#000">turnaround time = CT − AT = waiting time + burst time</text>
+<text x="280" y="190" text-anchor="middle" font-size="12" fill="#000">waiting time = all the time spent in the ready queue (before and between runs)</text>
+</svg>
+<figcaption><strong>Figure 4</strong> - Arrival, response, waiting and turnaround time on one timeline.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 335" role="img" aria-label="Types of CPU scheduling algorithms." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="190" y="10" width="180" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="280.0" y="33.5" text-anchor="middle" font-size="13" fill="#000">CPU scheduling</text>
+<rect x="40" y="80" width="160" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="103.5" text-anchor="middle" font-size="13" fill="#000">Preemptive</text>
+<rect x="360" y="80" width="160" height="38" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="440.0" y="103.5" text-anchor="middle" font-size="13" fill="#000">Non-preemptive</text>
+<path d="M280,48 L280,64 L120,64 L120,78" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M280,48 L280,64 L440,64 L440,78" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="20" y="140" width="200" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="162.5" text-anchor="middle" font-size="13" fill="#000">Priority</text>
+<rect x="340" y="140" width="200" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="440.0" y="162.5" text-anchor="middle" font-size="13" fill="#000">First Come First Serve</text>
+<rect x="20" y="188" width="200" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="210.5" text-anchor="middle" font-size="13" fill="#000">Shortest Remaining Job First</text>
+<rect x="340" y="188" width="200" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="440.0" y="210.5" text-anchor="middle" font-size="13" fill="#000">Shortest Job First</text>
+<rect x="20" y="236" width="200" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="258.5" text-anchor="middle" font-size="13" fill="#000">Longest Remaining Job First</text>
+<rect x="340" y="236" width="200" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="440.0" y="258.5" text-anchor="middle" font-size="13" fill="#000">Longest Job First</text>
+<rect x="20" y="284" width="200" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="306.5" text-anchor="middle" font-size="13" fill="#000">Round Robin</text>
+<rect x="340" y="284" width="200" height="36" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="440.0" y="306.5" text-anchor="middle" font-size="13" fill="#000">Highest Response Ratio Next</text>
+<path d="M120,118 L120,138" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M440,118 L440,138" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+</svg>
+<figcaption><strong>Figure 5</strong> - Types of CPU scheduling algorithms.</figcaption>
+</figure><h3>Intuition</h3><p>At a food counter, response time is how long before the cashier greets you. Waiting time is the time you stand in line. Turnaround time runs from walking in to getting your food.</p>
+</section>
+<section>
+  <h2>5. First Come First Serve (FCFS)</h2>
+<p><strong>FCFS</strong> is the simplest algorithm: whichever process comes first is scheduled first. It is non-preemptive, and its results depend on the order of arrival.</p>
+  <h3>Question 3</h3>
+  <p>Processes P1, P2 and P3 arrive at time 0 in that order. Using First Come First Serve, draw the Gantt chart and find the average waiting time and average turnaround time.</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Burst time</th></tr><tr><td>P1</td><td>24</td></tr><tr><td>P2</td><td>3</td></tr><tr><td>P3</td><td>3</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>BT</th><th>AT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P1</td><td>24</td><td>0</td><td>24</td><td>24</td><td>0</td></tr><tr><td>P2</td><td>3</td><td>0</td><td>27</td><td>27</td><td>24</td></tr><tr><td>P3</td><td>3</td><td>0</td><td>30</td><td>30</td><td>27</td></tr></table></div><p>Average waiting time = (0 + 24 + 27)/3 = <strong>17</strong>. Average turnaround time = (24 + 27 + 30)/3 = <strong>27</strong>.</p><figure class="fig">
+<svg viewBox="0 0 560 180" role="img" aria-label="FCFS depends on the order of arrival." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<text x="20" y="18" text-anchor="start" font-size="13" fill="#000" font-weight="bold">Order P1, P2, P3: average waiting time 17</text>
+<rect x="20.0" y="28" width="416.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="228.0" y="51.5" text-anchor="middle" font-size="13" fill="#000">P1 (24)</text>
+<rect x="436.0" y="28" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="462.0" y="51.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="488.0" y="28" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="514.0" y="51.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20.0" y="83" text-anchor="middle" font-size="12" fill="#000">0</text>
+<text x="436.0" y="83" text-anchor="middle" font-size="12" fill="#000">24</text>
+<text x="488.0" y="83" text-anchor="middle" font-size="12" fill="#000">27</text>
+<text x="540.0" y="83" text-anchor="middle" font-size="12" fill="#000">30</text>
+<text x="20" y="108" text-anchor="start" font-size="13" fill="#000" font-weight="bold">Order P2, P3, P1: average waiting time 3</text>
+<rect x="20.0" y="118" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="46.0" y="141.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="72.0" y="118" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="98.0" y="141.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="124.0" y="118" width="416.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="332.0" y="141.5" text-anchor="middle" font-size="13" fill="#000">P1 (24)</text>
+<text x="20.0" y="173" text-anchor="middle" font-size="12" fill="#000">0</text>
+<text x="72.0" y="173" text-anchor="middle" font-size="12" fill="#000">3</text>
+<text x="124.0" y="173" text-anchor="middle" font-size="12" fill="#000">6</text>
+<text x="540.0" y="173" text-anchor="middle" font-size="12" fill="#000">30</text>
+</svg>
+<figcaption><strong>Figure 6</strong> - FCFS depends on the order of arrival.</figcaption>
+</figure>
+  </details>
+<h3>Convoy effect</h3><p>Because of one process with a high burst time, all the other processes have to wait. FCFS can cause starvation if a process's burst time is infinite. To overcome the convoy effect, schedule short processes first: this is Shortest Job First.</p><figure class="fig">
+<svg viewBox="0 0 560 110" role="img" aria-label="Convoy effect: short jobs are stuck behind one long job." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20" y="30" width="300" height="44" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="170.0" y="56.5" text-anchor="middle" font-size="13" fill="#000">long job (on the CPU)</text>
+<rect x="340" y="30" width="62" height="44" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="371.0" y="56.5" text-anchor="middle" font-size="13" fill="#000">short</text>
+<rect x="412" y="30" width="62" height="44" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="443.0" y="56.5" text-anchor="middle" font-size="13" fill="#000">short</text>
+<rect x="484" y="30" width="62" height="44" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="515.0" y="56.5" text-anchor="middle" font-size="13" fill="#000">short</text>
+<text x="443" y="95" text-anchor="middle" font-size="12" fill="#000">short jobs waiting</text>
+<path d="M532,18 L340,18" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="330" y="14" text-anchor="end" font-size="12" fill="#000">queue</text>
+</svg>
+<figcaption><strong>Figure 7</strong> - Convoy effect: short jobs are stuck behind one long job.</figcaption>
+</figure>
+</section>
+<section>
+  <h2>6. Shortest Job First (SJF)</h2>
+<p><strong>SJF</strong> is non-preemptive. It runs the available process with the smallest burst time. If two have the same burst time, the one that came first goes first.</p>
+  <h3>Question 4</h3>
+  <p>All processes arrive at time 0. Using Shortest Job First, find the average waiting time and average turnaround time.</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Burst time</th></tr><tr><td>P1</td><td>6</td></tr><tr><td>P2</td><td>8</td></tr><tr><td>P3</td><td>7</td></tr><tr><td>P4</td><td>3</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <figure class="fig">
+<svg viewBox="0 0 560 90" role="img" aria-label="SJF order: P4, P1, P3, P2." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="65.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="52.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="85.0" y="15" width="130.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="150.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="215.0" y="15" width="151.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="290.85" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="366.7" y="15" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="453.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="12" fill="#000">0</text>
+<text x="85.0" y="70" text-anchor="middle" font-size="12" fill="#000">3</text>
+<text x="215.0" y="70" text-anchor="middle" font-size="12" fill="#000">9</text>
+<text x="366.7" y="70" text-anchor="middle" font-size="12" fill="#000">16</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="12" fill="#000">24</text>
+</svg>
+<figcaption><strong>Figure 8</strong> - SJF order: P4, P1, P3, P2.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>BT</th><th>AT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P1</td><td>6</td><td>0</td><td>9</td><td>9</td><td>3</td></tr><tr><td>P2</td><td>8</td><td>0</td><td>24</td><td>24</td><td>16</td></tr><tr><td>P3</td><td>7</td><td>0</td><td>16</td><td>16</td><td>9</td></tr><tr><td>P4</td><td>3</td><td>0</td><td>3</td><td>3</td><td>0</td></tr></table></div><p>Average waiting time = 28/4 = <strong>7</strong>. Average turnaround time = 52/4 = <strong>13</strong>.</p>
+  </details>
+
+  <h3>Question 5</h3>
+  <p>Run FCFS on the same four processes and compare it with SJF.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <figure class="fig">
+<svg viewBox="0 0 560 90" role="img" aria-label="FCFS order: P1, P2, P3, P4." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="130.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="85.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="150.0" y="15" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="236.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="323.3" y="15" width="151.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="399.15" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="475.0" y="15" width="65.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="507.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="12" fill="#000">0</text>
+<text x="150.0" y="70" text-anchor="middle" font-size="12" fill="#000">6</text>
+<text x="323.3" y="70" text-anchor="middle" font-size="12" fill="#000">14</text>
+<text x="475.0" y="70" text-anchor="middle" font-size="12" fill="#000">21</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="12" fill="#000">24</text>
+</svg>
+<figcaption><strong>Figure 9</strong> - FCFS order: P1, P2, P3, P4.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Metric</th><th>FCFS</th><th>SJF</th></tr><tr><td>Average waiting time</td><td>10.25</td><td>7</td></tr><tr><td>Average turnaround time</td><td>16.25</td><td>13</td></tr></table></div><p>When all processes arrive together, SJF gives the shortest average waiting time.</p>
+  </details>
+<h3>Intuition</h3><p>It is like an express checkout lane. Let the people with one bottle of milk go first: the full trolley waits only 6 minutes more, instead of three short jobs waiting 24 minutes or more.</p><p>With four jobs, total waiting time = 3 × (first BT) + 2 × (second BT) + 1 × (third BT) + 0 × (last BT). Putting the smallest burst where it is counted three times makes the total smallest.</p>
+</section>
+<section>
+  <h2>7. Predicting Burst Time</h2>
+
+  <h3>Question 6</h3>
+  <p>How to predict the burst time of processes?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Start with a simple average of the past bursts:</p><pre>S6 = (t1 + t2 + t3 + t4 + t5) / 5
+S7 = (t1 + ... + t5 + t6) / 6 = (5/6) S6 + (1/6) t6
+in general: S(n) = ((n-2)/(n-1)) S(n-1) + (1/(n-1)) t(n-1)</pre><p>As n grows, the newest burst gets very little weight, so the guess adapts slowly. <strong>Exponential averaging</strong> fixes the weight:</p><pre>S(n) = α S(n-1) + (1 - α) t(n-1),   0 ≤ α ≤ 1</pre><p>Expanding it shows that older bursts fade away:</p><pre>S(n) = α³ S(n-3) + α²(1-α) t(n-3) + α(1-α) t(n-2) + (1-α) t(n-1)</pre><figure class="fig">
+<svg viewBox="0 0 560 175" role="img" aria-label="With α = 0.5, each older burst counts half as much." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<text x="100" y="34" text-anchor="end" font-size="13" fill="#000">t(n−1)</text>
+<rect x="110" y="15" width="300" height="28" rx="0" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="420" y="34" text-anchor="start" font-size="13" fill="#000">50%  =  1 − α</text>
+<text x="100" y="74" text-anchor="end" font-size="13" fill="#000">t(n−2)</text>
+<rect x="110" y="55" width="150" height="28" rx="0" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="270" y="74" text-anchor="start" font-size="13" fill="#000">25%  =  α(1 − α)</text>
+<text x="100" y="114" text-anchor="end" font-size="13" fill="#000">t(n−3)</text>
+<rect x="110" y="95" width="75.0" height="28" rx="0" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="195.0" y="114" text-anchor="start" font-size="13" fill="#000">12.5%  =  α²(1 − α)</text>
+<text x="100" y="154" text-anchor="end" font-size="13" fill="#000">t(n−4)</text>
+<rect x="110" y="135" width="37.5" height="28" rx="0" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="157.5" y="154" text-anchor="start" font-size="13" fill="#000">6.25%  =  α³(1 − α)</text>
+</svg>
+<figcaption><strong>Figure 10</strong> - With α = 0.5, each older burst counts half as much.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 250" role="img" aria-label="Actual and predicted burst times for α = 0.5, first guess 10, bursts 6, 4, 6, 4, 13, 13, 13." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<line x1="50" y1="200" x2="540" y2="200" stroke="#000" stroke-width="2"/>
+<line x1="50" y1="30" x2="50" y2="200" stroke="#000" stroke-width="2"/>
+<text x="40" y="204" text-anchor="end" font-size="11" fill="#000">0</text>
+<text x="40" y="144" text-anchor="end" font-size="11" fill="#000">5</text>
+<text x="40" y="84" text-anchor="end" font-size="11" fill="#000">10</text>
+<text x="295" y="238" text-anchor="middle" font-size="12" fill="#000">CPU burst number (n)</text>
+<text x="20" y="22" text-anchor="start" font-size="12" fill="#000">burst time</text>
+<line x1="60" y1="128" x2="122" y2="128" stroke="#000" stroke-width="2"/>
+<line x1="122" y1="128" x2="122" y2="152" stroke="#000" stroke-width="2"/>
+<line x1="122" y1="152" x2="184" y2="152" stroke="#000" stroke-width="2"/>
+<line x1="184" y1="152" x2="184" y2="128" stroke="#000" stroke-width="2"/>
+<line x1="184" y1="128" x2="246" y2="128" stroke="#000" stroke-width="2"/>
+<line x1="246" y1="128" x2="246" y2="152" stroke="#000" stroke-width="2"/>
+<line x1="246" y1="152" x2="308" y2="152" stroke="#000" stroke-width="2"/>
+<line x1="308" y1="152" x2="308" y2="44" stroke="#000" stroke-width="2"/>
+<line x1="308" y1="44" x2="370" y2="44" stroke="#000" stroke-width="2"/>
+<line x1="370" y1="44" x2="370" y2="44" stroke="#000" stroke-width="2"/>
+<line x1="370" y1="44" x2="432" y2="44" stroke="#000" stroke-width="2"/>
+<line x1="432" y1="44" x2="432" y2="44" stroke="#000" stroke-width="2"/>
+<line x1="432" y1="44" x2="494" y2="44" stroke="#000" stroke-width="2"/>
+<polyline points="60,80 122,104.0 184,128.0 246,128.0 308,140.0 370,92.0 432,68.0" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="60" cy="80" r="4" fill="#000"/>
+<text x="60" y="218" text-anchor="middle" font-size="11" fill="#000">1</text>
+<circle cx="122" cy="104.0" r="4" fill="#000"/>
+<text x="122" y="218" text-anchor="middle" font-size="11" fill="#000">2</text>
+<circle cx="184" cy="128.0" r="4" fill="#000"/>
+<text x="184" y="218" text-anchor="middle" font-size="11" fill="#000">3</text>
+<circle cx="246" cy="128.0" r="4" fill="#000"/>
+<text x="246" y="218" text-anchor="middle" font-size="11" fill="#000">4</text>
+<circle cx="308" cy="140.0" r="4" fill="#000"/>
+<text x="308" y="218" text-anchor="middle" font-size="11" fill="#000">5</text>
+<circle cx="370" cy="92.0" r="4" fill="#000"/>
+<text x="370" y="218" text-anchor="middle" font-size="11" fill="#000">6</text>
+<circle cx="432" cy="68.0" r="4" fill="#000"/>
+<text x="432" y="218" text-anchor="middle" font-size="11" fill="#000">7</text>
+<line x1="330" y1="30" x2="360" y2="30" stroke="#000" stroke-width="2"/>
+<text x="368" y="34" text-anchor="start" font-size="12" fill="#000">actual</text>
+<line x1="430" y1="30" x2="460" y2="30" stroke="#000" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="468" y="34" text-anchor="start" font-size="12" fill="#000">predicted</text>
+</svg>
+<figcaption><strong>Figure 11</strong> - Actual and predicted burst times for α = 0.5, first guess 10, bursts 6, 4, 6, 4, 13, 13, 13.</figcaption>
+</figure>
+  </details>
+<p>α is a parameter you choose. Here it is the weight of the old prediction; some books, such as Galvin, attach α to the actual burst instead, which is the same formula with α replaced by 1 − α.</p><ul><li>α = 1: S(n) = S(n−1). Recent behaviour is ignored.</li><li>α = 0: S(n) = t(n−1). History is forgotten.</li><li>α = 0.5: history and the latest burst count equally.</li></ul>
+  <h3>Question 7</h3>
+  <p>Jobs with actual run times 8, 7, 4 and 16 are scheduled using SJF. With S1 = 10 and α = 0.5, find the prediction S4.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>SJF runs them in the order 4, 7, 8, 16.</p><pre>S2 = 0.5(10) + 0.5(4) = 7
+S3 = 0.5(7)  + 0.5(7) = 7
+S4 = 0.5(7)  + 0.5(8) = 7.5</pre><p><strong>S4 = 7.5</strong></p><figure class="fig">
+<svg viewBox="0 0 560 105" role="img" aria-label="Sort by SJF first, then apply the formula. S(n) is the guess made before burst n runs." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<text x="20" y="18" text-anchor="start" font-size="13" fill="#000">Jobs as given: A(8), B(7), C(4), D(16)</text>
+<rect x="20" y="40" width="115" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="77.5" y="60.5" text-anchor="middle" font-size="13" fill="#000">C: t1 = 4</text><text x="77.5" y="78.5" text-anchor="middle" font-size="13" fill="#000">S1 = 10</text>
+<path d="M135,65 L153,65" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="155" y="40" width="115" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="212.5" y="60.5" text-anchor="middle" font-size="13" fill="#000">B: t2 = 7</text><text x="212.5" y="78.5" text-anchor="middle" font-size="13" fill="#000">S2 = 7</text>
+<path d="M270,65 L288,65" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="290" y="40" width="115" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="347.5" y="60.5" text-anchor="middle" font-size="13" fill="#000">A: t3 = 8</text><text x="347.5" y="78.5" text-anchor="middle" font-size="13" fill="#000">S3 = 7</text>
+<path d="M405,65 L423,65" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="425" y="40" width="115" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="482.5" y="60.5" text-anchor="middle" font-size="13" fill="#000">D: t4 = 16</text><text x="482.5" y="78.5" text-anchor="middle" font-size="13" fill="#000">S4 = 7.5</text>
+</svg>
+<figcaption><strong>Figure 12</strong> - Sort by SJF first, then apply the formula. S(n) is the guess made before burst n runs.</figcaption>
+</figure>
+  </details>
+<h3>Intuition</h3><p>Instead of remembering every burst, blend your last guess with what actually just happened.</p>
+</section>
+<section>
+  <h2>8. Round Robin</h2>
+<p><strong>Round Robin</strong> is preemptive, made for time-sharing. Each process runs for at most one <strong>time quantum</strong> (q). Then a hardware timer interrupts and there is a context switch to the next process in the queue. Every preemption means a context switch. The timer is hardware; the OS sets the quantum.</p><p>For example, with a 10 ms quantum:</p><figure class="fig">
+<svg viewBox="0 0 560 100" role="img" aria-label="Round Robin with a 10 ms quantum. A timer interrupt ends each full slice." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="25" width="123.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="81.9" y="48.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="143.8" y="25" width="123.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="205.70000000000002" y="48.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="267.6" y="25" width="123.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="329.5" y="48.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="391.4" y="25" width="123.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="453.29999999999995" y="48.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="515.2" y="25" width="24.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="527.6" y="48.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20.0" y="80" text-anchor="middle" font-size="12" fill="#000">0</text>
+<text x="143.8" y="80" text-anchor="middle" font-size="12" fill="#000">10</text>
+<text x="267.6" y="80" text-anchor="middle" font-size="12" fill="#000">20</text>
+<text x="391.4" y="80" text-anchor="middle" font-size="12" fill="#000">30</text>
+<text x="515.2" y="80" text-anchor="middle" font-size="12" fill="#000">40</text>
+<text x="540.0" y="80" text-anchor="middle" font-size="12" fill="#000">42</text>
+<path d="M143.8095238095238,4 L143.8095238095238,23" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="151.8095238095238" y="14" text-anchor="start" font-size="12" fill="#000">interrupt</text>
+</svg>
+<figcaption><strong>Figure 13</strong> - Round Robin with a 10 ms quantum. A timer interrupt ends each full slice.</figcaption>
+</figure>
+  <h3>Question 8</h3>
+  <p>Example of RR with Time Quantum = 4. All processes arrive at time 0. Find the average turnaround time and average waiting time.</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Burst time</th></tr><tr><td>P1</td><td>24</td></tr><tr><td>P2</td><td>3</td></tr><tr><td>P3</td><td>3</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <figure class="fig">
+<svg viewBox="0 0 560 90" role="img" aria-label="Round Robin with quantum 4." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="54.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="89.3" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="115.3" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="141.3" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="167.3" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="193.3" y="15" width="346.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="366.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="12" fill="#000">0</text>
+<text x="89.3" y="70" text-anchor="middle" font-size="12" fill="#000">4</text>
+<text x="141.3" y="70" text-anchor="middle" font-size="12" fill="#000">7</text>
+<text x="193.3" y="70" text-anchor="middle" font-size="12" fill="#000">10</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="12" fill="#000">30</text>
+</svg>
+<figcaption><strong>Figure 14</strong> - Round Robin with quantum 4.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>BT</th><th>AT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P1</td><td>24</td><td>0</td><td>30</td><td>30</td><td>6</td></tr><tr><td>P2</td><td>3</td><td>0</td><td>7</td><td>7</td><td>4</td></tr><tr><td>P3</td><td>3</td><td>0</td><td>10</td><td>10</td><td>7</td></tr></table></div><p>Average turnaround time = <strong>47/3</strong>. Average waiting time = <strong>17/3</strong>, compared with 17 under FCFS.</p>
+  </details>
+
+  <h3>Question 9</h3>
+  <p>A system uses a Round Robin scheduling algorithm with a time slice of 95 millisecond; the context switch time is 5 milliseconds. What is the average processor utilization?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Each cycle has 95 ms of work and 5 ms of switching: 95 / (95 + 5) × 100 = <strong>95%</strong>.</p><figure class="fig">
+<svg viewBox="0 0 560 110" role="img" aria-label="One repeating cycle: 95 ms of useful work and a 5 ms context switch." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20" y="35" width="470" height="44" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="255.0" y="61.5" text-anchor="middle" font-size="13" fill="#000">useful work: 95 ms</text>
+<rect x="490" y="35" width="50" height="44" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="515.0" y="61.5" text-anchor="middle" font-size="13" fill="#000">5 ms</text>
+<text x="280" y="22" text-anchor="middle" font-size="13" fill="#000">one cycle = 100 ms</text>
+<text x="515" y="98" text-anchor="middle" font-size="12" fill="#000">switch</text>
+</svg>
+<figcaption><strong>Figure 15</strong> - One repeating cycle: 95 ms of useful work and a 5 ms context switch.</figcaption>
+</figure>
+  </details>
+<h3>Advantages and disadvantages</h3><ul><li>Low response time and good interactivity.</li><li>Poor average waiting time when jobs have similar lengths, even worse than FCFS.</li><li>If q is very large, Round Robin is the same as FCFS.</li><li>If q is very small, the context switch overhead is high.</li><li>q is usually 10 ms to 100 ms, while a context switch takes under 10 µs.</li></ul><figure class="fig">
+<svg viewBox="0 0 560 95" role="img" aria-label="Choosing the time quantum q." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<path d="M280,50 L20,50" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M280,50 L540,50" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="20" y="30" text-anchor="start" font-size="13" fill="#000" font-weight="bold">q very small</text>
+<text x="280" y="30" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">q = 10 to 100 ms</text>
+<text x="540" y="30" text-anchor="end" font-size="13" fill="#000" font-weight="bold">q very large</text>
+<text x="20" y="80" text-anchor="start" font-size="12" fill="#000">too much switching</text>
+<text x="280" y="80" text-anchor="middle" font-size="12" fill="#000">good response and efficiency</text>
+<text x="540" y="80" text-anchor="end" font-size="12" fill="#000">behaves like FCFS</text>
+</svg>
+<figcaption><strong>Figure 16</strong> - Choosing the time quantum q.</figcaption>
+</figure>
+  <h3>Question 10</h3>
+  <p><strong>True or False:</strong> If all jobs have identical run lengths, a RR schedule (with a time-slice much shorter than the jobs' run lengths) provides better average turnaround time than FIFO.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>False.</strong> Take three jobs of length 4, all arriving at 0, with q = 2.</p><pre>RR:   CT = 8, 10, 12   average TAT = 30/3 = 10
+FCFS: CT = 4, 8, 12    average TAT = 24/3 = 8</pre><p>FCFS has the better average turnaround time.</p><figure class="fig">
+<svg viewBox="0 0 560 180" role="img" aria-label="Jobs of identical length finish sooner on average under FCFS." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<text x="20" y="18" text-anchor="start" font-size="13" fill="#000" font-weight="bold">Round Robin, q = 2: average turnaround time 10</text>
+<rect x="20.0" y="28" width="86.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="63.35" y="51.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="106.7" y="28" width="86.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="150.05" y="51.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="193.3" y="28" width="86.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="236.65" y="51.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="280.0" y="28" width="86.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="323.35" y="51.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="366.7" y="28" width="86.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="410.05" y="51.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="453.3" y="28" width="86.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="496.65000000000003" y="51.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20.0" y="83" text-anchor="middle" font-size="12" fill="#000">0</text>
+<text x="106.7" y="83" text-anchor="middle" font-size="12" fill="#000">2</text>
+<text x="193.3" y="83" text-anchor="middle" font-size="12" fill="#000">4</text>
+<text x="280.0" y="83" text-anchor="middle" font-size="12" fill="#000">6</text>
+<text x="366.7" y="83" text-anchor="middle" font-size="12" fill="#000">8</text>
+<text x="453.3" y="83" text-anchor="middle" font-size="12" fill="#000">10</text>
+<text x="540.0" y="83" text-anchor="middle" font-size="12" fill="#000">12</text>
+<text x="20" y="108" text-anchor="start" font-size="13" fill="#000" font-weight="bold">FCFS: average turnaround time 8</text>
+<rect x="20.0" y="118" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="106.65" y="141.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="193.3" y="118" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="279.95000000000005" y="141.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="366.7" y="118" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="453.35" y="141.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20.0" y="173" text-anchor="middle" font-size="12" fill="#000">0</text>
+<text x="193.3" y="173" text-anchor="middle" font-size="12" fill="#000">4</text>
+<text x="366.7" y="173" text-anchor="middle" font-size="12" fill="#000">8</text>
+<text x="540.0" y="173" text-anchor="middle" font-size="12" fill="#000">12</text>
+</svg>
+<figcaption><strong>Figure 17</strong> - Jobs of identical length finish sooner on average under FCFS.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 11</h3>
+  <p><strong>True or False:</strong> The longer the time-slice, the more a RR schedule gives results similar to a FIFO schedule.</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>True.</strong> Once q is at least as long as every burst, no process is preempted.</p>
+  </details>
+<h3>Intuition</h3><p>Round Robin is like giving every child one turn on the swing for the same length of time. Very short turns waste time on getting on and off; very long turns are just a queue again.</p>
+</section>
+<section>
+  <h2>9. Practice Questions</h2>
+
+  <h3>Question 12</h3>
+  <p>Suppose that two processes, Pa and Pb, are running in a uniprocessor system. Pa has three threads. Pb has two threads. All threads in both processes are CPU-intensive, i.e., they never block for I/O. The operating system uses single round-robin scheduling.</p><ol type="a"><li>Suppose that all of the threads are user-level threads, and that user-level threads are implemented using a single kernel thread per process. What percentage of the processor's time will be spent running Pa's threads? For full credit, briefly justify your answer.</li><li>Suppose instead that all of the threads are kernel threads. What percentage of the processor's time will be spent running Pa's threads? For full credit, briefly justify your answer.</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Let the time quantum be r.</p><p>(a) <strong>50%.</strong> The OS sees two processes and alternates them: Pa1, Pb1, Pa2, Pb2, … Pa gets r / (r + r).</p><p>(b) <strong>60%.</strong> The OS sees five threads: Pa1, Pa2, Pa3, Pb1, Pb2. Pa gets 3r / 5r.</p><figure class="fig">
+<svg viewBox="0 0 560 200" role="img" aria-label="What the OS scheduler sees in the two cases." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<text x="20" y="18" text-anchor="start" font-size="13" fill="#000" font-weight="bold">(a) User-level threads: the OS queue holds 2 processes</text>
+<rect x="150" y="30" width="90" height="36" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="195.0" y="52.5" text-anchor="middle" font-size="13" fill="#000">Pa</text>
+<rect x="320" y="30" width="90" height="36" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="365.0" y="52.5" text-anchor="middle" font-size="13" fill="#000">Pb</text>
+<path d="M240,40 L318,40" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M320,58 L242,58" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="20" y="108" text-anchor="start" font-size="13" fill="#000" font-weight="bold">(b) Kernel-level threads: the OS queue holds 5 threads</text>
+<rect x="30" y="120" width="75" height="36" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="67.5" y="142.5" text-anchor="middle" font-size="13" fill="#000">Pa1</text>
+<path d="M105,138 L133,138" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="135" y="120" width="75" height="36" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="172.5" y="142.5" text-anchor="middle" font-size="13" fill="#000">Pa2</text>
+<path d="M210,138 L238,138" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="240" y="120" width="75" height="36" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="277.5" y="142.5" text-anchor="middle" font-size="13" fill="#000">Pa3</text>
+<path d="M315,138 L343,138" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="345" y="120" width="75" height="36" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="382.5" y="142.5" text-anchor="middle" font-size="13" fill="#000">Pb1</text>
+<path d="M420,138 L448,138" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="450" y="120" width="75" height="36" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="487.5" y="142.5" text-anchor="middle" font-size="13" fill="#000">Pb2</text>
+<path d="M487,156 L487,185 L67,185 L67,158" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+</svg>
+<figcaption><strong>Figure 18</strong> - What the OS scheduler sees in the two cases.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 13</h3>
+  <p><strong>ISRO 2015.</strong> Suppose a system contains n processes and system uses the round-robin algorithm for CPU scheduling then which data structure is best suited ready queue of the process</p><ol type="A"><li>stack</li><li>queue</li><li>circular queue</li><li>tree</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: C.</strong> A process whose quantum expires goes to the back, round and round.</p><figure class="fig">
+<svg viewBox="0 0 540 120" role="img" aria-label="A circular queue: after n5 comes n1 again." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:540px;margin:0 auto">
+<rect x="30" y="30" width="80" height="40" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="70.0" y="54.5" text-anchor="middle" font-size="13" fill="#000">n1</text>
+<rect x="130" y="30" width="80" height="40" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="170.0" y="54.5" text-anchor="middle" font-size="13" fill="#000">n2</text>
+<rect x="230" y="30" width="80" height="40" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="270.0" y="54.5" text-anchor="middle" font-size="13" fill="#000">n3</text>
+<rect x="330" y="30" width="80" height="40" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="370.0" y="54.5" text-anchor="middle" font-size="13" fill="#000">n4</text>
+<rect x="430" y="30" width="80" height="40" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="470.0" y="54.5" text-anchor="middle" font-size="13" fill="#000">n5</text>
+<path d="M110,50 L128,50" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M210,50 L228,50" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M310,50 L328,50" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M410,50 L428,50" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M470,70 L470,105 L70,105 L70,72" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+</svg>
+<figcaption><strong>Figure 19</strong> - A circular queue: after n5 comes n1 again.</figcaption>
+</figure>
+  </details>
+<h3>Data structures used by scheduling algorithms</h3><div style="overflow-x:auto"><table class="tt"><tr><th>Scheduling algorithm</th><th>Data structure</th></tr><tr><td>FCFS</td><td>Queue</td></tr><tr><td>SJF</td><td>Min heap</td></tr><tr><td>RR</td><td>Circular queue or circular linked list</td></tr></table></div>
+  <h3>Question 14</h3>
+  <p>A CPU runs process A for 3 units, spends 0.5 units on a context switch, runs B for 3 units, spends 0.5 units on a context switch, then runs A for 2 units. What is the CPU utilization?</p><figure class="fig">
+<svg viewBox="0 0 560 100" role="img" aria-label="Running and context switch times, in units." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20" y="25" width="171" height="42" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="105.5" y="50.5" text-anchor="middle" font-size="13" fill="#000">run A</text>
+<text x="105.5" y="88" text-anchor="middle" font-size="12" fill="#000">3</text>
+<rect x="191" y="25" width="28.5" height="42" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="205.25" y="50.5" text-anchor="middle" font-size="13" fill="#000">CS</text>
+<text x="205.25" y="88" text-anchor="middle" font-size="12" fill="#000">0.5</text>
+<rect x="219.5" y="25" width="171" height="42" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="305.0" y="50.5" text-anchor="middle" font-size="13" fill="#000">run B</text>
+<text x="305.0" y="88" text-anchor="middle" font-size="12" fill="#000">3</text>
+<rect x="390.5" y="25" width="28.5" height="42" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="404.75" y="50.5" text-anchor="middle" font-size="13" fill="#000">CS</text>
+<text x="404.75" y="88" text-anchor="middle" font-size="12" fill="#000">0.5</text>
+<rect x="419.0" y="25" width="114" height="42" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="476.0" y="50.5" text-anchor="middle" font-size="13" fill="#000">run A</text>
+<text x="476.0" y="88" text-anchor="middle" font-size="12" fill="#000">2</text>
+</svg>
+<figcaption><strong>Figure 20</strong> - Running and context switch times, in units.</figcaption>
+</figure>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p>Useful time / total time = (3 + 3 + 2) / (3 + 3 + 2 + 0.5 + 0.5) = 8/9 ≈ <strong>88.89%</strong>.</p><p>This ratio is CPU utilization. Throughput is different: the number of processes completed per unit time.</p>
+  </details>
+
+</section>
+<section>
+  <h2>Summary</h2>
+<ul><li>Five states, or seven with the two suspend states.</li><li>LTS admits, MTS swaps, STS dispatches.</li><li>TAT = CT − AT and WT = TAT − BT.</li><li>FCFS can suffer the convoy effect; SJF avoids it.</li><li>Burst times are predicted by exponential averaging.</li><li>Round Robin depends on the time quantum.</li></ul>
+</section>
+<section>
+  <h2>Homework</h2>
+<p>(a) Which transition needs preemption?<br>(b) A process arrives at 2, finishes at 15 and has a burst of 6. Find TAT and WT.<br>(c) With S = 8, t = 4 and α = 0.5, find the next prediction.<br>(d) With a quantum of 20 ms and a 5 ms switch, find the CPU utilization.</p><details class="sol-box"><summary>Check answer</summary><pre>(a) Running to Ready.
+(b) TAT = 13, WT = 7.
+(c) 6.
+(d) 20 / 25 = 80%.</pre></details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  const questions = [
+    { q: "In which state is a process that waits only for the CPU?",
+      options: ["Ready", "Waiting", "New"], answer: 1 },
+    { q: "Running to Ready happens only when scheduling is?",
+      options: ["Preemptive", "Non-preemptive", "FCFS"], answer: 1 },
+    { q: "Where is a suspended process?",
+      options: ["On the hard disk", "On the CPU", "In cache only"], answer: 1 },
+    { q: "Which scheduler is the CPU scheduler?",
+      options: ["Short-term", "Long-term", "Medium-term"], answer: 1 },
+    { q: "Turnaround time is?",
+      options: ["CT - AT", "CT - BT", "AT - CT"], answer: 1 },
+    { q: "Waiting time is?",
+      options: ["TAT - BT", "CT - AT", "BT - TAT"], answer: 1 },
+    { q: "Which algorithm suffers the convoy effect?",
+      options: ["FCFS", "SJF", "Round Robin with small q"], answer: 1 },
+    { q: "With all arrivals at 0, which gives the smallest average waiting time?",
+      options: ["SJF", "FCFS", "Longest Job First"], answer: 1 },
+    { q: "Round Robin with a very large q behaves like?",
+      options: ["FCFS", "SJF", "Priority scheduling"], answer: 1 },
+    { q: "Best data structure for Round Robin?",
+      options: ["Circular queue", "Stack", "Tree"], answer: 1 },
+    { q: "Time slice 95 ms and switch 5 ms give a utilization of?",
+      options: ["95%", "90%", "100%"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
