@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OS - Lecture 9 GATE Questions on CPU Scheduling</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .fig { margin: 1.2em 0; }
+    .fig svg { display: block; width: 100%; height: auto; }
+    .fig figcaption { font-size: .9em; margin-top: .4em; }
+    table.tt { border-collapse: collapse; margin: 1em 0; }
+    table.tt th, table.tt td { border: 1px solid #000; padding: .35em .7em; text-align: center; }
+    table.tt th { font-weight: bold; }
+    table.tt td.mono { font-family: monospace; }
+
+    /* Equal 50/50 split layout */
+    .split {
+      display: flex;
+      gap: 2rem;
+      align-items: flex-start;
+    }
+    .split > .video,
+    .split > .notes {
+      flex: 1 1 50%;
+      width: 50%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .split > .video {
+      position: sticky;
+      top: 1rem;
+    }
+    .split > .video iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 900px) {
+      .split {
+        flex-direction: column;
+      }
+      .split > .video,
+      .split > .notes {
+        width: 100%;
+        flex: 1 1 100%;
+        position: static;
+      }
+    }
+
+    /* Boxed dropdown for all questions and solutions */
+    details.sol-box {
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 0.6em 1em;
+      margin: 1.2em 0;
+      background: #fff;
+    }
+    details.sol-box > summary {
+      cursor: pointer;
+      font-weight: bold;
+      list-style: none;
+    }
+    details.sol-box > summary::before {
+      content: "▶ ";
+    }
+    details.sol-box[open] > summary::before {
+      content: "▼ ";
+    }
+    details.sol-box[open] > summary {
+      border-bottom: 1px solid #000;
+      padding-bottom: 0.5em;
+      margin-bottom: 0.8em;
+    }
+    .sol-box .fig {
+      border: 1px solid #000;
+      padding: 0.8em;
+      margin: 1em 0;
+      background: #fff;
+    }
+    .sol-box table.tt {
+      width: auto;
+    }
+    .sol-box pre {
+      border: 1px solid #000;
+      padding: 0.8em;
+      overflow-x: auto;
+      background: #fff;
+    }
+    .sol-box p, .sol-box ul, .sol-box ol {
+      margin-top: 0.5em;
+    }
+  </style>
+</head>
+<body class="wide">
+<p><a href="index.html">&larr; OS</a></p>
+<h1>OS Lecture 9: GATE Questions on CPU Scheduling (2005–2024)</h1>
+
+<!-- Global arrow markers used by all figures (black and white) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#000"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="split">
+<div class="video">
+<iframe id="player" referrerpolicy="strict-origin-when-cross-origin" title="Lecture video" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<p><a id="watch" target="_blank">Watch the lecture video on YouTube</a></p>
+<script>
+  const VIDEO_LINK = "";
+  const id = VIDEO_LINK.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
+  if (id) {
+    document.getElementById("player").src = "https://www.youtube.com/embed/" + id[1];
+    document.getElementById("watch").href = VIDEO_LINK;
+  } else {
+    document.getElementById("player").outerHTML = '<p class="soon">Video coming soon</p>';
+    document.getElementById("watch").parentElement.remove();
+  }
+</script>
+</div>
+<div class="notes">
+
+<section>
+  <h2>Introduction</h2>
+<p>These are GATE CSE and IT questions on CPU scheduling, grouped by idea: SRTF, Round Robin, priority and periodic tasks, comparing algorithms, and process states.</p>
+</section>
+<section>
+  <h2>1. SRTF (Preemptive Shortest Job First)</h2>
+<h3>Intuition</h3><p>Keep one question in mind at every arrival: is the newcomer shorter than what the running process <em>still</em> needs? Only a strictly shorter job takes the CPU. Between arrivals nothing changes, so you only need to look at arrival and completion times.</p>
+  <h3>Question 1</h3>
+  <p><strong>GATE CSE 2011, Question 35.</strong> Consider the following processes scheduled using preemptive shortest job first. What is the average waiting time?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>P0</td><td>0</td><td>9</td></tr><tr><td>P1</td><td>1</td><td>4</td></tr><tr><td>P2</td><td>2</td><td>9</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 5.0 ms.</strong> Waiting times are 4, 0 and 11, so the average is 15/3 = 5.0.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="P1 preempts P0 at time 1. P2 is never shorter than what is left of the running process." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="23.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="31.8" y="38.5" text-anchor="middle" font-size="13" fill="#000">P0</text>
+<rect x="43.6" y="15" width="94.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="90.85" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="138.2" y="15" width="189.1" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="232.75" y="38.5" text-anchor="middle" font-size="13" fill="#000">P0</text>
+<rect x="327.3" y="15" width="212.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="433.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="43.6" y="70" text-anchor="middle" font-size="11" fill="#000">1</text>
+<text x="138.2" y="70" text-anchor="middle" font-size="11" fill="#000">5</text>
+<text x="327.3" y="70" text-anchor="middle" font-size="11" fill="#000">13</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">22</text>
+</svg>
+<figcaption><strong>Figure 1</strong> - P1 preempts P0 at time 1. P2 is never shorter than what is left of the running process.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P0</td><td>0</td><td>9</td><td>13</td><td>13</td><td>4</td></tr><tr><td>P1</td><td>1</td><td>4</td><td>5</td><td>4</td><td>0</td></tr><tr><td>P2</td><td>2</td><td>9</td><td>22</td><td>20</td><td>11</td></tr></table></div>
+  </details>
+
+  <h3>Question 2</h3>
+  <p><strong>GATE CSE 2014, Set 1.</strong> Five processes A, B, C, D and E are scheduled using SRTF. What is the average turnaround time?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>A</td><td>0</td><td>6</td></tr><tr><td>B</td><td>3</td><td>2</td></tr><tr><td>C</td><td>5</td><td>4</td></tr><tr><td>D</td><td>7</td><td>6</td></tr><tr><td>E</td><td>10</td><td>3</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 7.2 ms.</strong> Average TAT = (8 + 2 + 7 + 14 + 5)/5 = 36/5.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="SRTF Gantt chart." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="74.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="57.15" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="94.3" y="15" width="49.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="119.05" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="143.8" y="15" width="74.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="180.95000000000002" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="218.1" y="15" width="99.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="267.6" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="317.1" y="15" width="74.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="354.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">E</text>
+<rect x="391.4" y="15" width="148.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="465.7" y="38.5" text-anchor="middle" font-size="13" fill="#000">D</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="94.3" y="70" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="143.8" y="70" text-anchor="middle" font-size="11" fill="#000">5</text>
+<text x="218.1" y="70" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="317.1" y="70" text-anchor="middle" font-size="11" fill="#000">12</text>
+<text x="391.4" y="70" text-anchor="middle" font-size="11" fill="#000">15</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">21</text>
+</svg>
+<figcaption><strong>Figure 2</strong> - SRTF Gantt chart.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>A</td><td>0</td><td>6</td><td>8</td><td>8</td><td>2</td></tr><tr><td>B</td><td>3</td><td>2</td><td>5</td><td>2</td><td>0</td></tr><tr><td>C</td><td>5</td><td>4</td><td>12</td><td>7</td><td>3</td></tr><tr><td>D</td><td>7</td><td>6</td><td>21</td><td>14</td><td>8</td></tr><tr><td>E</td><td>10</td><td>3</td><td>15</td><td>5</td><td>2</td></tr></table></div>
+  </details>
+
+  <h3>Question 3</h3>
+  <p><strong>GATE CSE 2014, Set 2.</strong> Consider the following processes scheduled using SRTF. What is the average waiting time?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>P1</td><td>0</td><td>12</td></tr><tr><td>P2</td><td>2</td><td>4</td></tr><tr><td>P3</td><td>3</td><td>6</td></tr><tr><td>P4</td><td>8</td><td>5</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 5.5 ms.</strong> Average WT = (15 + 0 + 3 + 4)/4 = 22/4.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="SRTF Gantt chart." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="38.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="39.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="58.5" y="15" width="77.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="97.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="135.6" y="15" width="115.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="193.39999999999998" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="251.1" y="15" width="96.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="299.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="347.4" y="15" width="192.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="443.7" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="58.5" y="70" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="135.6" y="70" text-anchor="middle" font-size="11" fill="#000">6</text>
+<text x="251.1" y="70" text-anchor="middle" font-size="11" fill="#000">12</text>
+<text x="347.4" y="70" text-anchor="middle" font-size="11" fill="#000">17</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">27</text>
+</svg>
+<figcaption><strong>Figure 3</strong> - SRTF Gantt chart.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P1</td><td>0</td><td>12</td><td>27</td><td>27</td><td>15</td></tr><tr><td>P2</td><td>2</td><td>4</td><td>6</td><td>4</td><td>0</td></tr><tr><td>P3</td><td>3</td><td>6</td><td>12</td><td>9</td><td>3</td></tr><tr><td>P4</td><td>8</td><td>5</td><td>17</td><td>9</td><td>4</td></tr></table></div>
+  </details>
+
+  <h3>Question 4</h3>
+  <p><strong>GATE CSE 2016, Set 2.</strong> Consider the following processes scheduled using SRTF. What is the average turnaround time in milliseconds?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>P1</td><td>0</td><td>10</td></tr><tr><td>P2</td><td>3</td><td>6</td></tr><tr><td>P3</td><td>7</td><td>1</td></tr><tr><td>P4</td><td>8</td><td>3</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 8.25 ms.</strong> Average TAT = (20 + 7 + 1 + 5)/4 = 33/4.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="At time 8, P2 has 2 units left and P4 needs 3, so P2 continues." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="78.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="59.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="98.0" y="15" width="104.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="150.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="202.0" y="15" width="26.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="215.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="228.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="254.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="280.0" y="15" width="78.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="319.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="358.0" y="15" width="182.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="449.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="98.0" y="70" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="202.0" y="70" text-anchor="middle" font-size="11" fill="#000">7</text>
+<text x="228.0" y="70" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="280.0" y="70" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="358.0" y="70" text-anchor="middle" font-size="11" fill="#000">13</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">20</text>
+</svg>
+<figcaption><strong>Figure 4</strong> - At time 8, P2 has 2 units left and P4 needs 3, so P2 continues.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P1</td><td>0</td><td>10</td><td>20</td><td>20</td><td>10</td></tr><tr><td>P2</td><td>3</td><td>6</td><td>10</td><td>7</td><td>1</td></tr><tr><td>P3</td><td>7</td><td>1</td><td>8</td><td>1</td><td>0</td></tr><tr><td>P4</td><td>8</td><td>3</td><td>13</td><td>5</td><td>2</td></tr></table></div>
+  </details>
+
+  <h3>Question 5</h3>
+  <p><strong>GATE CSE 2017, Set 1.</strong> Consider the following processes scheduled using SRTF. What is the average waiting time?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>P1</td><td>0</td><td>7</td></tr><tr><td>P2</td><td>3</td><td>3</td></tr><tr><td>P3</td><td>5</td><td>5</td></tr><tr><td>P4</td><td>6</td><td>2</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 3 ms.</strong> Average WT = (5 + 0 + 7 + 0)/4 = 12/4.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Preemption chain: P1, then P2, then P4, then P1 again, then P3." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="91.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="65.9" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="111.8" y="15" width="91.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="157.7" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="203.5" y="15" width="61.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="234.1" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="264.7" y="15" width="122.4" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="325.9" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="387.1" y="15" width="152.9" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="463.55" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="111.8" y="70" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="203.5" y="70" text-anchor="middle" font-size="11" fill="#000">6</text>
+<text x="264.7" y="70" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="387.1" y="70" text-anchor="middle" font-size="11" fill="#000">12</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">17</text>
+</svg>
+<figcaption><strong>Figure 5</strong> - Preemption chain: P1, then P2, then P4, then P1 again, then P3.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P1</td><td>0</td><td>7</td><td>12</td><td>12</td><td>5</td></tr><tr><td>P2</td><td>3</td><td>3</td><td>6</td><td>3</td><td>0</td></tr><tr><td>P3</td><td>5</td><td>5</td><td>17</td><td>12</td><td>7</td></tr><tr><td>P4</td><td>6</td><td>2</td><td>8</td><td>2</td><td>0</td></tr></table></div>
+  </details>
+
+  <h3>Question 6</h3>
+  <p><strong>GATE CSE 2019.</strong> Four processes are scheduled using SRTF. P4 has an unknown burst time Z. If the average waiting time is 1 ms, what is Z?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>P1</td><td>0</td><td>3</td></tr><tr><td>P2</td><td>1</td><td>1</td></tr><tr><td>P3</td><td>3</td><td>3</td></tr><tr><td>P4</td><td>4</td><td>Z</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: Z = 2.</strong> Up to time 4, P1 waits 1 and P2 waits 0. If Z &lt; 3, P4 waits 0 and P3 waits 1 + Z, so (2 + Z)/4 = 1 gives Z = 2. If Z ≥ 3, the average is 5/4 = 1.25, which is rejected.</p><figure class="fig">
+<svg viewBox="0 0 560 210" role="img" aria-label="The two cases for Z at time 4." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="180" y="10" width="200" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="280.0" y="27.5" text-anchor="middle" font-size="13" fill="#000">t = 4: P1 is done</text><text x="280.0" y="45.5" text-anchor="middle" font-size="13" fill="#000">P3 (3) waits, P4 (Z) arrives</text>
+<rect x="20" y="130" width="240" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="140.0" y="153.5" text-anchor="middle" font-size="13" fill="#000">Z &lt; 3: P4 runs first</text><text x="140.0" y="171.5" text-anchor="middle" font-size="13" fill="#000">average WT = (2 + Z) / 4</text>
+<rect x="300" y="130" width="240" height="56" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="420.0" y="153.5" text-anchor="middle" font-size="13" fill="#000">Z ≥ 3: P3 runs first</text><text x="420.0" y="171.5" text-anchor="middle" font-size="13" fill="#000">average WT = 5 / 4</text>
+<path d="M280,54 L280,90 L140,90 L140,128" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M280,54 L280,90 L420,90 L420,128" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+</svg>
+<figcaption><strong>Figure 6</strong> - The two cases for Z at time 4.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="The schedule with Z = 2." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="57.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="48.9" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="77.8" y="15" width="57.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="106.69999999999999" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="135.6" y="15" width="115.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="193.39999999999998" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="251.1" y="15" width="115.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="308.9" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="366.7" y="15" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="453.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="77.8" y="70" text-anchor="middle" font-size="11" fill="#000">1</text>
+<text x="135.6" y="70" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="251.1" y="70" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="366.7" y="70" text-anchor="middle" font-size="11" fill="#000">6</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">9</text>
+</svg>
+<figcaption><strong>Figure 7</strong> - The schedule with Z = 2.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P1</td><td>0</td><td>3</td><td>4</td><td>4</td><td>1</td></tr><tr><td>P2</td><td>1</td><td>1</td><td>2</td><td>1</td><td>0</td></tr><tr><td>P3</td><td>3</td><td>3</td><td>9</td><td>6</td><td>3</td></tr><tr><td>P4</td><td>4</td><td>2</td><td>6</td><td>2</td><td>0</td></tr></table></div>
+  </details>
+
+  <h3>Question 7</h3>
+  <p><strong>GATE CSE 2024, Set 2.</strong> Four processes are scheduled using SRTF and non-preemptive SJF. What are the two average waiting times?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>A</td><td>0</td><td>10</td></tr><tr><td>B</td><td>2</td><td>6</td></tr><tr><td>C</td><td>4</td><td>3</td></tr><tr><td>D</td><td>6</td><td>7</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: SRTF = 6, non-preemptive SJF = 7.5.</strong> </p><h3>SRTF</h3><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="SRTF: average WT = (16 + 3 + 0 + 5)/4 = 6." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="40.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="40.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="60.0" y="15" width="40.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="80.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="100.0" y="15" width="60.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="130.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="160.0" y="15" width="80.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="200.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="240.0" y="15" width="140.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="310.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">D</text>
+<rect x="380.0" y="15" width="160.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="460.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="60.0" y="70" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="100.0" y="70" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="160.0" y="70" text-anchor="middle" font-size="11" fill="#000">7</text>
+<text x="240.0" y="70" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="380.0" y="70" text-anchor="middle" font-size="11" fill="#000">18</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">26</text>
+</svg>
+<figcaption><strong>Figure 8</strong> - SRTF: average WT = (16 + 3 + 0 + 5)/4 = 6.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>A</td><td>0</td><td>10</td><td>26</td><td>26</td><td>16</td></tr><tr><td>B</td><td>2</td><td>6</td><td>11</td><td>9</td><td>3</td></tr><tr><td>C</td><td>4</td><td>3</td><td>7</td><td>3</td><td>0</td></tr><tr><td>D</td><td>6</td><td>7</td><td>18</td><td>12</td><td>5</td></tr></table></div><h3>Non-preemptive SJF</h3><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Non-preemptive SJF: average WT = (0 + 11 + 6 + 13)/4 = 7.5." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="200.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="120.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="220.0" y="15" width="60.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="250.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="280.0" y="15" width="120.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="340.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="400.0" y="15" width="140.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="470.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">D</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="220.0" y="70" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="280.0" y="70" text-anchor="middle" font-size="11" fill="#000">13</text>
+<text x="400.0" y="70" text-anchor="middle" font-size="11" fill="#000">19</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">26</text>
+</svg>
+<figcaption><strong>Figure 9</strong> - Non-preemptive SJF: average WT = (0 + 11 + 6 + 13)/4 = 7.5.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>A</td><td>0</td><td>10</td><td>10</td><td>10</td><td>0</td></tr><tr><td>B</td><td>2</td><td>6</td><td>19</td><td>17</td><td>11</td></tr><tr><td>C</td><td>4</td><td>3</td><td>13</td><td>9</td><td>6</td></tr><tr><td>D</td><td>6</td><td>7</td><td>26</td><td>20</td><td>13</td></tr></table></div>
+  </details>
+
+</section>
+<section>
+  <h2>2. Round Robin</h2>
+<h3>Intuition</h3><p>Write the ready queue down after every slice. Nearly all mistakes in Round Robin come from doing the queue in your head. A large quantum turns it into FCFS.</p>
+  <h3>Question 8</h3>
+  <p><strong>GATE CSE 2012.</strong> Consider the following processes. In what order do they complete under FCFS and under RR2 (Round Robin with quantum 2)?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>P1</td><td>0</td><td>5</td></tr><tr><td>P2</td><td>1</td><td>7</td></tr><tr><td>P3</td><td>3</td><td>4</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: FCFS: P1, P2, P3. RR2: P1, P3, P2.</strong> </p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="FCFS." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="162.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="101.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="182.5" y="15" width="227.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="296.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="410.0" y="15" width="130.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="475.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="182.5" y="70" text-anchor="middle" font-size="11" fill="#000">5</text>
+<text x="410.0" y="70" text-anchor="middle" font-size="11" fill="#000">12</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">16</text>
+</svg>
+<figcaption><strong>Figure 10</strong> - FCFS.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Time</th><th>Runs</th><th>Left after</th><th>Ready queue after</th></tr><tr><td>0</td><td>P1</td><td>3</td><td>P2, P1</td></tr><tr><td>2</td><td>P2</td><td>5</td><td>P1, P3, P2</td></tr><tr><td>4</td><td>P1</td><td>1</td><td>P3, P2, P1</td></tr><tr><td>6</td><td>P3</td><td>2</td><td>P2, P1, P3</td></tr><tr><td>8</td><td>P2</td><td>3</td><td>P1, P3, P2</td></tr><tr><td>10</td><td>P1</td><td>0 (done at 11)</td><td>P3, P2</td></tr><tr><td>11</td><td>P3</td><td>0 (done at 13)</td><td>P2</td></tr><tr><td>13</td><td>P2</td><td>0 (done at 16)</td><td>empty</td></tr></table></div><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="RR2." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="65.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="52.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="85.0" y="15" width="65.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="117.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="150.0" y="15" width="65.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="182.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="215.0" y="15" width="65.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="247.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="280.0" y="15" width="65.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="312.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="345.0" y="15" width="32.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="361.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="377.5" y="15" width="65.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="410.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="442.5" y="15" width="97.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="491.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="85.0" y="70" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="150.0" y="70" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="215.0" y="70" text-anchor="middle" font-size="11" fill="#000">6</text>
+<text x="280.0" y="70" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="345.0" y="70" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="377.5" y="70" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="442.5" y="70" text-anchor="middle" font-size="11" fill="#000">13</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">16</text>
+</svg>
+<figcaption><strong>Figure 11</strong> - RR2.</figcaption>
+</figure><h3>Intuition</h3><p>A process that arrives during a slice joins the queue <em>before</em> the preempted process goes to the back. P2 arrives at 1, so it is ahead of P1 at time 2.</p>
+  </details>
+
+  <h3>Question 9</h3>
+  <p><strong>GATE CSE 2014, Set 3.</strong> Processes A, B and C arrive at 0, 5 and 10 ms. Each one loops forever: A computes 100 ms, B 350 ms and C 200 ms, each followed by 500 ms of I/O on its own device. With Round Robin and a 50 ms quantum, at what time does C complete its first I/O?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 1000 ms.</strong> A needs 2 slices, B 7 and C 4. A leaves for I/O at 200. C finishes its CPU burst at 500, and 500 + 500 = 1000.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="CPU schedule up to time 500." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="46.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="72.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="98.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="124.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="150.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="176.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="202.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="228.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="254.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="280.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="306.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="332.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="358.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="384.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="410.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="436.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="462.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="488.0" y="15" width="52.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="514.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="72.0" y="70" text-anchor="middle" font-size="11" fill="#000">50</text>
+<text x="124.0" y="70" text-anchor="middle" font-size="11" fill="#000">100</text>
+<text x="176.0" y="70" text-anchor="middle" font-size="11" fill="#000">150</text>
+<text x="228.0" y="70" text-anchor="middle" font-size="11" fill="#000">200</text>
+<text x="280.0" y="70" text-anchor="middle" font-size="11" fill="#000">250</text>
+<text x="332.0" y="70" text-anchor="middle" font-size="11" fill="#000">300</text>
+<text x="384.0" y="70" text-anchor="middle" font-size="11" fill="#000">350</text>
+<text x="436.0" y="70" text-anchor="middle" font-size="11" fill="#000">400</text>
+<text x="488.0" y="70" text-anchor="middle" font-size="11" fill="#000">450</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">500</text>
+</svg>
+<figcaption><strong>Figure 12</strong> - CPU schedule up to time 500.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 10</h3>
+  <p><strong>GATE CSE 2020.</strong> Processes P1, P2, P3 and P4 arrive at time 0 with burst times 8, 7, 2 and 4 ms. For Round Robin they are scheduled in the order P1, P2, P3, P4 with a quantum of 4 ms. What is the absolute difference between the average turnaround times of SJF and RR?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 5.25 ms.</strong> SJF: 42/4 = 10.5. RR: 63/4 = 15.75.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="SJF." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="49.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="44.75" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="69.5" y="15" width="99.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="119.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="168.6" y="15" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="255.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="341.9" y="15" width="198.1" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="440.95" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="69.5" y="70" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="168.6" y="70" text-anchor="middle" font-size="11" fill="#000">6</text>
+<text x="341.9" y="70" text-anchor="middle" font-size="11" fill="#000">13</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">21</text>
+</svg>
+<figcaption><strong>Figure 13</strong> - SJF.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Round Robin, q = 4." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="99.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="69.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="119.0" y="15" width="99.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="168.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="218.1" y="15" width="49.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="242.85" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="267.6" y="15" width="99.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="317.1" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="366.7" y="15" width="99.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="416.2" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="465.7" y="15" width="74.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="502.84999999999997" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="119.0" y="70" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="218.1" y="70" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="267.6" y="70" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="366.7" y="70" text-anchor="middle" font-size="11" fill="#000">14</text>
+<text x="465.7" y="70" text-anchor="middle" font-size="11" fill="#000">18</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">21</text>
+</svg>
+<figcaption><strong>Figure 14</strong> - Round Robin, q = 4.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 11</h3>
+  <p><strong>GATE CSE 2022.</strong> Four processes P, Q, R and S are scheduled with Round Robin with a quantum of 4 units. They arrive in the order P, Q, R, S, all at time 0. There is exactly one context switch from S to Q, exactly one from R to Q, and exactly two from Q to R. There is no context switch from S to P. A switch after a process terminates also counts. Which one of the following is NOT possible as the CPU burst times?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Option</th><th>P</th><th>Q</th><th>R</th><th>S</th></tr><tr><td>A</td><td>4</td><td>10</td><td>6</td><td>2</td></tr><tr><td>B</td><td>2</td><td>9</td><td>5</td><td>1</td></tr><tr><td>C</td><td>4</td><td>12</td><td>5</td><td>4</td></tr><tr><td>D</td><td>3</td><td>7</td><td>7</td><td>3</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: D.</strong> With D, Q finishes in its second slice and is never scheduled after R, so there is no switch from R to Q.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Option A meets every condition." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="94.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="67.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P</text>
+<rect x="114.5" y="15" width="94.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="161.75" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<rect x="209.1" y="15" width="94.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="256.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">R</text>
+<rect x="303.6" y="15" width="47.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="327.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">S</text>
+<rect x="350.9" y="15" width="94.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="398.15" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<rect x="445.5" y="15" width="47.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="469.15" y="38.5" text-anchor="middle" font-size="13" fill="#000">R</text>
+<rect x="492.7" y="15" width="47.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="516.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="114.5" y="70" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="209.1" y="70" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="303.6" y="70" text-anchor="middle" font-size="11" fill="#000">12</text>
+<text x="350.9" y="70" text-anchor="middle" font-size="11" fill="#000">14</text>
+<text x="445.5" y="70" text-anchor="middle" font-size="11" fill="#000">18</text>
+<text x="492.7" y="70" text-anchor="middle" font-size="11" fill="#000">20</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">22</text>
+</svg>
+<figcaption><strong>Figure 15</strong> - Option A meets every condition.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Option B meets every condition." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="61.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="50.6" y="38.5" text-anchor="middle" font-size="13" fill="#000">P</text>
+<rect x="81.2" y="15" width="122.4" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="142.4" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<rect x="203.5" y="15" width="122.4" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="264.7" y="38.5" text-anchor="middle" font-size="13" fill="#000">R</text>
+<rect x="325.9" y="15" width="30.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="341.2" y="38.5" text-anchor="middle" font-size="13" fill="#000">S</text>
+<rect x="356.5" y="15" width="122.4" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="417.7" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<rect x="478.8" y="15" width="30.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="494.1" y="38.5" text-anchor="middle" font-size="13" fill="#000">R</text>
+<rect x="509.4" y="15" width="30.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="524.6999999999999" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="81.2" y="70" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="203.5" y="70" text-anchor="middle" font-size="11" fill="#000">6</text>
+<text x="325.9" y="70" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="356.5" y="70" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="478.8" y="70" text-anchor="middle" font-size="11" fill="#000">15</text>
+<text x="509.4" y="70" text-anchor="middle" font-size="11" fill="#000">16</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">17</text>
+</svg>
+<figcaption><strong>Figure 16</strong> - Option B meets every condition.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Option C meets every condition." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="83.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="61.6" y="38.5" text-anchor="middle" font-size="13" fill="#000">P</text>
+<rect x="103.2" y="15" width="83.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="144.8" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<rect x="186.4" y="15" width="83.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="228.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">R</text>
+<rect x="269.6" y="15" width="83.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="311.20000000000005" y="38.5" text-anchor="middle" font-size="13" fill="#000">S</text>
+<rect x="352.8" y="15" width="83.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="394.40000000000003" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<rect x="436.0" y="15" width="20.8" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="446.4" y="38.5" text-anchor="middle" font-size="13" fill="#000"></text>
+<text x="446.4" y="38" text-anchor="middle" font-size="10" fill="#000">R</text>
+<rect x="456.8" y="15" width="83.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="498.40000000000003" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="103.2" y="70" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="186.4" y="70" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="269.6" y="70" text-anchor="middle" font-size="11" fill="#000">12</text>
+<text x="352.8" y="70" text-anchor="middle" font-size="11" fill="#000">16</text>
+<text x="436.0" y="70" text-anchor="middle" font-size="11" fill="#000">20</text>
+<text x="456.8" y="70" text-anchor="middle" font-size="11" fill="#000">21</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">25</text>
+</svg>
+<figcaption><strong>Figure 17</strong> - Option C meets every condition.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Option D has no switch from R to Q." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="78.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="59.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">P</text>
+<rect x="98.0" y="15" width="104.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="150.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<rect x="202.0" y="15" width="104.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="254.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">R</text>
+<rect x="306.0" y="15" width="78.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="345.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">S</text>
+<rect x="384.0" y="15" width="78.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="423.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">Q</text>
+<rect x="462.0" y="15" width="78.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="501.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">R</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="98.0" y="70" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="202.0" y="70" text-anchor="middle" font-size="11" fill="#000">7</text>
+<text x="306.0" y="70" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="384.0" y="70" text-anchor="middle" font-size="11" fill="#000">14</text>
+<text x="462.0" y="70" text-anchor="middle" font-size="11" fill="#000">17</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">20</text>
+</svg>
+<figcaption><strong>Figure 18</strong> - Option D has no switch from R to Q.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 12</h3>
+  <p><strong>GATE IT 2006, Question 55.</strong> If the time-slice used in the round-robin scheduling policy is more than the maximum time required to execute any process, then the policy will</p><ol type="A"><li>degenerate to shortest job first</li><li>degenerate to priority scheduling</li><li>degenerate to first come first serve</li><li>none of the above</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: C.</strong> The timer never fires before a process finishes, so processes run one after another in arrival order.</p><figure class="fig">
+<svg viewBox="0 0 520 100" role="img" aria-label="Burst times 4, 7 and 3 with q = 10: every process finishes in its first turn." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:520px;margin:0 auto">
+<rect x="20" y="20" width="137" height="40" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="88.5" y="44.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="157" y="20" width="240" height="40" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="277.0" y="44.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="397" y="20" width="103" height="40" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="448.5" y="44.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20" y="82" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="157" y="82" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="397" y="82" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="500" y="82" text-anchor="middle" font-size="11" fill="#000">14</text>
+</svg>
+<figcaption><strong>Figure 19</strong> - Burst times 4, 7 and 3 with q = 10: every process finishes in its first turn.</figcaption>
+</figure>
+  </details>
+
+</section>
+<section>
+  <h2>3. Priority and Periodic Scheduling</h2>
+<h3>Intuition</h3><p>Check the direction of the priority numbers first, because questions use both. For periodic tasks, a shorter period means a higher priority, so mark every release time before you start filling the timeline.</p>
+  <h3>Question 13</h3>
+  <p><strong>GATE CSE 2005.</strong> Three processes are scheduled by priority, where a larger number means higher priority. What is the turnaround time of P2 with preemptive and with non-preemptive scheduling?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th><th>Priority</th></tr><tr><td>P1</td><td>5</td><td>20</td><td>10</td></tr><tr><td>P2</td><td>3</td><td>10</td><td>9</td></tr><tr><td>P3</td><td>0</td><td>15</td><td>8</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 30 s and 42 s.</strong> </p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Preemptive: P2 finishes at 33, so TAT = 33 − 3 = 30." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="34.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="37.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="54.7" y="15" width="23.1" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="66.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="77.8" y="15" width="231.1" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="193.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="308.9" y="15" width="92.4" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="355.09999999999997" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="401.3" y="15" width="138.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="470.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="54.7" y="70" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="77.8" y="70" text-anchor="middle" font-size="11" fill="#000">5</text>
+<text x="308.9" y="70" text-anchor="middle" font-size="11" fill="#000">25</text>
+<text x="401.3" y="70" text-anchor="middle" font-size="11" fill="#000">33</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">45</text>
+</svg>
+<figcaption><strong>Figure 20</strong> - Preemptive: P2 finishes at 33, so TAT = 33 − 3 = 30.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Non-preemptive: P2 finishes at 45, so TAT = 45 − 3 = 42." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="106.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="193.3" y="15" width="231.1" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="308.85" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="424.4" y="15" width="115.6" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="482.2" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="193.3" y="70" text-anchor="middle" font-size="11" fill="#000">15</text>
+<text x="424.4" y="70" text-anchor="middle" font-size="11" fill="#000">35</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">45</text>
+</svg>
+<figcaption><strong>Figure 21</strong> - Non-preemptive: P2 finishes at 45, so TAT = 45 − 3 = 42.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 14</h3>
+  <p><strong>GATE IT 2006, Question 54.</strong> Three processes are scheduled with preemptive priority, where 1 is the highest priority. Each does CPU work, then I/O on its own device, then CPU work again. At what times do P1, P2 and P3 finish?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival</th><th>Priority</th><th>CPU</th><th>I/O</th><th>CPU</th></tr><tr><td>P1</td><td>0</td><td>2</td><td>1</td><td>5</td><td>3</td></tr><tr><td>P2</td><td>2</td><td>3</td><td>3</td><td>3</td><td>1</td></tr><tr><td>P3</td><td>3</td><td>1</td><td>2</td><td>3</td><td>1</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: P1 = 10, P2 = 15, P3 = 9.</strong> </p><figure class="fig">
+<svg viewBox="0 0 560 200" role="img" aria-label="CPU row and the I/O activity of each process. Gaps in a process row are time spent waiting for the CPU." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<text x="10" y="32" text-anchor="start" font-size="13" fill="#000" font-weight="bold">CPU</text>
+<text x="10" y="74" text-anchor="start" font-size="13" fill="#000" font-weight="bold">P1</text>
+<text x="10" y="116" text-anchor="start" font-size="13" fill="#000" font-weight="bold">P2</text>
+<text x="10" y="158" text-anchor="start" font-size="13" fill="#000" font-weight="bold">P3</text>
+<rect x="60" y="10" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="75.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="91" y="10" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="106.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">idle</text>
+<rect x="122" y="10" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="137.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="153" y="10" width="62" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="184.0" y="30.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="215" y="10" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="230.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="246" y="10" width="62" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="277.0" y="30.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="308" y="10" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="323.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">P3</text>
+<rect x="339" y="10" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="354.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="370" y="10" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="385.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="401" y="10" width="93" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="447.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">idle</text>
+<rect x="494" y="10" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="509.5" y="30.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="60" y="52" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="75.5" y="72.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="246" y="52" width="62" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="277.0" y="72.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="339" y="52" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="354.5" y="72.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="91" y="52" width="155" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="168.5" y="72.5" text-anchor="middle" font-size="13" fill="#000">I/O</text>
+<rect x="122" y="94" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="137.5" y="114.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="215" y="94" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="230.5" y="114.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="370" y="94" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="385.5" y="114.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="494" y="94" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="509.5" y="114.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="401" y="94" width="93" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="447.5" y="114.5" text-anchor="middle" font-size="13" fill="#000">I/O</text>
+<rect x="153" y="136" width="62" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="184.0" y="156.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="308" y="136" width="31" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="323.5" y="156.5" text-anchor="middle" font-size="13" fill="#000">CPU</text>
+<rect x="215" y="136" width="93" height="32" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="261.5" y="156.5" text-anchor="middle" font-size="13" fill="#000">I/O</text>
+<text x="60" y="188" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="91" y="188" text-anchor="middle" font-size="11" fill="#000">1</text>
+<text x="122" y="188" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="153" y="188" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="184" y="188" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="215" y="188" text-anchor="middle" font-size="11" fill="#000">5</text>
+<text x="246" y="188" text-anchor="middle" font-size="11" fill="#000">6</text>
+<text x="277" y="188" text-anchor="middle" font-size="11" fill="#000">7</text>
+<text x="308" y="188" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="339" y="188" text-anchor="middle" font-size="11" fill="#000">9</text>
+<text x="370" y="188" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="401" y="188" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="432" y="188" text-anchor="middle" font-size="11" fill="#000">12</text>
+<text x="463" y="188" text-anchor="middle" font-size="11" fill="#000">13</text>
+<text x="494" y="188" text-anchor="middle" font-size="11" fill="#000">14</text>
+<text x="525" y="188" text-anchor="middle" font-size="11" fill="#000">15</text>
+</svg>
+<figcaption><strong>Figure 22</strong> - CPU row and the I/O activity of each process. Gaps in a process row are time spent waiting for the CPU.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 15</h3>
+  <p><strong>GATE CSE 2017, Set 2.</strong> Consider the following processes scheduled using preemptive priority scheduling, where priority 0 is the highest priority. What is the average waiting time in milliseconds?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th><th>Priority</th></tr><tr><td>P1</td><td>0</td><td>11</td><td>2</td></tr><tr><td>P2</td><td>5</td><td>28</td><td>0</td></tr><tr><td>P3</td><td>12</td><td>2</td><td>3</td></tr><tr><td>P4</td><td>2</td><td>10</td><td>1</td></tr><tr><td>P5</td><td>9</td><td>16</td><td>4</td></tr></table></div>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 29 ms.</strong> Average WT = (38 + 0 + 37 + 28 + 42)/5 = 145/5.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Preemptive priority Gantt chart." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="15.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="27.75" y="38.5" text-anchor="middle" font-size="13" fill="#000"></text>
+<text x="27.8" y="38" text-anchor="middle" font-size="10" fill="#000">P1</text>
+<rect x="35.5" y="15" width="23.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="47.15" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="58.8" y="15" width="217.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="167.45" y="38.5" text-anchor="middle" font-size="13" fill="#000">P2</text>
+<rect x="276.1" y="15" width="54.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="303.25" y="38.5" text-anchor="middle" font-size="13" fill="#000">P4</text>
+<rect x="330.4" y="15" width="69.9" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="365.34999999999997" y="38.5" text-anchor="middle" font-size="13" fill="#000">P1</text>
+<rect x="400.3" y="15" width="15.5" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="408.05" y="38.5" text-anchor="middle" font-size="13" fill="#000"></text>
+<text x="408.1" y="38" text-anchor="middle" font-size="10" fill="#000">P3</text>
+<rect x="415.8" y="15" width="124.2" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="477.90000000000003" y="38.5" text-anchor="middle" font-size="13" fill="#000">P5</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="35.5" y="70" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="58.8" y="70" text-anchor="middle" font-size="11" fill="#000">5</text>
+<text x="276.1" y="70" text-anchor="middle" font-size="11" fill="#000">33</text>
+<text x="330.4" y="70" text-anchor="middle" font-size="11" fill="#000">40</text>
+<text x="400.3" y="70" text-anchor="middle" font-size="11" fill="#000">49</text>
+<text x="415.8" y="70" text-anchor="middle" font-size="11" fill="#000">51</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">67</text>
+</svg>
+<figcaption><strong>Figure 23</strong> - Preemptive priority Gantt chart.</figcaption>
+</figure><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th></tr><tr><td>P1</td><td>0</td><td>11</td><td>49</td><td>49</td><td>38</td></tr><tr><td>P2</td><td>5</td><td>28</td><td>33</td><td>28</td><td>0</td></tr><tr><td>P3</td><td>12</td><td>2</td><td>51</td><td>39</td><td>37</td></tr><tr><td>P4</td><td>2</td><td>10</td><td>40</td><td>38</td><td>28</td></tr><tr><td>P5</td><td>9</td><td>16</td><td>67</td><td>58</td><td>42</td></tr></table></div>
+  </details>
+
+  <h3>Question 16</h3>
+  <p><strong>GATE CSE 2015, Set 1.</strong> Periodic tasks T1, T2 and T3 have periods 3, 7 and 20 and execution times 1, 2 and 4. Priority is the inverse of the period, scheduling is preemptive, and all start at time 0. When does the first instance of T3 complete?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 12 ms.</strong> </p><figure class="fig">
+<svg viewBox="0 0 560 118" role="img" aria-label="Arrows mark new task releases. T3 completes its first run at 12." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="30" y="50" width="42" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="51.0" y="73.5" text-anchor="middle" font-size="13" fill="#000">T1</text>
+<rect x="72" y="50" width="84" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="114.0" y="73.5" text-anchor="middle" font-size="13" fill="#000">T2</text>
+<rect x="156" y="50" width="42" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="177.0" y="73.5" text-anchor="middle" font-size="13" fill="#000">T1</text>
+<rect x="198" y="50" width="84" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="240.0" y="73.5" text-anchor="middle" font-size="13" fill="#000">T3</text>
+<rect x="282" y="50" width="42" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="303.0" y="73.5" text-anchor="middle" font-size="13" fill="#000">T1</text>
+<rect x="324" y="50" width="84" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="366.0" y="73.5" text-anchor="middle" font-size="13" fill="#000">T2</text>
+<rect x="408" y="50" width="42" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="429.0" y="73.5" text-anchor="middle" font-size="13" fill="#000">T1</text>
+<rect x="450" y="50" width="84" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="492.0" y="73.5" text-anchor="middle" font-size="13" fill="#000">T3</text>
+<text x="30" y="16" text-anchor="start" font-size="11" fill="#000">T1 T2 T3</text>
+<path d="M30,22 L30,48" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="156" y="16" text-anchor="middle" font-size="11" fill="#000">T1</text>
+<path d="M156,22 L156,48" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="282" y="16" text-anchor="middle" font-size="11" fill="#000">T1</text>
+<path d="M282,22 L282,48" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="324" y="16" text-anchor="middle" font-size="11" fill="#000">T2</text>
+<path d="M324,22 L324,48" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="408" y="16" text-anchor="middle" font-size="11" fill="#000">T1</text>
+<path d="M408,22 L408,48" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="30" y="106" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="72" y="106" text-anchor="middle" font-size="11" fill="#000">1</text>
+<text x="114" y="106" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="156" y="106" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="198" y="106" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="240" y="106" text-anchor="middle" font-size="11" fill="#000">5</text>
+<text x="282" y="106" text-anchor="middle" font-size="11" fill="#000">6</text>
+<text x="324" y="106" text-anchor="middle" font-size="11" fill="#000">7</text>
+<text x="366" y="106" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="408" y="106" text-anchor="middle" font-size="11" fill="#000">9</text>
+<text x="450" y="106" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="492" y="106" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="534" y="106" text-anchor="middle" font-size="11" fill="#000">12</text>
+</svg>
+<figcaption><strong>Figure 24</strong> - Arrows mark new task releases. T3 completes its first run at 12.</figcaption>
+</figure>
+  </details>
+
+</section>
+<section>
+  <h2>4. Comparing Algorithms and Starvation</h2>
+<h3>Intuition</h3><p>Starvation needs a way for some process to be passed over again and again. If every waiting process is guaranteed a turn, as in Round Robin, it cannot happen. For smallest average waiting time, let short work go first.</p>
+  <h3>Question 17</h3>
+  <p><strong>GATE CSE 2010, Question 25.</strong> Which of the following statements are true?</p><ol type="I"><li>Shortest remaining time first scheduling may cause starvation</li><li>Preemptive scheduling may cause starvation</li><li>Round robin is better than FCFS in terms of response time</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: I, II and III.</strong> A stream of short jobs can delay a long one for ever, preemptive priority can do the same to low-priority jobs, and Round Robin gives each ready process an early first turn.</p>
+  </details>
+
+  <h3>Question 18</h3>
+  <p><strong>GATE CSE 2015, Set 3, Question 34.</strong> For the following processes, which algorithm gives the lowest average turnaround time?</p><div style="overflow-x:auto"><table class="tt"><tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr><tr><td>A</td><td>0</td><td>3</td></tr><tr><td>B</td><td>1</td><td>6</td></tr><tr><td>C</td><td>4</td><td>4</td></tr><tr><td>D</td><td>6</td><td>2</td></tr></table></div><ol type="a"><li>First Come First Serve</li><li>Non-preemptive Shortest Job First</li><li>Shortest Remaining Time</li><li>Round Robin with quantum 2</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: c, Shortest Remaining Time.</strong> </p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="FCFS: average TAT = 29/4 = 7.25." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="104.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="72.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="124.0" y="15" width="208.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="228.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="332.0" y="15" width="138.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="401.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="470.7" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="505.34999999999997" y="38.5" text-anchor="middle" font-size="13" fill="#000">D</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="124.0" y="70" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="332.0" y="70" text-anchor="middle" font-size="11" fill="#000">9</text>
+<text x="470.7" y="70" text-anchor="middle" font-size="11" fill="#000">13</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">15</text>
+</svg>
+<figcaption><strong>Figure 25</strong> - FCFS: average TAT = 29/4 = 7.25.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Non-preemptive SJF: average TAT = 27/4 = 6.75." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="104.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="72.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="124.0" y="15" width="208.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="228.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="332.0" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="366.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">D</text>
+<rect x="401.3" y="15" width="138.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="470.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="124.0" y="70" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="332.0" y="70" text-anchor="middle" font-size="11" fill="#000">9</text>
+<text x="401.3" y="70" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">15</text>
+</svg>
+<figcaption><strong>Figure 26</strong> - Non-preemptive SJF: average TAT = 27/4 = 6.75.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="SRTF: average TAT = 25/4 = 6.25." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="104.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="72.0" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="124.0" y="15" width="34.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="141.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="158.7" y="15" width="138.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="228.04999999999998" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="297.3" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="331.95" y="38.5" text-anchor="middle" font-size="13" fill="#000">D</text>
+<rect x="366.7" y="15" width="173.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="453.35" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="124.0" y="70" text-anchor="middle" font-size="11" fill="#000">3</text>
+<text x="158.7" y="70" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="297.3" y="70" text-anchor="middle" font-size="11" fill="#000">8</text>
+<text x="366.7" y="70" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">15</text>
+</svg>
+<figcaption><strong>Figure 27</strong> - SRTF: average TAT = 25/4 = 6.25.</figcaption>
+</figure><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Round Robin, q = 2: average TAT = 33/4 = 8.25." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="54.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="89.3" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="123.94999999999999" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="158.7" y="15" width="34.7" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="176.04999999999998" y="38.5" text-anchor="middle" font-size="13" fill="#000">A</text>
+<rect x="193.3" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="227.95000000000002" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="262.7" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="297.34999999999997" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<rect x="332.0" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="366.65" y="38.5" text-anchor="middle" font-size="13" fill="#000">D</text>
+<rect x="401.3" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="435.95" y="38.5" text-anchor="middle" font-size="13" fill="#000">C</text>
+<rect x="470.7" y="15" width="69.3" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="505.34999999999997" y="38.5" text-anchor="middle" font-size="13" fill="#000">B</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="89.3" y="70" text-anchor="middle" font-size="11" fill="#000">2</text>
+<text x="158.7" y="70" text-anchor="middle" font-size="11" fill="#000">4</text>
+<text x="193.3" y="70" text-anchor="middle" font-size="11" fill="#000">5</text>
+<text x="262.7" y="70" text-anchor="middle" font-size="11" fill="#000">7</text>
+<text x="332.0" y="70" text-anchor="middle" font-size="11" fill="#000">9</text>
+<text x="401.3" y="70" text-anchor="middle" font-size="11" fill="#000">11</text>
+<text x="470.7" y="70" text-anchor="middle" font-size="11" fill="#000">13</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">15</text>
+</svg>
+<figcaption><strong>Figure 28</strong> - Round Robin, q = 2: average TAT = 33/4 = 8.25.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 19</h3>
+  <p><strong>GATE CSE 2016, Set 1.</strong> A set of processes with unequal CPU burst lengths is submitted at the same time. Which scheduling algorithm minimizes the average waiting time?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: Shortest remaining time first.</strong> </p>
+  </details>
+
+  <h3>Question 20</h3>
+  <p><strong>GATE CSE 2021, Set 1.</strong> Three processes with CPU bursts of 16, 20 and 10 ms arrive at time 0. If burst lengths are known in advance, what is the minimum achievable average waiting time with a non-preemptive scheduler?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: 12 ms.</strong> Use SJF: (0 + 10 + 26)/3 = 36/3.</p><figure class="fig">
+<svg viewBox="0 0 560 85" role="img" aria-label="Shortest first." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20.0" y="15" width="113.0" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="76.5" y="38.5" text-anchor="middle" font-size="13" fill="#000">10 ms</text>
+<rect x="133.0" y="15" width="180.9" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="223.45" y="38.5" text-anchor="middle" font-size="13" fill="#000">16 ms</text>
+<rect x="313.9" y="15" width="226.1" height="38" rx="0" fill="#fff" stroke="#000" stroke-width="2"/><text x="426.95" y="38.5" text-anchor="middle" font-size="13" fill="#000">20 ms</text>
+<text x="20.0" y="70" text-anchor="middle" font-size="11" fill="#000">0</text>
+<text x="133.0" y="70" text-anchor="middle" font-size="11" fill="#000">10</text>
+<text x="313.9" y="70" text-anchor="middle" font-size="11" fill="#000">26</text>
+<text x="540.0" y="70" text-anchor="middle" font-size="11" fill="#000">46</text>
+</svg>
+<figcaption><strong>Figure 29</strong> - Shortest first.</figcaption>
+</figure>
+  </details>
+
+  <h3>Question 21</h3>
+  <p><strong>GATE CSE 2021, Set 2.</strong> Which of the following statement(s) is/are correct in the context of CPU scheduling?</p><ol type="A"><li>Turnaround time includes waiting time</li><li>The goal is to only maximize CPU utilization and minimize throughput</li><li>Round-robin policy can be used even when the CPU time required by each of the processes is not known apriori</li><li>Implementing preemptive scheduling needs hardware support</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: A, C and D.</strong> B is false because a scheduler aims for high throughput, not low. Preemption needs a timer interrupt.</p>
+  </details>
+
+  <h3>Question 22</h3>
+  <p><strong>GATE CSE 2023.</strong> Which one or more of the following CPU scheduling algorithms can potentially cause starvation?</p><ol type="A"><li>First-in First-Out</li><li>Round Robin</li><li>Priority Scheduling</li><li>Shortest Job First</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: A, C and D.</strong> Priority Scheduling and SJF can starve a process when better candidates keep arriving. FIFO starves others only if the running process never gives up the CPU, such as in an endless loop. If every process terminates, FIFO cannot starve anyone, and published answer keys differ between "C, D" and "A, C, D". Round Robin never starves.</p>
+  </details>
+
+</section>
+<section>
+  <h2>5. Process State Transitions</h2>
+<h3>Intuition</h3><p>Think of Ready as the only door to the CPU, and Running as the only place from which a process can ask for I/O.</p><figure class="fig">
+<svg viewBox="0 0 560 240" role="img" aria-label="Only these moves exist between Ready, Running and Waiting." font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" style="max-width:560px;margin:0 auto">
+<rect x="20" y="40" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="85.0" y="66.5" text-anchor="middle" font-size="13" fill="#000">Ready</text>
+<rect x="410" y="40" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="475.0" y="66.5" text-anchor="middle" font-size="13" fill="#000">Running</text>
+<rect x="215" y="175" width="130" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="280.0" y="201.5" text-anchor="middle" font-size="13" fill="#000">Waiting</text>
+<path d="M150,50 L408,50" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="280" y="41" text-anchor="middle" font-size="13" fill="#000">dispatch</text>
+<path d="M410,74 L152,74" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="280" y="92" text-anchor="middle" font-size="13" fill="#000">preemption</text>
+<path d="M475,84 L475,197 L347,197" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="486" y="145" text-anchor="start" font-size="12" fill="#000">I/O request</text>
+<path d="M215,197 L85,197 L85,86" fill="none" stroke="#000" stroke-width="2" marker-end="url(#arr)"/>
+<text x="96" y="145" text-anchor="start" font-size="12" fill="#000">I/O done</text>
+</svg>
+<figcaption><strong>Figure 30</strong> - Only these moves exist between Ready, Running and Waiting.</figcaption>
+</figure>
+  <h3>Question 23</h3>
+  <p><strong>GATE CSE 2015, Set 3, Question 1.</strong> The maximum number of processes that can be in Ready state for a computer system with n CPUs is:</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: independent of n.</strong> At most n processes can be running. How many can be ready depends on memory.</p>
+  </details>
+
+  <h3>Question 24</h3>
+  <p><strong>GATE CSE 2020.</strong> Consider the following statements about process state transitions for a system using preemptive scheduling.</p><ol type="I"><li>A running process can move to ready state.</li><li>A ready process can move to running state.</li><li>A blocked process can move to running state.</li><li>A blocked process can move to ready state.</li></ol><p>Which of the above statements are TRUE?</p><ol type="A"><li>I, II and III only</li><li>II and III only</li><li>I, II and IV only</li><li>I, II, III and IV</li></ol>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: C.</strong> A blocked process must pass through Ready before it can run.</p>
+  </details>
+
+  <h3>Question 25</h3>
+  <p><strong>GATE CSE 2024, Set 1.</strong> Which of the following process state transitions is/are NOT possible?</p>
+  <details class="sol-box"><summary>Check answer</summary>
+    <p><strong>Answer: Waiting to Running, and Ready to Waiting.</strong> A waiting process goes to Ready first. A process must be running to request I/O.</p>
+  </details>
+
+</section>
+<section>
+  <h2>Summary</h2>
+<ul><li>SRTF preempts only for a strictly shorter remaining time.</li><li>Round Robin with a very large quantum becomes FCFS.</li><li>Shortest-job-first ordering gives the smallest average waiting time.</li><li>Priority scheduling, SJF and SRTF can starve processes; Round Robin cannot.</li><li>Ready to Waiting and Waiting to Running are impossible.</li></ul>
+</section>
+<section>
+  <h2>Homework</h2>
+<p>(a) Running P1 has 4 units left and a job of 4 units arrives. Does SRTF preempt?<br>(b) Bursts of 6, 2 and 4 arrive at time 0. What is the SJF average waiting time?<br>(c) What does Round Robin become if the quantum exceeds every burst?<br>(d) Can a Waiting process move directly to Running?</p><details class="sol-box"><summary>Check answer</summary><pre>(a) No.
+(b) (0 + 2 + 6) / 3 = 8/3.
+(c) FCFS.
+(d) No, it goes to Ready first.</pre></details>
+</section>
+
+</div>
+</div>
+
+<h2>Questions</h2>
+<div id="quiz"></div>
+<script>
+  const questions = [
+    { q: "SRTF preempts when a new job is?",
+      options: ["Strictly shorter than the remaining time", "Equal to the remaining time", "Longer than the remaining time"], answer: 1 },
+    { q: "Round Robin with a huge quantum behaves like?",
+      options: ["FCFS", "SJF", "SRTF"], answer: 1 },
+    { q: "Smallest average waiting time for jobs arriving together?",
+      options: ["SJF", "FCFS", "Round Robin"], answer: 1 },
+    { q: "Which cannot cause starvation?",
+      options: ["Round Robin", "SJF", "Priority scheduling"], answer: 1 },
+    { q: "Which transition is impossible?",
+      options: ["Waiting to Running", "Running to Ready", "Waiting to Ready"], answer: 1 },
+    { q: "For rate-monotonic priority, the highest priority task has?",
+      options: ["The shortest period", "The longest period", "The longest execution time"], answer: 1 },
+    { q: "Preemptive scheduling needs?",
+      options: ["Hardware support such as a timer", "No hardware support", "Known burst times"], answer: 1 },
+    { q: "Maximum running processes with n CPUs?",
+      options: ["n", "Unlimited", "1"], answer: 1 },
+    { q: "Turnaround time equals?",
+      options: ["Waiting time + burst time (without I/O)", "Waiting time \u2212 burst time", "Burst time only"], answer: 1 },
+    { q: "Round Robin needs burst times in advance?",
+      options: ["No", "Yes", "Only for the first process"], answer: 1 }
+  ];
+</script>
+<script src="../quiz.js"></script>
+</body>
+</html>
